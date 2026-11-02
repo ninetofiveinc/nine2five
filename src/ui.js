@@ -2,9 +2,12 @@
 import { portrait } from './portrait.js';
 import {
   profile, power, networkPower, pending, stocks, hashrate, upgradeCost, refurbishCost, profitAt,
-  spend, emission, LEVEL_CAP, LEVEL_POWER, DESK_NAMES, TOKEN, EPOCH_SECONDS, CONDITION_FLOOR,
+  spend, emission, protocol, LEVEL_CAP, LEVEL_POWER, DESK_NAMES, TOKEN, EPOCH_SECONDS, CONDITION_FLOOR,
   money, token, usd, percent,
 } from './mining.js';
+
+export const SOURCE_NOTE = () =>
+  (protocol.live ? 'Live from the office contract.' : 'Sample figures until the contracts are live.');
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
@@ -79,7 +82,7 @@ export function createUI() {
   const q = (c) => card.querySelector(`.card__${c}`);
   const parts = Object.fromEntries(['photo', 'name', 'wallet', 'statusText', 'desk-name', 'pips', 'level', 'boost',
     'power', 'share', 'epochreward', 'profit', 'pending', 'rate', 'epochbar', 'epoch', 'upgrade', 'claim', 'close',
-    'portfolio', 'mined', 'holdings', 'condition', 'wear', 'refurb']
+    'portfolio', 'mined', 'holdings', 'condition', 'wear', 'refurb', 'note']
     .map((k) => [k, q(k)]));
 
   // Two panes behind one card: how the agent mines, and what the mining turned into.
@@ -132,6 +135,7 @@ export function createUI() {
 
   function fill(agent) {
     const p = agent.profile;
+    parts.note.textContent = SOURCE_NOTE();
     card.dataset.tag = p.name.split(' ')[0];   // the ghost word behind the header
     parts.photo.src = portrait(agent.root);
     parts.name.textContent = p.name;

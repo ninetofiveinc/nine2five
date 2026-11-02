@@ -8,6 +8,9 @@ assets-src/
 # Rendered screenshots and test output.
 shots/
 
+# Cumulative stock-drop ledger: deployment state, not source.
+tools/.drops/
+
 # Foundry build output.
 contracts/out/
 contracts/cache/

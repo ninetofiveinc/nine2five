@@ -5,7 +5,8 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { createTurntable } from './turntable.js';
 import { SKIN_TONES, setSkin } from './skin.js';
 import { connect, enterAsGuest, remembered, short } from './wallet.js';
-import { BRAND, TOKEN, HOLD_TO_CREATE, SUPPLY, money } from './mining.js';
+import { BRAND, TOKEN, HOLD_TO_CREATE, SUPPLY, HOLD_AMOUNT, money } from './mining.js';
+import { configured, held, tokens, claimSeat, setLook, readAgent } from './chain.js';
 
 const NICK_OK = /^[\p{L}\p{N} _.-]{2,16}$/u;
 const keyFor = (address) => `nine2five.agent.${(address ?? '').toLowerCase()}`;
@@ -47,6 +48,7 @@ const MARKUP = `
       </div>
       <form class="gate__form">
         <p class="gate__who"></p>
+        <p class="gate__held" hidden></p>
         <label class="gate__label">Nickname
           <input class="gate__nick" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="How the office knows you" />
         </label>
@@ -84,6 +86,7 @@ export function createCreator(cast) {
   let skin = tones[2].hex;
   let session = null;
   let resolve = null;
+  let seated = false;    // this wallet already has a desk on chain, so changes are setLook
 
   $('.gate__swatches').innerHTML = tones.map((t, i) => `
     <button type="button" data-i="${i}" title="${t.name}" class="swatch"
@@ -163,10 +166,32 @@ export function createCreator(cast) {
     nickErr.hidden = true;
     stage.start();
     showCurrent();
+    checkHold();
     if (!existing) setTimeout(() => nick.focus(), 60);
   }
 
-  $('.gate__form').addEventListener('submit', (e) => {
+  // --- the hold -------------------------------------------------------------
+  // Holding $925 is the only entry requirement, so it is read from chain rather than asserted.
+  // Before the token launches there is nothing to read and the figure is left out entirely.
+  async function checkHold() {
+    const heldOut = $('.gate__held');
+    go.disabled = false;
+    if (!configured() || session?.kind !== 'wallet') { heldOut.hidden = true; return true; }
+    heldOut.hidden = false;
+    heldOut.textContent = 'Checking your $925 balance...';
+    seated = await readAgent(session.address).then((a) => a.level > 0).catch(() => false);
+    if (seated) { heldOut.hidden = true; return true; }   // already paid for, nothing to re-check
+    const balance = tokens(await held(session.address));
+    const enough = balance >= HOLD_AMOUNT;
+    heldOut.textContent = enough
+      ? `Holding ${money(balance)} $${TOKEN}, which qualifies.`
+      : `Holding ${money(balance)} $${TOKEN}. A seat needs ${money(HOLD_AMOUNT)}, so you are ${money(HOLD_AMOUNT - balance)} short.`;
+    heldOut.classList.toggle('is-bad', !enough);
+    go.disabled = !enough;
+    return enough;
+  }
+
+  $('.gate__form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = nick.value.trim();
     if (!NICK_OK.test(name)) {
@@ -176,9 +201,44 @@ export function createCreator(cast) {
       return;
     }
     const character = { model: cast.names[index], skin, nickname: name };
+
+    // With the contract live the seat is a transaction, not a local save. The wallet signs
+    // claimSeat the first time and setLook on every later change.
+    if (configured() && session?.kind === 'wallet') {
+      if (!await checkHold()) return;
+      const label = go.textContent;
+      go.disabled = true;
+      go.textContent = 'Confirm in your wallet...';
+      try {
+        const args = { character: index, skin: tones.findIndex((t) => t.hex === skin), nickname: name };
+        await (seated ? setLook : claimSeat)(session.address, args);
+        seated = true;
+      } catch (err) {
+        nickErr.textContent = reason(err);
+        nickErr.hidden = false;
+        go.disabled = false;
+        go.textContent = label;
+        return;
+      }
+      go.textContent = label;
+      go.disabled = false;
+    }
+
     saveCharacter(session?.address, character);
     finish(character);
   });
+
+  // Contract errors arrive as names, not sentences.
+  const REASONS = {
+    HoldTooLow: 'Your wallet no longer holds enough $925 for a seat.',
+    FloorFull: 'Every desk on the floor is taken. Wait for one to free up.',
+    HasSeat: 'That wallet already has a desk.',
+  };
+  const reason = (err) => {
+    const hit = Object.keys(REASONS).find((k) => String(err?.message ?? '').includes(k));
+    if (hit) return REASONS[hit];
+    return /user rejected|denied/i.test(err?.message ?? '') ? 'You turned that signature down.' : 'That transaction did not go through. Try again.';
+  };
 
   cancel.addEventListener('click', () => { close(); resolve?.(null); resolve = null; });
 

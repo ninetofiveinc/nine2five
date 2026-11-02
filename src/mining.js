@@ -46,6 +46,7 @@ export const BURN_SHARE = 0.5;
 
 // Live protocol state. The sinks move it, so the loop is visible rather than asserted.
 export const protocol = {
+  live: false,              // flipped once chain.js is pointed at a deployed office
   epoch: 1241,
   vault: 182_451_400,       // $925 still to be emitted
   stockPool: 48_900,        // USD on hand to buy tokenised stock

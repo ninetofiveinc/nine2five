@@ -251,6 +251,32 @@
     .gate__connectBox .btn { width: 100%; }
     .gate__guestBtn { margin-top: 8px; }
     .gate__who { margin: 0 0 14px; font: 400 11px var(--font-mono); color: var(--muted); }
+    .gate__held {
+      margin: -6px 0 14px; padding: 8px 10px; border-radius: var(--r-sm);
+      border: 1px solid var(--edge); background: var(--plate);
+      font: 500 11px var(--font-mono); line-height: 1.5; color: var(--accent);
+    }
+    .gate__held.is-bad { color: var(--danger); border-color: rgba(255, 92, 122, .35); }
+
+    /* --- boot ---------------------------------------------------------------
+       The office is tens of megabytes of models, so the first few seconds are a
+       black canvas without this. */
+    /* Sits just under the gate: a first-time visitor sees the character picker, everyone
+       else sees this until the floor is ready. */
+    .boot {
+      position: fixed; z-index: 38; inset: 0; display: grid; place-items: center;
+      gap: 18px; background: var(--bg); transition: opacity .45s ease;
+    }
+    .boot[hidden] { display: none; }
+    .boot.is-done { opacity: 0; pointer-events: none; }
+    .boot__inner { display: grid; justify-items: center; gap: 14px; width: min(320px, 76vw); }
+    .boot__mark { font: 600 26px/1 var(--font-display); letter-spacing: .02em; color: var(--text); }
+    .boot__bar { width: 100%; height: 3px; border-radius: 99px; background: var(--line); overflow: hidden; }
+    .boot__bar i {
+      display: block; height: 100%; width: 0%; border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent), #56beff); transition: width .3s ease;
+    }
+    .boot__step { font: 400 11px var(--font-mono); color: var(--muted); }
 
     /* --- my agent ---------------------------------------------------------- */
     .sheet {
@@ -468,6 +494,13 @@
   </style>
 </head>
 <body>
+  <div class="boot" id="boot">
+    <div class="boot__inner">
+      <span class="boot__mark">Nine2Five</span>
+      <div class="boot__bar"><i id="bootBar"></i></div>
+      <span class="boot__step" id="bootStep">Opening the office</span>
+    </div>
+  </div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

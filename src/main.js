@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { initAgents, CHAR_SETS } from './agents.js';
 import { createCreator } from './create.js';
 import { advance, protocol } from './mining.js';
+import { configured, readProtocol, tokens } from './chain.js';
 import { createUI } from './ui.js';
 import { createHUD } from './hud.js';
 import { createMyAgent } from './myagent.js';
@@ -105,12 +106,30 @@ function loadModel(name) {
   return cache.get(name);
 }
 
+// The office is tens of megabytes of models, so without this the first seconds are a black canvas.
+const boot = document.getElementById('boot');
+const bootBar = document.getElementById('bootBar');
+const bootStep = document.getElementById('bootStep');
+function progress(done, total, label) {
+  if (!boot || boot.classList.contains('is-done')) return;
+  bootBar.style.width = `${Math.round((done / Math.max(total, 1)) * 100)}%`;
+  if (label) bootStep.textContent = label;
+}
+function bootDone() {
+  if (!boot || boot.classList.contains('is-done')) return;
+  boot.classList.add('is-done');
+  setTimeout(() => { boot.hidden = true; }, 500);
+}
+
 async function build() {
   const layout = await (await fetch('/layout.json')).json();
   const bounds = new THREE.Box3();
+  let loaded = 0;
+  progress(0, layout.length, 'Loading the floor');
   await Promise.all(layout.map(async (it) => {
-    if (HIDDEN.test(it.model)) return;
+    if (HIDDEN.test(it.model)) { progress(++loaded, layout.length); return; }
     const src = await loadModel(it.model).catch(() => null);
+    progress(++loaded, layout.length);
     if (!src) return;
     const obj = src.clone();
     toThree(obj, it.pos, it.rot);
@@ -119,6 +138,7 @@ async function build() {
     bounds.expandByPoint(obj.position);
   }));
   frame(bounds);
+  progress(layout.length, layout.length, 'Hiring the agents');
   // The office is built while the gate is up, so entering it is instant.
   const { session, character } = await onboarding;
   agents = await initAgents(scene, { people: +(params.get('people') ?? 20), chars: castName, player: character });
@@ -127,6 +147,7 @@ async function build() {
   refreshPanels();
   agents.list.forEach((a) => byRoot.set(a.root, a));
   for (let t = +(params.get('t') ?? 0); t > 0; t -= 0.05) agents.update(0.05); // debug: fast-forward simulation
+  bootDone();
   window.__ready = true;
   if (params.has('dbg')) Object.assign(window, { __scene: scene, __THREE: THREE, __renderer: renderer, __camera: camera, __controls: controls, __protocol: protocol });
 }
@@ -249,6 +270,23 @@ const hud = createHUD({
   onPick: (agent) => { if (!agent) return; select(agent); focusOn(agent); },
   onMe: () => mine.open(),
 });
+
+// Once the office contract is live the network figures come from it rather than from the sample
+// state. The epoch in particular has to: a countdown measured from page load reads differently for
+// every visitor.
+async function syncProtocol() {
+  if (!configured()) return;
+  try {
+    const p = await readProtocol();
+    protocol.epoch = Number(p.epoch);
+    protocol.vault = tokens(p.vault);
+    protocol.burned = tokens(p.burned);
+    protocol.seatsTaken = Number(p.seatsTaken);
+    protocol.live = true;
+  } catch { /* an RPC hiccup should leave the last known figures on screen */ }
+}
+syncProtocol();
+setInterval(syncProtocol, 30_000);
 
 const clock = new THREE.Clock();
 let elapsed = 0;

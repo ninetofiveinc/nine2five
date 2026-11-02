@@ -9,6 +9,7 @@ import {
   BURN_SHARE, CONDITION_FLOOR, SEATS, money, token, usd, usdShort, compact, percent,
 } from './mining.js';
 import { SKIN_TONES, setSkin } from './skin.js';
+import { SOURCE_NOTE } from './ui.js';
 import { short } from './wallet.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -89,7 +90,7 @@ const MARKUP = `
           <div class="swatches me__swatches"></div>
         </section>
 
-        <p class="card__note">Sample figures until the contracts are live.</p>
+        <p class="card__note me__note"></p>
       </div>
     </div>
   </div>
@@ -102,7 +103,7 @@ export function createMyAgent({ onEdit, onFind } = {}) {
   const parts = Object.fromEntries(['name', 'wallet', 'rank', 'desk', 'pips', 'next', 'upgrade', 'power',
     'share', 'epochreward', 'held', 'pending', 'claim', 'holdings', 'stockTotal', 'total', 'window',
     'frames', 'chart', 'canvas', 'skinName', 'swatches', 'edit', 'find', 'condition', 'wear', 'wearNote',
-    'refurb', 'epoch', 'emission', 'vault', 'pool', 'burned', 'sink']
+    'refurb', 'epoch', 'emission', 'vault', 'pool', 'burned', 'sink', 'note']
     .map((k) => [k, $(`.me__${k}`)]));
 
   let roster = [];
@@ -171,6 +172,7 @@ export function createMyAgent({ onEdit, onFind } = {}) {
   let chartAt = -99;
   function draw(redrawChart = false) {
     if (!me) return;
+    parts.note.textContent = SOURCE_NOTE();
     const p = me.profile;
     network = networkPower(roster.map((a) => a.profile));
     const mine = power(p);
