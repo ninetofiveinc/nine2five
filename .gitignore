@@ -1,0 +1,17 @@
+node_modules/
+dist/
+vite.log
+
+# Bought Synty source packages; everything the app loads is already derived into public/.
+assets-src/
+
+# Rendered screenshots and test output.
+shots/
+
+# Foundry build output.
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+
+.env
+.env.local
