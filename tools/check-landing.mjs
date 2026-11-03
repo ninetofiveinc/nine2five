@@ -16,7 +16,9 @@ page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${
 page.on('requestfailed', (r) => problems.push(`failed: ${r.url()} ${r.failure()?.errorText}`));
 
 await page.goto(base, { waitUntil: 'networkidle', timeout: 90000 });
-await page.waitForTimeout(2500);   // three.js module, env map, first frames
+await page.waitForFunction(() => window.__agentReady === true, null, { timeout: 90000 })
+  .catch(() => problems.push('the agent character never finished loading'));
+await page.waitForTimeout(1500);   // env map and the first frames
 
 // 1. the canvas is actually drawing, not a blank element
 const drawn = await page.evaluate(() => {

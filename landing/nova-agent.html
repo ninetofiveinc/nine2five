@@ -263,7 +263,8 @@
   .arrows button { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 3px; display: grid; place-items: center; font-size: 13px; }
   .arrows button:hover { border-color: rgba(20, 20, 20, .3); }
 
-  /* Bounded by the viewport rather than a fixed 20vw, which cut the ghost mid-word. */
+  /* Bounded by the viewport rather than a fixed 20vw, which cut the ghost mid-word. It runs behind
+     the rail's dots, which is fine at 10% ink - pulling it clear of them leaves one word per line. */
   .ghostq { position: absolute; left: calc(100% - var(--col) + 20px); right: 16px; top: 26%; margin: 0; color: var(--ghost); font-size: clamp(15px, 1.4vw, 22px); line-height: 1.25; letter-spacing: -.01em; }
 
   footer { position: relative; z-index: 2; height: 30vh; display: grid; place-items: center; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
@@ -463,6 +464,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -629,15 +631,11 @@ scene.add(new THREE.PointLight(0xff9a6a, 2.2, 6).translateX(-3.2).translateY(1.2
 /* --- materials ----------------------------------------------------------- */
 // Environment intensity is a per-material setting in r160, so .9 goes on every physical surface.
 const ENV = .9;
-const coat = { clearcoat: .45, clearcoatRoughness: .3, envMapIntensity: ENV };
-const shell = new THREE.MeshPhysicalMaterial({ color: 0xeeebe6, roughness: .38, ...coat });
-const shellLight = new THREE.MeshPhysicalMaterial({ color: 0xf8f6f2, roughness: .34, ...coat });
-const dark = new THREE.MeshStandardMaterial({ color: 0x1b1b1f, roughness: .55, metalness: .3, envMapIntensity: ENV });
-const deep = new THREE.MeshStandardMaterial({ color: 0x0f0f12, roughness: .55, metalness: .3, envMapIntensity: ENV });
 const plinth = new THREE.MeshStandardMaterial({ color: 0x2a2928, roughness: .9, envMapIntensity: ENV });
 
-// One conic sweep of the brand colours, used as both albedo and a faint emissive.
-function ringTexture() {
+// One conic sweep of the brand colours with a quote mark cut out of it, for the panel that floats
+// in beside the agent over the reviews.
+function quoteTexture() {
   const c = Object.assign(document.createElement('canvas'), { width: 512, height: 512 });
   const g = c.getContext('2d');
   const grad = g.createConicGradient(0, 256, 256);
@@ -645,198 +643,93 @@ function ringTexture() {
     .forEach(([stop, col]) => grad.addColorStop(stop, col));
   g.fillStyle = grad;
   g.fillRect(0, 0, 512, 512);
+  g.fillStyle = '#fff';
+  g.font = '460px "Arial Black", Arial, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  g.fillText('“', 256, 410);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
-const ringTex = ringTexture();
-const ringMat = new THREE.MeshPhysicalMaterial({
-  map: ringTex, emissive: 0xffffff, emissiveMap: ringTex, emissiveIntensity: .22,
-  roughness: .5, clearcoat: .35, clearcoatRoughness: .3, envMapIntensity: ENV,
+const quoteTex = quoteTexture();
+const quoteMat = new THREE.MeshPhysicalMaterial({
+  map: quoteTex, emissive: 0xffffff, emissiveMap: quoteTex, emissiveIntensity: .2,
+  roughness: .45, clearcoat: .5, clearcoatRoughness: .25, envMapIntensity: ENV,
+  transparent: true, opacity: 0,
 });
 
-/* --- the face screen ----------------------------------------------------- */
-const faceCanvas = Object.assign(document.createElement('canvas'), { width: 512, height: 512 });
-const fx = faceCanvas.getContext('2d');
-const faceTex = new THREE.CanvasTexture(faceCanvas);
-faceTex.colorSpace = THREE.SRGBColorSpace;
+/* --- the agent ----------------------------------------------------------- */
+// The same character cast the office runs on, loaded straight from /chars. Pick another with
+// ?char=Casual_Female, and another skin tone with ?skin=ecc7a6.
+const CHARACTER = new URLSearchParams(location.search).get('char') ?? 'Casual_Male';
+const SKIN = `0x${new URLSearchParams(location.search).get('skin') ?? 'd7a172'}`;
 
-let blink = 1;      // 1 open, .1 shut
-let quoteMix = 0;   // 0 eyes, 1 quote mark
-
-function drawFace() {
-  fx.fillStyle = '#000';
-  fx.fillRect(0, 0, 512, 512);
-  fx.save();
-  fx.fillStyle = '#fff';
-  fx.shadowColor = '#fff';
-  fx.shadowBlur = 18;
-
-  if (quoteMix < 1) {
-    fx.globalAlpha = 1 - quoteMix;
-    for (const [x, y] of [[196, 262], [316, 252]]) {
-      fx.beginPath();
-      fx.ellipse(x, y, 30, 38 * blink, 0, 0, Math.PI * 2);
-      fx.fill();
-    }
-  }
-  if (quoteMix > 0) {
-    fx.globalAlpha = quoteMix;
-    fx.font = '560px "Arial Black", Arial, sans-serif';
-    fx.textAlign = 'center';
-    fx.textBaseline = 'alphabetic';
-    fx.fillText('“', 256, 400);
-  }
-  fx.restore();
-  faceTex.needsUpdate = true;
-}
-
-const screenMat = new THREE.MeshPhysicalMaterial({
-  color: 0x000000, roughness: .12, clearcoat: 1, clearcoatRoughness: .05,
-  emissive: 0xffffff, emissiveMap: faceTex, emissiveIntensity: 1.6, envMapIntensity: ENV,
-});
-
-/* --- geometry helpers ---------------------------------------------------- */
-const add = (parent, geo, mat, pos = [0, 0, 0], rot = [0, 0, 0]) => {
-  const m = new THREE.Mesh(geo, mat);
-  m.position.set(...pos);
-  m.rotation.set(...rot);
-  m.castShadow = true;
-  m.receiveShadow = true;
-  parent.add(m);
-  return m;
-};
-
-function roundedRect(path, w, h, r) {
-  const x = -w / 2, y = -h / 2;
-  path.moveTo(x + r, y);
-  path.lineTo(x + w - r, y); path.quadraticCurveTo(x + w, y, x + w, y + r);
-  path.lineTo(x + w, y + h - r); path.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  path.lineTo(x + r, y + h); path.quadraticCurveTo(x, y + h, x, y + h - r);
-  path.lineTo(x, y + r); path.quadraticCurveTo(x, y, x + r, y);
-  return path;
-}
-
-/// An extruded picture frame. UVs are remapped to the frame's own bounds so the conic gradient
-/// wraps around the ring instead of repeating per face.
-function frameGeo(ow, oh, or_, iw, ih, ir, depth, bevel) {
-  const shape = roundedRect(new THREE.Shape(), ow, oh, or_);
-  shape.holes.push(roundedRect(new THREE.Path(), iw, ih, ir));
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 12,
-  });
-  geo.computeBoundingBox();
-  const { min, max } = geo.boundingBox;
-  const uv = geo.attributes.uv, pos = geo.attributes.position;
-  for (let i = 0; i < uv.count; i++) {
-    uv.setXY(i, (pos.getX(i) - min.x) / (max.x - min.x), (pos.getY(i) - min.y) / (max.y - min.y));
-  }
-  uv.needsUpdate = true;
-  return geo;
-}
-
-/* --- build --------------------------------------------------------------- */
 const root = new THREE.Group();
 scene.add(root);
 
-const body = new THREE.Group();
-root.add(body);
+const pedestal = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.6, 1.7), plinth);
+pedestal.position.y = -2.22;
+pedestal.receiveShadow = true;
+root.add(pedestal);
+const PEDESTAL_TOP = -1.42;
 
-// Head. The pivot sits at y .78 with the skull a further .78 above it, so a tilt swings the whole
-// head rather than spinning it in place.
-const headPivot = new THREE.Group();
-headPivot.position.y = .78;
-body.add(headPivot);
-const HY = .78;
+const quotePanel = new THREE.Mesh(new RoundedBoxGeometry(1.15, 1.15, .14, 4, .18), quoteMat);
+quotePanel.castShadow = true;
+quotePanel.visible = false;
+root.add(quotePanel);
 
-add(headPivot, new RoundedBoxGeometry(1.5, 1.42, 1.3, 6, .2), shell, [0, HY, 0]);
-add(headPivot, new RoundedBoxGeometry(1.28, 1.14, .9, 4, .12), deep, [0, HY, -.34]);
+let quoteMix = 0;      // 0 hidden, 1 the panel is fully in
+let panelRestY = 1.6;  // set from the rig's head height once the agent has loaded
+let mixer = null;
+let head = null;    // the rig's Head bone, nudged on top of whatever the Idle clip does
+let headRest = null;
 
-// Circuitry scattered over the back and the crown of that block.
-const barGeo = new THREE.BoxGeometry(1, 1, 1);
-for (let i = 0; i < 26; i++) {
-  const onTop = i % 3 === 0;
-  const long = .07 + Math.random() * .22;
-  const m = add(headPivot, barGeo, dark,
-    onTop
-      ? [(Math.random() - .5) * 1, HY + .59, -.34 + (Math.random() - .5) * .7]
-      : [(Math.random() - .5) * 1.04, HY + (Math.random() - .5) * .88, -.8],
-    [0, 0, Math.random() < .5 ? 0 : Math.PI / 2]);
-  m.scale.set(long, .035, .035);
-  m.castShadow = false;
+// The chibi cast ships with almost black skin, which reads as a silhouette on warm paper. Tint the
+// one "Skin" material, and darken the near-white eye marking when the tone is light enough that
+// white would vanish into it. Same rule the office uses.
+function tint(model, hex) {
+  const light = (0.2126 * ((hex >> 16) & 255) + 0.7152 * ((hex >> 8) & 255) + 0.0722 * (hex & 255)) / 255 > .45;
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+      if (m?.name === 'Skin') m.color.setHex(hex);
+      else if (m?.name === 'Face' && light) m.color.setHex(0x33261d);
+    }
+  });
 }
 
-add(headPivot, frameGeo(1.5, 1.44, .3, 1.08, 1.02, .2, .1, .03), ringMat, [0, HY, .6]);
-add(headPivot, frameGeo(1.18, 1.12, .24, 1.0, .94, .18, .06, .02), shellLight, [0, HY, .62]);
-const screen = add(headPivot, new RoundedBoxGeometry(.9, .84, .05, 4, .1), screenMat, [0, HY, .66]);
-screen.castShadow = false;
+new GLTFLoader().loadAsync(`/chars/${CHARACTER}.gltf`).then((gltf) => {
+  const agent = gltf.scene;
+  agent.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  tint(agent, Number(SKIN));
 
-const earGeo = new THREE.CylinderGeometry(.22, .22, .2, 24);
-add(headPivot, earGeo, dark, [-.78, HY, 0], [0, 0, Math.PI / 2]);
-add(headPivot, earGeo, dark, [.78, HY, 0], [0, 0, Math.PI / 2]);
-// A cable loops off the right ear and down behind the shoulder.
-add(headPivot, new THREE.TorusGeometry(.3, .045, 10, 24, Math.PI), dark, [.84, HY - .3, 0], [0, Math.PI / 2, Math.PI]);
+  // Stand them on the pedestal from their own measured height rather than a guessed offset, so
+  // swapping in a taller or shorter character still lands on the plinth.
+  const box = new THREE.Box3().setFromObject(agent);
+  agent.position.y = PEDESTAL_TOP - box.min.y;
+  root.add(agent);
 
-// The head pivots well below itself, so the neck has to reach up into the skull or the two read as
-// separate objects whenever the head tilts.
-add(body, new THREE.CylinderGeometry(.27, .33, .62, 20), dark, [0, .63, 0]);
+  head = agent.getObjectByName('Head');
+  if (head) headRest = head.rotation.clone();
 
-// Torso.
-add(body, new RoundedBoxGeometry(1.22, 1.12, .92, 5, .24), shell, [0, .02, 0]);
-add(body, new RoundedBoxGeometry(1.1, .16, .8, 4, .06), shellLight, [0, .5, .02]);
+  // The panel floats at head height, off to the side the camera has room on.
+  // The Head bone sits at the joint, which is chin height, so the panel is lifted to halfway
+  // between that and the crown to sit level with the face.
+  agent.updateWorldMatrix(true, true);
+  if (head) {
+    const joint = new THREE.Vector3().setFromMatrixPosition(head.matrixWorld).y;
+    panelRestY = joint + (agent.position.y + box.max.y - joint) * .5;
+  }
+  quotePanel.position.set(1.5, panelRestY, .5);
 
-const ledGeo = new THREE.SphereGeometry(.045, 12, 12);
-[[-.18, 0xff8a3d], [0, 0xff5a5f], [.18, 0xff3d8b]].forEach(([x, colour]) => {
-  const led = add(body, ledGeo, new THREE.MeshStandardMaterial({
-    color: colour, emissive: colour, emissiveIntensity: 2.4, roughness: .3,
-  }), [x, .24, .455]);
-  led.castShadow = false;
+  const idle = gltf.animations.find((a) => a.name === 'Idle') ?? gltf.animations[0];
+  if (idle) {
+    mixer = new THREE.AnimationMixer(agent);
+    mixer.clipAction(idle).play();
+  }
+  window.__agentReady = true;
 });
-
-const slotGeo = new THREE.BoxGeometry(.1, .34, .05);
-const lipGeo = new THREE.TorusGeometry(.075, .022, 8, 18, Math.PI);
-for (const x of [-.21, .21]) {
-  add(body, slotGeo, deep, [x, -.1, .45]);
-  add(body, lipGeo, dark, [x, .09, .45]);
-}
-add(body, new RoundedBoxGeometry(.92, .28, .72, 4, .11), dark, [0, -.6, 0]);
-
-// Arms: shoulder ball, upper arm, elbow, then a forearm group carrying the hand.
-const arms = [];
-for (const side of [-1, 1]) {
-  const shoulder = new THREE.Group();
-  shoulder.position.set(side * .74, .36, 0);
-  shoulder.rotation.z = side * .16;      // splay the arms away from the body
-  body.add(shoulder);
-
-  add(shoulder, new THREE.SphereGeometry(.21, 18, 18), dark);
-  add(shoulder, new RoundedBoxGeometry(.3, .56, .3, 3, .1), shell, [0, -.4, 0]);
-  add(shoulder, new THREE.SphereGeometry(.17, 16, 16), dark, [0, -.72, 0]);
-
-  const forearm = new THREE.Group();
-  forearm.position.set(0, -.72, 0);
-  forearm.rotation.x = -.35;
-  shoulder.add(forearm);
-  add(forearm, new RoundedBoxGeometry(.26, .5, .26, 3, .09), shell, [0, -.3, 0]);
-  add(forearm, new RoundedBoxGeometry(.3, .32, .24, 3, .09), shellLight, [0, -.68, 0]);
-  add(forearm, new RoundedBoxGeometry(.1, .18, .1, 2, .04), shellLight, [side * .17, -.62, .04], [0, 0, side * .5]);
-
-  arms.push({ shoulder, forearm, side });
-}
-
-// Legs.
-for (const side of [-1, 1]) {
-  const hip = new THREE.Group();
-  hip.position.set(side * .3, -.72, 0);
-  body.add(hip);
-  add(hip, new THREE.SphereGeometry(.19, 16, 16), dark);
-  add(hip, new RoundedBoxGeometry(.36, .5, .36, 3, .12), shell, [0, -.33, 0]);
-  add(hip, new THREE.SphereGeometry(.14, 14, 14), dark, [0, -.62, 0]);
-  add(hip, new RoundedBoxGeometry(.42, .14, .6, 3, .06), shellLight, [0, -.71, .08]);
-}
-
-const pedestal = add(root, new THREE.BoxGeometry(1.7, 1.6, 1.7), plinth, [0, -2.22, 0]);
-pedestal.castShadow = false;
 
 /* --- motion -------------------------------------------------------------- */
 // Two camera states. Reviews holds whatever Product settled on, so only the face changes there.
@@ -844,6 +737,10 @@ const INTRO = { camZ: 11.6, camY: 1.1, lookY: .55, bodyYaw: -.42, headYaw: -.6, 
 const CLOSE = { camZ: 6.9, camY: 1.95, lookY: 1.72, bodyYaw: -.2, headYaw: -.06, headPitch: .04, headRoll: 0 };
 const KEYS = Object.keys(INTRO);
 const easeInOut = (t) => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+// Those head angles were written for a robot's head block, which can swing freely. A neck cannot,
+// and at full strength the agent's head reads as snapped rather than tilted, so they are eased back.
+const HEAD_GAIN = { yaw: .55, pitch: .6, roll: .45 };
 
 let p = 0;              // smoothed scroll position, 0 at intro, 2 at reviews
 const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -860,21 +757,6 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-// Blinking is its own slow clock rather than part of the frame loop.
-(async function blinker() {
-  for (;;) {
-    await sleep(2500 + Math.random() * 3000);
-    const shut = performance.now();
-    for (;;) {
-      const t = (performance.now() - shut) / 180;
-      if (t >= 2) break;
-      blink = t < 1 ? 1 - .9 * t : 1 - .9 * (2 - t);
-      await sleep(16);
-    }
-    blink = 1;
-  }
-}());
-
 const look = new THREE.Vector3();
 const clock = new THREE.Clock();
 
@@ -883,7 +765,9 @@ const clock = new THREE.Clock();
 window.novaDebug = () => ({ p, quoteMix, bodyYaw: root.rotation.y, camZ: camera.position.z });
 
 renderer.setAnimationLoop(() => {
-  const t = clock.getElapsedTime();
+  const dt = clock.getDelta();
+  const t = clock.elapsedTime;   // getDelta already advanced it; getElapsedTime would re-tick
+  mixer?.update(dt);
 
   // Scroll, smoothed so a trackpad flick does not snap the camera.
   const target = Math.min(2, Math.max(0, scrollY / innerHeight));
@@ -905,21 +789,29 @@ renderer.setAnimationLoop(() => {
   root.rotation.y = s.bodyYaw + pointer.x * .12;
   root.position.y = Math.sin(t * 1.4) * .02;
 
-  headPivot.rotation.y = s.headYaw + pointer.x * .45;
-  headPivot.rotation.x = s.headPitch + pointer.y * .18 + Math.sin(t * .9) * .02;
-  headPivot.rotation.z = s.headRoll + Math.sin(t * .7) * .02;
-
-  for (const arm of arms) {
-    arm.shoulder.rotation.x = Math.sin(t * 1.4 + arm.side) * .05;
-    arm.forearm.rotation.x = -.35 + Math.sin(t * 1.4 + arm.side) * .06;
+  // Added on top of the Idle clip's own head motion, which the mixer has just written, so the
+  // agent keeps breathing while still tilting into frame and tracking the cursor.
+  if (head && headRest) {
+    head.rotation.set(
+      headRest.x + (s.headPitch + pointer.y * .18 + Math.sin(t * .9) * .02) * HEAD_GAIN.pitch,
+      headRest.y + (s.headYaw + pointer.x * .45) * HEAD_GAIN.yaw,
+      headRest.z + (s.headRoll + Math.sin(t * .7) * .02) * HEAD_GAIN.roll,
+    );
   }
 
-  // The face turns into a quote mark once the reviews are most of the way in.
+  // The quote panel rises in once the reviews are most of the way up.
   const wantQuote = p > 1.55 ? 1 : 0;
   if (quoteMix !== wantQuote) {
     quoteMix = wantQuote > quoteMix ? Math.min(1, quoteMix + .05) : Math.max(0, quoteMix - .05);
   }
-  drawFace();
+  quotePanel.visible = quoteMix > .01;
+  if (quotePanel.visible) {
+    quoteMat.opacity = quoteMix;
+    quotePanel.scale.setScalar(.72 + .28 * quoteMix);
+    quotePanel.position.y = panelRestY + (1 - quoteMix) * -.22 + Math.sin(t * 1.1) * .035;
+    quotePanel.rotation.y = -.22 + (1 - quoteMix) * .3;
+    quotePanel.rotation.z = Math.sin(t * .8) * .03;
+  }
 
   renderer.render(scene, camera);
 });
