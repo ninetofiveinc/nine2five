@@ -1,5 +1,6 @@
 // Single-character render for asset sheets: full body, standing idle, plain white.
 // /render.html?model=chars/Casual_Male&skin=ecc7a6&turn=0.35
+// bg=0 drops the backdrop instead, for cut-outs that go on coloured cards.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { setSkin } from './skin.js';
@@ -9,15 +10,22 @@ const MODEL = q.get('model') ?? 'chars/Casual_Male';
 const SKIN = q.get('skin');
 const TURN = +(q.get('turn') ?? 0.35);
 const POSE_AT = +(q.get('pose') ?? 0.6);   // seconds into Idle, so the pose is the same every time
+const PLAIN = q.get('bg') !== '0';
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !PLAIN });
 renderer.setPixelRatio(1);                 // one canvas pixel per output pixel, no resampling
 renderer.setSize(innerWidth, innerHeight);
-renderer.setClearColor(0xffffff, 1);
+renderer.setClearColor(0xffffff, PLAIN ? 1 : 0);
 document.body.appendChild(renderer.domElement);
+// render.html paints both html and body white; a cut-out needs them out of the way too, or the
+// screenshot composites the canvas over them whatever omitBackground says.
+if (!PLAIN) {
+  document.documentElement.style.background = 'transparent';
+  document.body.style.background = 'transparent';
+}
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xffffff);
+if (PLAIN) scene.background = new THREE.Color(0xffffff);
 // Bright, flat-ish lighting so nothing goes muddy against white.
 scene.add(new THREE.HemisphereLight(0xffffff, 0xd8dee8, 2.6));
 const key = new THREE.DirectionalLight(0xffffff, 1.7);

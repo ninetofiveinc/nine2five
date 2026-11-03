@@ -77,28 +77,44 @@ if (eyed !== 0) problems.push(`quote panel never went away again (quoteMix ${eye
 
 // 5. the supporting sections built their graphics and 2D assets
 const built = await page.evaluate(() => ({
-  chairs: document.querySelectorAll('#plan .chair').length,
-  runs: document.querySelectorAll('#plan .walk').length,
+  walkers: document.querySelectorAll('#planStage .walker').length,
   flows: document.querySelectorAll('#loop .flow').length,
   sparks: document.querySelectorAll('#loop .spark').length,
-  cast: document.querySelectorAll('#castRow figure').length,
+  cast: document.querySelectorAll('#deck .hcard').length,
   facts: document.getElementById('factGrid')?.textContent,
 }));
-if (built.chairs !== 29) problems.push(`floor plan drew ${built.chairs} chairs, expected 29`);
-if (built.runs < 50) problems.push(`floor plan drew only ${built.runs} walkable runs`);
+if (built.walkers !== 10) problems.push(`floor has ${built.walkers} agents on it, expected 10`);
 if (built.flows !== 5 || built.sparks !== 5) problems.push(`loop graphic has ${built.flows} flows and ${built.sparks} sparks`);
-if (built.cast !== 24) problems.push(`cast marquee has ${built.cast} tiles, expected 24 (twelve, twice)`);
+if (built.cast !== 12) problems.push(`cast deck has ${built.cast} cards, expected 12`);
 
-// Those portraits are the 2D game assets; a 404 would leave silent gaps in the marquee.
-const broken = await page.evaluate(() => [...document.querySelectorAll('#castRow img')]
+// Every image here is a 2D game asset; a 404 would leave silent gaps rather than an error.
+const broken = await page.evaluate(() => [...document.querySelectorAll('#deck img, #planStage img, .atlas img')]
   .filter((i) => i.complete && i.naturalWidth === 0).length);
-if (broken) problems.push(`${broken} cast portraits failed to load`);
+if (broken) problems.push(`${broken} game-asset images failed to load`);
 
 for (const name of ['floor', 'loop', 'cast']) {
   await page.evaluate((id) => document.getElementById(id).scrollIntoView({ behavior: 'instant', block: 'center' }), name);
   await page.waitForTimeout(900);
   if (await page.textContent('#railname') !== name[0].toUpperCase() + name.slice(1)) {
     problems.push(`rail did not follow into ${name}`);
+  }
+
+  // The agents have to actually cross the floor, not just be placed on it. Sampled over a long
+  // window: they pause at a desk for several seconds, and software rendering here runs at single
+  // figure frame rates, so a short sample catches everyone mid-rest.
+  if (name === 'floor') {
+    const where = () => page.evaluate(() => [...document.querySelectorAll('.walker')].map((w) => w.style.left + w.style.top));
+    const start = await where();
+    const stirred = new Set();
+    for (let waited = 0; waited < 14000 && stirred.size < 5; waited += 1000) {
+      await page.waitForTimeout(1000);
+      (await where()).forEach((v, i) => { if (v !== start[i]) stirred.add(i); });
+    }
+    const floor = await page.evaluate(() => window.floorDebug());
+    if (stirred.size < 5) {
+      problems.push(`only ${stirred.size} of ${start.length} agents crossed the floor (${JSON.stringify(floor)})`);
+    }
+    if (floor.unreachable) problems.push(`${floor.unreachable} routes came back unreachable`);
   }
   if (shots) await page.screenshot({ path: `${shots}/landing-${name}.png` });
 }
@@ -123,7 +139,7 @@ if (shots) await page.screenshot({ path: `${shots}/landing-phone.png` });
 
 console.log(JSON.stringify({
   typed: typed2.slice(0, 44), rail: seen.join(' / '), review: `${before} -> ${after}`,
-  plan: `${built.chairs} chairs, ${built.runs} runs, grid ${built.facts}`, cast: built.cast, problems,
+  floor: `${built.walkers} agents, grid ${built.facts}`, cast: built.cast, problems,
 }, null, 1));
 await browser.close();
 process.exit(problems.length ? 1 : 0);

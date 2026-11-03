@@ -19,7 +19,9 @@ const toThree = (obj, [x, y, z], [qx, qy, qz, qw]) => {
   else { obj.position.set(x, y, z); obj.quaternion.set(qx, qy, qz, qw); }
 };
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+// alpha lets the plan export shoot the office on a transparent background; the scene sets its own
+// background colour, so nothing changes in the app itself.
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;

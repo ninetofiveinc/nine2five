@@ -320,14 +320,25 @@
   .loopicon--collect .drop { animation: dropin 2.2s ease-in-out infinite; }
   @keyframes dropin { 0% { transform: translateY(-8px); opacity: 0; } 35%, 68% { transform: none; opacity: 1; } 100% { transform: translateY(6px); opacity: 0; } }
 
-  /* --- 4: the floor plan --------------------------------------------------- */
+  /* --- 4: the office floor ------------------------------------------------- */
   .plan { margin: 0 0 clamp(26px, 4vh, 46px); }
-  .plan svg { display: block; width: 100%; height: auto; max-height: 54vh; }
+  .plan__stage { position: relative; }
+  .plan__stage img { display: block; width: 100%; height: auto; }
   .plan figcaption { margin-top: 12px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
-  .plan .walk { fill: rgba(20, 20, 20, .07); }
-  /* Chairs wake one after another, which is the clock the floor actually runs on. */
-  .plan .chair { animation: chairwake 5.5s ease-in-out infinite; }
-  @keyframes chairwake { 0%, 100% { opacity: .18; } 38% { opacity: 1; } }
+
+  /* Agents are the same renders the cast section uses, zoomed to the head: on a plan view a face
+     reads as "someone is standing here" where an abstract dot does not. */
+  /* The cut-outs are 3:4 with the head near the top, so the circle is framed on the head: at
+     300% the image is three cards wide and four tall, and 14% lands the face in the middle. */
+  .walker {
+    position: absolute; width: 2.6%; aspect-ratio: 1; transform: translate(-50%, -62%);
+    border-radius: 50%; background: var(--paper) no-repeat 50% 14% / 300% auto;
+    box-shadow: 0 0 0 1.5px var(--paper), 0 2px 5px rgba(20, 20, 20, .35);
+  }
+  .walker::after {
+    content: ''; position: absolute; left: 50%; bottom: -22%; width: 46%; aspect-ratio: 2 / 1;
+    transform: translateX(-50%); border-radius: 50%; background: rgba(20, 20, 20, .16);
+  }
 
   .facts {
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin: 0;
@@ -351,22 +362,58 @@
   .cycle .tiny { font: 400 9.5px var(--mono); fill: var(--dim); text-anchor: middle; letter-spacing: .06em; text-transform: uppercase; }
 
   /* --- 6: the cast --------------------------------------------------------- */
-  .marquee { overflow: hidden; margin: 0 0 clamp(28px, 4vh, 44px); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  /* The paper has to be repeated here: the row's own transform makes a stacking context, and the
-     portraits' multiply blend has nothing to blend against without a backdrop inside it. */
-  .marquee__row { display: flex; width: max-content; background: var(--paper); animation: slide 52s linear infinite; }
-  .marquee:hover .marquee__row { animation-play-state: paused; }
-  @keyframes slide { to { transform: translateX(-50%); } }
-  .marquee figure { flex: none; width: 188px; margin: 0; padding: 14px 0 16px; text-align: center; border-right: 1px solid var(--line); }
-  /* The renders sit on flat white; multiply drops that into the paper with no cut-out needed. The
-     figure is small inside a 16:9 frame, so the crop zooms past most of the empty margin. */
-  .marquee figure > div { overflow: hidden; height: 172px; }
-  .marquee img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 44%; transform: scale(1.3); mix-blend-mode: multiply; }
-  .marquee figcaption { margin-top: 8px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  /* One dark band in an otherwise paper page, so the colour on the cards is the loudest thing on
+     the screen. Redefining the two tokens flips the whole section, guides and borders included. */
+  #cast { --line: rgba(239, 236, 230, .12); --paper: #12151c; --dim: rgba(239, 236, 230, .45); color: #efece6; }
+  #cast .sheet__lead { color: rgba(239, 236, 230, .62); }
+
+  /* The fan is wider than the text column, so it breaks out of the gutters the way the heading
+     does not. Bottom inset leaves room for the outer cards to sit lower without spilling out. */
+  .deck {
+    position: relative; height: 470px; --gap: clamp(36px, 4.6vw, 60px);
+    margin: 0 calc(-1 * var(--col)) clamp(40px, 6vh, 72px);
+  }
+  .hcard {
+    position: absolute; left: 50%; bottom: 62px; width: 206px; height: 292px; margin-left: -103px;
+    border-radius: 20px; overflow: hidden; color: #fff;
+    background: var(--c) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='46'%3E%3Cpath d='M-10 34q20-22 40 0t40 0 40 0 40 0' fill='none' stroke='%23fff' stroke-opacity='.13' stroke-width='4'/%3E%3C/svg%3E") repeat;
+    transform: translateX(calc((var(--i) - 5.5) * var(--gap))) translateY(var(--drop)) rotate(var(--rot));
+    transform-origin: 50% 130%;
+    box-shadow: 0 22px 44px -14px rgba(0, 0, 0, .65);
+    transition: transform .4s cubic-bezier(.2, .7, .2, 1), box-shadow .4s;
+  }
+  /* A lit top edge and a hairline rim: what makes a flat colour read as a card and not a swatch. */
+  .hcard::before {
+    content: ''; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 44%);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24);
+  }
+  .hcard:hover {
+    transform: translateX(calc((var(--i) - 5.5) * var(--gap))) translateY(calc(var(--drop) - 28px)) rotate(var(--rot)) scale(1.05);
+    box-shadow: 0 32px 60px -16px rgba(0, 0, 0, .72);
+    z-index: 20;
+  }
+  .hcard__role { position: absolute; z-index: 2; top: 15px; left: 16px; font: 500 9.5px var(--mono); letter-spacing: .11em; text-transform: uppercase; opacity: .75; }
+  .hcard__name { position: absolute; z-index: 2; top: 26px; left: 15px; right: 48px; font: 500 18px/1.05 var(--sans); letter-spacing: -.02em; text-transform: uppercase; }
+  /* Past the middle of the fan the stack covers each card's left edge, so those cards carry their
+     text on the right instead, where nothing is on top of them. */
+  .hcard--r .hcard__role { left: auto; right: 16px; }
+  .hcard--r .hcard__name { left: 48px; right: 15px; text-align: right; }
+  .hcard--r .hcard__pill { left: auto; right: 15px; flex-direction: row-reverse; padding: 3px 3px 3px 9px; }
+  /* Under the name on the same side, not opposite it: in a fan this tight the far corner of every
+     card but the top one is buried, and a number nobody can see is not a number. */
+  .hcard__pill {
+    position: absolute; z-index: 2; top: 54px; left: 15px; display: flex; align-items: center; gap: 5px;
+    padding: 3px 9px 3px 3px; border-radius: 99px; background: #fff; color: #141414;
+    font: 500 11px var(--mono); letter-spacing: .04em;
+  }
+  .hcard__pill i { width: 14px; height: 14px; border-radius: 50%; background: var(--grad); }
+  /* The renders are cut-outs on a 3:4 frame, dropped low enough that the head clears the name. */
+  .hcard img { position: absolute; z-index: 1; left: 50%; bottom: -22%; width: 116%; transform: translateX(-50%); display: block; }
 
   .atlas { display: grid; grid-template-columns: 150px 1fr; gap: 22px; align-items: center; max-width: 640px; }
   .atlas img { width: 150px; height: 150px; border: 1px solid var(--line); border-radius: 4px; image-rendering: pixelated; }
-  .atlas p:last-child { margin: 0; font-size: 13.5px; line-height: 1.6; color: rgba(20, 20, 20, .7); }
+  .atlas p:last-child { margin: 0; font-size: 13.5px; line-height: 1.6; color: rgba(239, 236, 230, .62); }
 
   /* --- reveal ------------------------------------------------------------- */
   .rv { opacity: 0; transform: translateY(26px); }
@@ -408,16 +455,18 @@
     .steps__list p { font-size: 12.5px; }
     .loopicon { width: 34px; height: 34px; }
     .facts { grid-template-columns: repeat(2, 1fr); }
-    .marquee figure { width: 142px; }
-    .marquee figure > div { height: 130px; }
+    /* A fan needs width a phone does not have, so the deck becomes a snapping scroll row. */
+    .deck { height: auto; display: flex; gap: 12px; overflow-x: auto; padding: 6px 0 14px; scroll-snap-type: x mandatory; }
+    .hcard { position: static; flex: none; margin: 0; transform: none; scroll-snap-align: center; }
+    .hcard:hover { transform: none; }
     .atlas { grid-template-columns: 1fr; gap: 14px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
-    .prompt__box i, .scroll__arrow, .marquee__row, .plan .chair,
+    .prompt__box i, .scroll__arrow,
     .loopicon .ring, .loopicon .coin, .loopicon .seat, .loopicon .screen, .loopicon .drop { animation: none; }
-    .plan .chair { opacity: 1; }
+    .hcard { transition: none; }
     .rv { opacity: 1; transform: none; }
     .rv.is-in { transition: none; }
   }
@@ -623,15 +672,17 @@
       <header class="sheet__head rv" style="--d:.1s">
         <p class="mono kicker">The floor</p>
         <h2>One Office, Drawn To Scale</h2>
-        <p class="sheet__lead">The office is a real floor plan, not a backdrop. Below is the actual walk grid the
-          agents use, read straight from the same file the 3D floor loads. Every agent crosses it on foot, takes a
-          free chair, and goes back to work.</p>
+        <p class="sheet__lead">The office is a real floor plan, not a backdrop. This is it from directly above,
+          rendered from the same models the app loads, with agents crossing it on the same walk grid they use in
+          3D. They go on foot, take a free chair, work it for a while, and then get up for another.</p>
       </header>
 
       <figure class="plan rv" style="--d:.2s">
-        <svg id="plan" viewBox="0 0 91 61" preserveAspectRatio="xMidYMid meet" role="img"
-          aria-label="Plan of the office floor with the walkable area and every modelled chair"></svg>
-        <figcaption class="mono">Walkable area and modelled chairs</figcaption>
+        <div class="plan__stage" id="planStage">
+          <img src="/office-plan.png" width="1820" height="1220"
+            alt="The office floor seen from directly above, rendered from the same models the app loads" />
+        </div>
+        <figcaption class="mono">Agents walking the real floor, between the chairs they actually use</figcaption>
       </figure>
 
       <dl class="facts rv" style="--d:.3s">
@@ -698,9 +749,7 @@
           deep brown, and the choice shows up on the floor and on your profile card at the same time.</p>
       </header>
 
-      <div class="marquee rv" style="--d:.2s">
-        <div class="marquee__row" id="castRow"></div>
-      </div>
+      <div class="deck rv" id="deck" style="--d:.2s"></div>
 
       <aside class="atlas rv" style="--d:.3s">
         <img src="/tex/SimpleOffice_Texture.png" alt="The 1024 pixel colour atlas every model on the floor is painted from" />
@@ -855,52 +904,213 @@ async function step(by) {
 document.getElementById('prev').addEventListener('click', () => step(-1));
 document.getElementById('next').addEventListener('click', () => step(1));
 
-/* ===== 4: the floor plan ================================================= */
-// Drawn from the very grid the 3D office walks on, so the plan cannot drift from the floor.
-(async function drawPlan() {
-  const svg = document.getElementById('plan');
-  try {
-    const { w, h, cell, origin, walk, seats } = await (await fetch('/nav.json')).json();
-    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    const parts = ['<defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1">'
-      + '<stop offset="0" stop-color="#ffb347"/><stop offset=".5" stop-color="#ff8a3d"/><stop offset="1" stop-color="#ff3d8b"/>'
-      + '</linearGradient></defs>'];
-
-    // One rect per horizontal run of walkable cells rather than per cell: ~5,500 cells become a
-    // few hundred nodes, which the browser can animate without complaint.
-    for (let y = 0; y < h; y++) {
-      let run = 0;
-      for (let x = 0; x <= w; x++) {
-        if (x < w && walk[y * w + x] === '1') { run++; continue; }
-        if (run) parts.push(`<rect class="walk" x="${x - run}" y="${y}" width="${run}" height="1"/>`);
-        run = 0;
-      }
-    }
-    for (const [i, s] of seats.entries()) {
-      const x = (s.pos[0] - origin[0]) / cell;
-      const y = (s.pos[2] - origin[1]) / cell;
-      parts.push(`<circle class="chair" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="1.4" fill="url(#pg)" style="animation-delay:${(i * .17).toFixed(2)}s"/>`);
-    }
-    svg.innerHTML = parts.join('');
-    document.getElementById('factSeats').textContent = seats.length;
-    document.getElementById('factGrid').innerHTML = `${w} &times; ${h}`;
-    window.__planChairs = seats.length;
-  } catch {
-    svg.closest('.plan').hidden = true;   // a missing plan beats a broken one; the section still reads
-  }
-}());
-
-/* ===== 6: the cast ======================================================= */
 const CAST = ['Casual_Male', 'Casual_Female', 'Casual2_Male', 'Casual2_Female', 'Casual3_Male',
   'Casual3_Female', 'Casual_Bald', 'Doctor_Male_Young', 'Doctor_Female_Young', 'Kimono_Male',
   'Kimono_Female', 'BlueSoldier_Male'];
 const pretty = (n) => n.replace(/_/g, ' ');
-// Twice through, so translating the row by half its width loops without a seam.
-document.getElementById('castRow').innerHTML = [...CAST, ...CAST].map((n, i) => `
-  <figure>
-    <div><img src="/characters/${n}.png" alt="${pretty(n)}" loading="${i < 6 ? 'eager' : 'lazy'}" /></div>
-    <figcaption>${pretty(n)}</figcaption>
-  </figure>`).join('');
+
+/* ===== 4: the office floor =============================================== */
+// The plan is the office itself, shot straight down from the same models the app loads. The agents
+// on top of it walk the same grid between the same chairs, so none of this is a mock-up: the render
+// records the camera it was shot with, which is what turns a world position into a percentage here.
+(async function walkTheFloor() {
+  const stage = document.getElementById('planStage');
+  try {
+    const [nav, view] = await Promise.all([
+      fetch('/nav.json').then((r) => r.json()),
+      fetch('/office-plan.json').then((r) => r.json()),
+    ]);
+    const { w, h, cell, origin, walk, seats } = nav;
+    const aspect = view.width / view.height;
+
+    const free = (x, y) => x >= 0 && y >= 0 && x < w && y < h && walk[y * w + x] === '1';
+    const toCell = (p) => [Math.round((p[0] - origin[0]) / cell), Math.round((p[2] - origin[1]) / cell)];
+    const toPct = (gx, gy) => [
+      ((origin[0] + gx * cell - view.cx) / (view.r * aspect) * .5 + .5) * 100,
+      ((origin[1] + gy * cell - view.cz) / view.r * .5 + .5) * 100,
+    ];
+
+    const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+    // The grid has pockets the main floor cannot reach - the sealed toilet stalls among them - and
+    // a chair's nearest free cell can land in one. Flood every region, keep the largest, and treat
+    // only that as standable, so no route is ever asked for that does not exist.
+    const region = (() => {
+      const seen = new Uint8Array(w * h);
+      let best = [];
+      for (let s = 0; s < w * h; s++) {
+        if (seen[s] || walk[s] !== '1') continue;
+        const cells = [s];
+        seen[s] = 1;
+        for (let k = 0; k < cells.length; k++) {
+          const x = cells[k] % w, y = (cells[k] / w) | 0;
+          for (const [dx, dy] of STEPS) {
+            const nx = x + dx, ny = y + dy;
+            if (!free(nx, ny)) continue;
+            const i = ny * w + nx;
+            if (seen[i]) continue;
+            seen[i] = 1;
+            cells.push(i);
+          }
+        }
+        if (cells.length > best.length) best = cells;
+      }
+      return new Set(best);
+    })();
+    const standable = (x, y) => free(x, y) && region.has(y * w + x);
+
+    // A chair's own cell is blocked by the chair, so aim for the nearest cell someone can stand on.
+    const nearFree = ([x, y]) => {
+      for (let r = 0; r < 6; r++) {
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) if (standable(x + dx, y + dy)) return [x + dx, y + dy];
+        }
+      }
+      return null;
+    };
+    const chairs = seats.map((s) => nearFree(toCell(s.pos))).filter(Boolean);
+    if (!chairs.length) throw new Error('no reachable chairs');
+
+    // Breadth-first over the walk grid. Short, and it is what keeps an agent from cutting a corner
+    // through a wall the way a greedy step would.
+    function route(from, to) {
+      const start = from[1] * w + from[0];
+      const goal = to[1] * w + to[0];
+      const prev = new Int32Array(w * h).fill(-1);
+      prev[start] = start;
+      let edge = [start];
+      while (edge.length) {
+        const next = [];
+        for (const at of edge) {
+          if (at !== goal) {
+            const x = at % w, y = (at / w) | 0;
+            for (const [dx, dy] of STEPS) {
+              const nx = x + dx, ny = y + dy;
+              if (!free(nx, ny)) continue;
+              const i = ny * w + nx;
+              if (prev[i] !== -1) continue;
+              prev[i] = at;
+              next.push(i);
+            }
+            continue;
+          }
+          const out = [];
+          for (let i = goal; i !== start; i = prev[i]) out.push([i % w, (i / w) | 0]);
+          return out.reverse();
+        }
+        edge = next;
+      }
+      return null;   // the two chairs are in regions that do not connect
+    }
+
+    const crew = [];
+    for (let i = 0; i < 10; i++) {
+      const el = document.createElement('span');
+      el.className = 'walker';
+      el.style.backgroundImage = `url(/characters/${CAST[(i * 5) % CAST.length]}.png)`;
+      const at = chairs[(i * 3) % chairs.length];
+      const [px, py] = toPct(at[0], at[1]);
+      el.style.left = `${px}%`;
+      el.style.top = `${py}%`;
+      stage.appendChild(el);
+      // resting starts true so the first pass routes straight away: an agent that has never walked
+      // is not an agent that has just arrived, and starting it false sat everyone down for seconds.
+      crew.push({ el, at, path: [], step: 0, t: 0, resting: true, wait: Math.random() * 1.8, speed: 2.4 + Math.random() * 1.8 });
+    }
+
+    document.getElementById('factSeats').textContent = seats.length;
+    document.getElementById('factGrid').innerHTML = `${w} &times; ${h}`;
+
+    let running = false;
+    let last = 0;
+    let frames = 0;
+    let solved = 0;
+    let unreachable = 0;
+    // Exposed for the check script: whether the floor is ticking, and whether routes are coming back.
+    window.floorDebug = () => ({ running, frames, solved, unreachable, crew: crew.length });
+
+    function frame(now) {
+      if (!running) return;
+      frames += 1;
+      const dt = Math.min((now - last) / 1000, .1);
+      last = now;
+      for (const a of crew) {
+        if (a.wait > 0) { a.wait -= dt; continue; }
+        if (a.step >= a.path.length) {
+          // Arrive, work the desk a while, then pick another chair. The pause belongs on arrival,
+          // not before setting off: waiting on both sides left the floor still for ten seconds
+          // after it came on screen.
+          if (!a.resting) { a.resting = true; a.wait = 1.5 + Math.random() * 5; continue; }
+          a.resting = false;
+          // route returns null when there is no way through, and an empty path when the agent is
+          // already standing on the chair it drew. Only the first of those is a problem.
+          const found = route(a.at, chairs[(Math.random() * chairs.length) | 0]);
+          a.path = found ?? [];
+          a.step = 0;
+          a.t = 0;
+          if (found === null) { unreachable += 1; a.wait = 1; } else if (found.length) solved += 1;
+          continue;
+        }
+        a.t += dt * a.speed;
+        while (a.t >= 1 && a.step < a.path.length) { a.at = a.path[a.step++]; a.t -= 1; }
+        const to = a.path[a.step] ?? a.at;
+        const [px, py] = toPct(a.at[0] + (to[0] - a.at[0]) * a.t, a.at[1] + (to[1] - a.at[1]) * a.t);
+        a.el.style.left = `${px}%`;
+        a.el.style.top = `${py}%`;
+      }
+      requestAnimationFrame(frame);
+    }
+
+    // Only walk while the floor is on screen; there is nothing to animate otherwise.
+    if (!calm) {
+      new IntersectionObserver(([e]) => {
+        if (e.isIntersecting === running) return;
+        running = e.isIntersecting;
+        if (!running) return;
+        last = performance.now();
+        requestAnimationFrame(frame);
+      }, { threshold: 0 }).observe(stage);
+    }
+    window.__crew = crew.length;
+  } catch {
+    stage.closest('.plan').hidden = true;   // a missing plan beats a broken one; the copy still reads
+  }
+}());
+
+/* ===== 6: the cast ======================================================= */
+// A hand of cards, fanned. The desk and the department are flavour: which character takes your
+// seat is a look, not a multiplier, so nothing here carries a number that affects earnings.
+// Only about eighty pixels of each card's top-left corner shows in the fan, so the big word is
+// kept to one short one and the longer label goes in the small line above it.
+const CARDS = [
+  ['Casual_Male', 'Equities', 'Analyst', '#4f8ff7'],
+  ['Casual_Female', 'Derivatives', 'Quant', '#8b5cf6'],
+  ['Casual2_Male', 'High touch', 'Trader', '#ff5a5f'],
+  ['Casual2_Female', 'Order flow', 'Lead', '#ff8a3d'],
+  ['Casual3_Male', 'Ledger', 'Audit', '#19b27f'],
+  ['Casual3_Female', 'Strategy', 'Macro', '#ffb347'],
+  ['Casual_Bald', 'Exposure', 'Risk', '#e8456e'],
+  ['Doctor_Male_Young', 'Research', 'Signals', '#28b8c8'],
+  ['Doctor_Female_Young', 'Mandate', 'Rules', '#7b8794'],
+  ['Kimono_Male', 'After hours', 'Nights', '#4f5bb0'],
+  ['Kimono_Female', 'Settlement', 'Ops', '#9ccb3b'],
+  ['BlueSoldier_Male', 'Perimeter', 'Guard', '#ff3d8b'],
+];
+
+document.getElementById('deck').innerHTML = CARDS.map(([model, dept, role, colour], i) => {
+  // Fan from the middle out: outer cards lean further and sit lower. The pivot is below the card,
+  // so a wide lean splays the tops apart while the bottoms stay packed - which is what keeps each
+  // name readable even though the cards overlap by more than half.
+  const t = (i - (CARDS.length - 1) / 2) / ((CARDS.length - 1) / 2);
+  const style = `--c:${colour}; --i:${i}; --rot:${(t * 25).toFixed(2)}deg; --drop:${(Math.abs(t) ** 1.7 * 54).toFixed(1)}px`;
+  return `
+  <article class="hcard${t > 0 ? ' hcard--r' : ''}" style="${style}; z-index:${12 - Math.round(Math.abs(i - 5.5))}">
+    <span class="hcard__role">${dept}</span>
+    <b class="hcard__name">${role}</b>
+    <span class="hcard__pill"><i></i>${String(i + 1).padStart(2, '0')}</span>
+    <img src="/characters/${model}.png" alt="${pretty(model)} character" loading="${i < 8 ? 'eager' : 'lazy'}" />
+  </article>`;
+}).join('');
 
 /* ===== the robot ========================================================= */
 const canvas = document.getElementById('bot');
