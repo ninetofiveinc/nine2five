@@ -1,17 +1,17 @@
-// Turn landing/index.html into one self-contained file by inlining the web fonts as base64.
+// Turn landing/index.html into one HTML file by inlining the web fonts as base64.
 //
-// index.html is already usable on its own - it just pulls the fonts from Google. This produces the
-// single-file version the brief asks for, which renders identically with no network at all beyond
-// the three.js import map.
+// index.html is already usable on its own - it just pulls the fonts from Google. The output needs
+// no network for its type, but it is not standalone: it still loads the agent model, the floor
+// plan, the character portraits and the atlas from the same origin.
 //
 //   node landing/build.mjs
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SRC = join(here, 'index.html');
-const OUT = join(here, 'nova-agent.html');
+const OUT = join(here, 'nine2five.html');
 
 const html = await readFile(SRC, 'utf8');
 const urls = [...html.matchAll(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.woff2)\)/g)].map((m) => m[1]);
@@ -29,5 +29,6 @@ for (const url of [...new Set(urls)]) {
 }
 
 await writeFile(OUT, out);
+await rm(join(here, 'nova-agent.html'), { force: true });   // the name before the rebrand
 console.log(`\n${OUT}`);
 console.log(`${(out.length / 1024).toFixed(1)} kB total, ${(bytes / 1024).toFixed(1)} kB of it fonts`);

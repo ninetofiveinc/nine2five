@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Nova Agent</title>
-<meta name="description" content="Nova Agent - Thinking Machines. Your personal expert in all crypto and blockchain related topics." />
+<title>Nine2Five</title>
+<meta name="description" content="Nine2Five - put an agent on the trading floor. Hold $925, take a desk, and let your agent work the shift." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 27 27'%3E%3Crect width='27' height='27' fill='%23efece6'/%3E%3Cpath d='M19 2.5H7.5A5 5 0 0 0 2.5 7.5v12A5 5 0 0 0 7.5 24.5H19' fill='none' stroke='%23ff5a5f' stroke-width='2.6' stroke-linecap='round'/%3E%3Ccircle cx='10' cy='13.5' r='1.8' fill='%23141414'/%3E%3Ccircle cx='16.2' cy='13.5' r='1.8' fill='%23141414'/%3E%3C/svg%3E" />
 
 <!-- build.mjs swaps these four src() values for base64 data URIs to make the single file. -->
@@ -139,7 +139,8 @@
 
   /* --- sections ----------------------------------------------------------- */
   main { position: relative; z-index: 2; }
-  section { position: relative; height: 100vh; }
+  /* scroll-margin keeps the menu's anchors from landing underneath the fixed bar and nav. */
+  section { position: relative; height: 100vh; scroll-margin-top: calc(var(--topbar) + var(--nav)); }
 
   /* --- 1: intro ----------------------------------------------------------- */
   .prompt { position: absolute; left: var(--col); top: 30%; width: 24.4%; }
@@ -269,6 +270,104 @@
 
   footer { position: relative; z-index: 2; height: 30vh; display: grid; place-items: center; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
 
+  /* --- shared section furniture -------------------------------------------- */
+  .kicker { margin: 0 0 10px; font-size: 11px; letter-spacing: .07em; color: var(--dim); }
+
+  /* Everything past the reviews sits on paper, which covers the agent canvas. The three guides are
+     painted back on as a background so they run unbroken down the whole page. */
+  .sheetbg {
+    background:
+      linear-gradient(var(--line), var(--line)) var(--col) 0 / 1px 100% no-repeat,
+      linear-gradient(var(--line), var(--line)) 50% 0 / 1px 100% no-repeat,
+      linear-gradient(var(--line), var(--line)) calc(100% - var(--col)) 0 / 1px 100% no-repeat,
+      var(--paper);
+  }
+  .sheet { height: auto; padding: clamp(64px, 11vh, 130px) 0; }
+  .sheet__in { padding: 0 var(--col); }
+  .sheet__head { max-width: 780px; margin: 0 0 clamp(32px, 5vh, 58px); }
+  .sheet__head h2 { margin: 0 0 18px; font-size: clamp(28px, 2.9vw, 50px); font-weight: 400; line-height: 1.08; letter-spacing: -.02em; }
+  .sheet__lead { margin: 0; max-width: 60ch; font-size: 15.5px; line-height: 1.62; color: rgba(20, 20, 20, .72); }
+
+  /* --- 2: how it works ----------------------------------------------------- */
+  .steps { position: absolute; left: var(--col); right: var(--col); top: 50%; transform: translateY(-50%); }
+  .steps__head { margin-bottom: clamp(24px, 4vh, 46px); }
+  .steps__head h2 { margin: 0; font-size: clamp(28px, 3vw, 50px); font-weight: 400; letter-spacing: -.02em; }
+  .steps__list {
+    list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 1px; background: var(--line); border: 1px solid var(--line);
+  }
+  /* Translucent, so the agent gliding past stays visible behind the cards, but opaque enough that
+     the copy still reads when the head passes under one. */
+  .steps__list li { position: relative; background: rgba(239, 236, 230, .94); padding: 22px 22px 26px; }
+  .steps__n { position: absolute; top: 14px; right: 16px; font-size: 10px; letter-spacing: .06em; color: var(--dim); }
+  .steps__list b { display: block; margin: 16px 0 8px; font-size: 19px; font-weight: 500; letter-spacing: -.01em; }
+  .steps__list p { margin: 0; font-size: 13.5px; line-height: 1.6; color: rgba(20, 20, 20, .68); }
+
+  /* Each icon loops one idea: the hold pulses, the desk seats someone, the payout drops in. */
+  .loopicon { display: block; width: 44px; height: 44px; color: var(--ink); }
+  .loopicon svg { display: block; width: 100%; height: 100%; }
+  .loopicon .ring, .loopicon .coin, .loopicon .seat, .loopicon .screen, .loopicon .drop {
+    transform-box: view-box; transform-origin: center;
+  }
+  .loopicon--hold .ring { animation: pulsering 2.4s ease-out infinite; }
+  @keyframes pulsering { 0% { transform: scale(.7); opacity: .8; } 70%, 100% { transform: scale(1.06); opacity: 0; } }
+  .loopicon--hold .coin { animation: liftcoin 2.4s ease-in-out infinite; }
+  @keyframes liftcoin { 50% { transform: translateY(-3px); } }
+  .loopicon--desk .seat { animation: takeseat 2.6s ease-in-out infinite; }
+  @keyframes takeseat { 0%, 12% { transform: translateX(11px); opacity: 0; } 42%, 100% { transform: none; opacity: 1; } }
+  .loopicon--desk .screen { animation: flicker 2.6s ease-in-out infinite; }
+  @keyframes flicker { 0%, 100% { opacity: .3; } 55% { opacity: 1; } }
+  .loopicon--collect .drop { animation: dropin 2.2s ease-in-out infinite; }
+  @keyframes dropin { 0% { transform: translateY(-8px); opacity: 0; } 35%, 68% { transform: none; opacity: 1; } 100% { transform: translateY(6px); opacity: 0; } }
+
+  /* --- 4: the floor plan --------------------------------------------------- */
+  .plan { margin: 0 0 clamp(26px, 4vh, 46px); }
+  .plan svg { display: block; width: 100%; height: auto; max-height: 54vh; }
+  .plan figcaption { margin-top: 12px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .plan .walk { fill: rgba(20, 20, 20, .07); }
+  /* Chairs wake one after another, which is the clock the floor actually runs on. */
+  .plan .chair { animation: chairwake 5.5s ease-in-out infinite; }
+  @keyframes chairwake { 0%, 100% { opacity: .18; } 38% { opacity: 1; } }
+
+  .facts {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin: 0;
+    background: var(--line); border: 1px solid var(--line);
+  }
+  .facts > div { background: var(--paper); padding: 16px 18px 18px; }
+  .facts dt { font-size: 10px; letter-spacing: .06em; color: var(--dim); }
+  .facts dd { margin: 6px 0 0; font-size: clamp(20px, 2vw, 30px); font-weight: 400; letter-spacing: -.01em; }
+
+  /* --- 5: the economy loop ------------------------------------------------- */
+  .cycle { margin: 0; }
+  .cycle svg { display: block; width: 100%; max-width: 780px; height: auto; }
+  .cycle .flow { fill: none; stroke: rgba(20, 20, 20, .22); stroke-width: 1.4; color: rgba(20, 20, 20, .32); }
+  .cycle .node rect { fill: none; stroke: var(--line); stroke-width: 1.4; }
+  .cycle .node text { font: 500 13px var(--sans); fill: var(--ink); text-anchor: middle; }
+  .cycle .node--on rect { stroke: url(#cg); stroke-width: 2; }
+  .cycle .node--burn rect { stroke: rgba(255, 61, 139, .45); stroke-dasharray: 4 4; }
+  .cycle .node--burn text { fill: #c7306f; }
+  .cycle .spark { fill: #ff8a3d; }
+  .cycle .spark--burn { fill: #ff3d8b; }
+  .cycle .tiny { font: 400 9.5px var(--mono); fill: var(--dim); text-anchor: middle; letter-spacing: .06em; text-transform: uppercase; }
+
+  /* --- 6: the cast --------------------------------------------------------- */
+  .marquee { overflow: hidden; margin: 0 0 clamp(28px, 4vh, 44px); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  /* The paper has to be repeated here: the row's own transform makes a stacking context, and the
+     portraits' multiply blend has nothing to blend against without a backdrop inside it. */
+  .marquee__row { display: flex; width: max-content; background: var(--paper); animation: slide 52s linear infinite; }
+  .marquee:hover .marquee__row { animation-play-state: paused; }
+  @keyframes slide { to { transform: translateX(-50%); } }
+  .marquee figure { flex: none; width: 188px; margin: 0; padding: 14px 0 16px; text-align: center; border-right: 1px solid var(--line); }
+  /* The renders sit on flat white; multiply drops that into the paper with no cut-out needed. The
+     figure is small inside a 16:9 frame, so the crop zooms past most of the empty margin. */
+  .marquee figure > div { overflow: hidden; height: 172px; }
+  .marquee img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 44%; transform: scale(1.3); mix-blend-mode: multiply; }
+  .marquee figcaption { margin-top: 8px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+
+  .atlas { display: grid; grid-template-columns: 150px 1fr; gap: 22px; align-items: center; max-width: 640px; }
+  .atlas img { width: 150px; height: 150px; border: 1px solid var(--line); border-radius: 4px; image-rendering: pixelated; }
+  .atlas p:last-child { margin: 0; font-size: 13.5px; line-height: 1.6; color: rgba(20, 20, 20, .7); }
+
   /* --- reveal ------------------------------------------------------------- */
   .rv { opacity: 0; transform: translateY(26px); }
   .rv.is-in { opacity: 1; transform: none; transition: opacity 1s cubic-bezier(.2, .7, .2, 1) var(--d, 0s), transform 1s cubic-bezier(.2, .7, .2, 1) var(--d, 0s); }
@@ -299,11 +398,26 @@
     .hero__kicker, .sub, .quote__try { padding: 4px 8px; width: max-content; max-width: 100%; }
     .quote p { padding: 6px 10px; }
     .arrows button { background: rgba(239, 236, 230, .88); }
+
+    /* Only the centre guide survives, so the painted-on ones follow. */
+    .sheetbg { background: linear-gradient(var(--line), var(--line)) 50% 0 / 1px 100% no-repeat, var(--paper); }
+    .sheet__in { padding: 0 16px; }
+    .steps { left: 16px; right: 16px; top: auto; bottom: 7%; transform: none; }
+    .steps__list { grid-template-columns: 1fr; }
+    .steps__list li { padding: 16px 16px 18px; }
+    .steps__list p { font-size: 12.5px; }
+    .loopicon { width: 34px; height: 34px; }
+    .facts { grid-template-columns: repeat(2, 1fr); }
+    .marquee figure { width: 142px; }
+    .marquee figure > div { height: 130px; }
+    .atlas { grid-template-columns: 1fr; gap: 14px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
-    .prompt__box i, .scroll__arrow { animation: none; }
+    .prompt__box i, .scroll__arrow, .marquee__row, .plan .chair,
+    .loopicon .ring, .loopicon .coin, .loopicon .seat, .loopicon .screen, .loopicon .drop { animation: none; }
+    .plan .chair { opacity: 1; }
     .rv { opacity: 1; transform: none; }
     .rv.is-in { transition: none; }
   }
@@ -325,7 +439,7 @@
 <div class="guides" aria-hidden="true"><i></i><i></i><i></i></div>
 
 <div class="topbar" id="topbar">
-  <b>New:</b><span>Nova Agent V1 Is Here - The Home for On-chain AI Agents &#8599;</span>
+  <b>New:</b><span>Nine2Five V1 is live - the office floor on Robinhood Chain &#8599;</span>
   <button type="button" id="dismiss" aria-label="Dismiss announcement">&times;</button>
 </div>
 
@@ -341,18 +455,18 @@
       <circle cx="10" cy="13.5" r="1.7" fill="#141414" />
       <circle cx="16.2" cy="13.5" r="1.7" fill="#141414" />
     </svg>
-    <b>NOVA AGENT</b>
+    <b>NINE2FIVE</b>
   </div>
   <div class="menu">
-    <a href="#product">Solutions&#9662;</a>
-    <a href="#product">Pricing</a>
-    <a href="#product">Learn&#9662;</a>
-    <a href="#product">$NOVA&#9662;</a>
+    <a href="#how">How it works</a>
+    <a href="#product">Desks&#9662;</a>
+    <a href="#loop">Economics</a>
+    <a href="#floor">The floor</a>
+    <a href="#cast">$925&#9662;</a>
     <a href="#reviews">Community&#9662;</a>
-    <a href="#reviews">Contact us</a>
   </div>
-  <div class="pad">Nova Pad &#8599;</div>
-  <div class="navbtn"><button class="launch" type="button">&bull;&bull; Launch Nova</button></div>
+  <div class="pad">Open the app &#8599;</div>
+  <div class="navbtn"><button class="launch" type="button">&bull;&bull; Enter the office</button></div>
 </nav>
 
 <aside class="rail" aria-hidden="true">
@@ -367,7 +481,7 @@
 </aside>
 
 <main>
-  <section id="intro">
+  <section id="intro" data-rail="Intro">
     <div class="prompt rv" style="--d:.1s">
       <div class="prompt__tab"><span>&ldquo;</span></div>
       <div class="prompt__box">
@@ -380,21 +494,21 @@
     <div class="rule rule--intro rv" style="--d:.2s"></div>
 
     <div class="features rv" style="--d:.3s">
-      <div>Development</div>
-      <div>Market Analysis</div>
-      <div>AI Trading</div>
+      <div>Desk mining</div>
+      <div>Tokenised stocks</div>
+      <div>No deposits</div>
       <div class="is-dim">And much more</div>
     </div>
 
     <div class="hero rv" style="--d:.2s">
-      <p class="hero__kicker">Unleash the power of</p>
+      <p class="hero__kicker">Put an agent on the</p>
       <h1>
-        <span class="ol hero__a">Thinking</span>
-        <span class="ol hero__b">Machines</span>
+        <span class="ol hero__a">Trading</span>
+        <span class="ol hero__b">Floor</span>
       </h1>
     </div>
 
-    <p class="sub rv" style="--d:.4s">Your personal expert in all crypto &amp; blockchain related topics.</p>
+    <p class="sub rv" style="--d:.4s">Hold $925, take a desk, and let your agent work the shift. Nothing is deposited and nothing is locked.</p>
 
     <a class="scroll rv" href="#product" style="--d:.4s">
       <span>Scroll</span>
@@ -409,20 +523,67 @@
     <div class="rule rule--foot"></div>
   </section>
 
-  <section id="product">
+  <section id="how" data-rail="How">
+    <div class="steps">
+      <header class="steps__head rv" style="--d:.1s">
+        <p class="mono kicker">Three steps</p>
+        <h2>Clock In</h2>
+      </header>
+      <ol class="steps__list">
+        <li class="rv" style="--d:.2s">
+          <span class="steps__n mono">01</span>
+          <span class="loopicon loopicon--hold" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <circle class="ring" cx="24" cy="24" r="15" />
+              <ellipse class="coin" cx="24" cy="20" rx="9" ry="3.4" />
+              <path class="coin" d="M15 20v6c0 1.9 4 3.4 9 3.4s9-1.5 9-3.4v-6" />
+            </svg>
+          </span>
+          <b>Hold</b>
+          <p>Hold 5,000,000 $925, half a percent of supply. It never leaves your wallet. There is no deposit, no lock-up and no contract holding your balance.</p>
+        </li>
+        <li class="rv" style="--d:.3s">
+          <span class="steps__n mono">02</span>
+          <span class="loopicon loopicon--desk" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <path d="M8 30h32M12 30v8M36 30v8" />
+              <rect class="screen" x="17" y="14" width="14" height="11" rx="1.6" />
+              <path d="M24 25v5" />
+              <circle class="seat" cx="24" cy="39" r="3.2" />
+            </svg>
+          </span>
+          <b>Take a desk</b>
+          <p>Pick a character, give them a name, and claim a seat on the floor. The desk is yours for as long as you hold, and your agent walks to it on its own.</p>
+        </li>
+        <li class="rv" style="--d:.4s">
+          <span class="steps__n mono">03</span>
+          <span class="loopicon loopicon--collect" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path class="drop" d="M24 10v16M18 20l6 6 6-6" />
+              <path d="M11 30v6a2 2 0 0 0 2 2h22a2 2 0 0 0 2-2v-6" />
+            </svg>
+          </span>
+          <b>Collect the shift</b>
+          <p>Every epoch pays $925 plus a tokenised stock, in proportion to your desk. Nothing expires, so claim on the hour or once a month.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="product" data-rail="Desks">
     <div class="strip rv" style="--d:.1s">
       <div class="strip__track" id="track"></div>
     </div>
     <div class="gateway rv" style="--d:.3s">
       <p class="gateway__dots">&middot;&middot;</p>
       <h2>
-        <span class="gateway__box">Your Gateway</span>
-        <span class="gateway__plain">To Web3 AI</span>
+        <span class="gateway__box">Your Desk</span>
+        <span class="gateway__plain">Does The Work</span>
       </h2>
     </div>
   </section>
 
-  <section id="reviews">
+  <section id="reviews" data-rail="Reviews">
     <div class="tstm rv" style="--d:.1s">
       <div class="tstm__k">
         <span>TSTMNL</span>
@@ -457,7 +618,102 @@
     <p class="ghostq" id="rghost" aria-hidden="true"></p>
   </section>
 
-  <footer>Nova Agent &middot; 2026</footer>
+  <section id="floor" data-rail="Floor" class="sheet sheetbg">
+    <div class="sheet__in">
+      <header class="sheet__head rv" style="--d:.1s">
+        <p class="mono kicker">The floor</p>
+        <h2>One Office, Drawn To Scale</h2>
+        <p class="sheet__lead">The office is a real floor plan, not a backdrop. Below is the actual walk grid the
+          agents use, read straight from the same file the 3D floor loads. Every agent crosses it on foot, takes a
+          free chair, and goes back to work.</p>
+      </header>
+
+      <figure class="plan rv" style="--d:.2s">
+        <svg id="plan" viewBox="0 0 91 61" preserveAspectRatio="xMidYMid meet" role="img"
+          aria-label="Plan of the office floor with the walkable area and every modelled chair"></svg>
+        <figcaption class="mono">Walkable area and modelled chairs</figcaption>
+      </figure>
+
+      <dl class="facts rv" style="--d:.3s">
+        <div><dt class="mono">Desk levels</dt><dd>5</dd></div>
+        <div><dt class="mono">Chairs modelled</dt><dd id="factSeats">29</dd></div>
+        <div><dt class="mono">Nav grid</dt><dd id="factGrid">91 &times; 61</dd></div>
+        <div><dt class="mono">Epoch</dt><dd>24h</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="loop" data-rail="Loop" class="sheet sheetbg">
+    <div class="sheet__in">
+      <header class="sheet__head rv" style="--d:.1s">
+        <p class="mono kicker">The loop</p>
+        <h2>Every Fee Comes Back</h2>
+        <p class="sheet__lead">Upgrading a desk and refurbishing a worn one are the only two ways $925 ever leaves a
+          wallet. Half of every fee is burned outright. The other half stays in the vault everyone is paid from, so
+          the harder the floor works, the longer the floor lasts.</p>
+      </header>
+
+      <figure class="cycle rv" style="--d:.2s">
+        <svg viewBox="0 0 640 300" role="img" aria-label="Fees split half to burn and half back to the vault, which funds the next epoch's emission">
+          <defs>
+            <linearGradient id="cg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ffb347" /><stop offset=".5" stop-color="#ff8a3d" /><stop offset="1" stop-color="#ff3d8b" />
+            </linearGradient>
+            <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0 0 10 5 0 10z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <path id="lpA" class="flow" d="M196 57 H392" marker-end="url(#tip)" />
+          <path id="lpB" class="flow" d="M520 90 V144" marker-end="url(#tip)" />
+          <path id="lpC" class="flow" d="M466 90 V122 H322 V144" marker-end="url(#tip)" />
+          <path id="lpD" class="flow" d="M250 177 H198" marker-end="url(#tip)" />
+          <path id="lpE" class="flow" d="M115 144 V92" marker-end="url(#tip)" />
+
+          <circle class="spark" r="4"><animateMotion dur="2.6s" repeatCount="indefinite"><mpath href="#lpA" /></animateMotion></circle>
+          <circle class="spark spark--burn" r="4"><animateMotion dur="2.6s" begin="2.6s" repeatCount="indefinite"><mpath href="#lpB" /></animateMotion></circle>
+          <circle class="spark" r="4"><animateMotion dur="2.6s" begin="2.6s" repeatCount="indefinite"><mpath href="#lpC" /></animateMotion></circle>
+          <circle class="spark" r="4"><animateMotion dur="2.6s" begin="5.2s" repeatCount="indefinite"><mpath href="#lpD" /></animateMotion></circle>
+          <circle class="spark" r="4"><animateMotion dur="2.6s" begin="7.8s" repeatCount="indefinite"><mpath href="#lpE" /></animateMotion></circle>
+
+          <g class="node"><rect x="40" y="30" width="156" height="54" rx="8" /><text x="118" y="62">Agents at desks</text></g>
+          <g class="node node--on"><rect x="392" y="30" width="198" height="54" rx="8" /><text x="491" y="62">Upgrade &amp; refurbish fees</text></g>
+          <g class="node node--burn"><rect x="450" y="144" width="140" height="54" rx="8" /><text x="520" y="176">Burned, 50%</text></g>
+          <g class="node"><rect x="252" y="144" width="140" height="54" rx="8" /><text x="322" y="176">Vault, 50%</text></g>
+          <g class="node"><rect x="40" y="144" width="150" height="54" rx="8" /><text x="115" y="176">Epoch emission</text></g>
+
+          <text class="mono tiny" x="520" y="226">leaves supply for good</text>
+          <text class="mono tiny" x="115" y="226">pays the next shift</text>
+        </svg>
+      </figure>
+    </div>
+  </section>
+
+  <section id="cast" data-rail="Cast" class="sheet sheetbg">
+    <div class="sheet__in">
+      <header class="sheet__head rv" style="--d:.1s">
+        <p class="mono kicker">The cast</p>
+        <h2>Twelve Who Work Here</h2>
+        <p class="sheet__lead">Pick who takes your desk and what they look like doing it. Skin tone runs cream through
+          deep brown, and the choice shows up on the floor and on your profile card at the same time.</p>
+      </header>
+
+      <div class="marquee rv" style="--d:.2s">
+        <div class="marquee__row" id="castRow"></div>
+      </div>
+
+      <aside class="atlas rv" style="--d:.3s">
+        <img src="/tex/SimpleOffice_Texture.png" alt="The 1024 pixel colour atlas every model on the floor is painted from" />
+        <div>
+          <p class="mono kicker">One atlas</p>
+          <p>Every desk, wall, chair and character on the floor is painted from this single 1024&nbsp;pixel sheet. No
+            per-object textures, which is why a whole office loads in one pass.</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <footer class="sheetbg">Nine2Five &middot; 2026</footer>
 </main>
 
 <script type="module">
@@ -473,36 +729,41 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 40), { passive: true });
 document.getElementById('dismiss').addEventListener('click', () => document.body.classList.add('dismissed'));
 
-// Reveal: each block eases in the first time its section comes into view.
+const sections = [...document.querySelectorAll('section')];
+
+// Reveal: each block eases in the first time its section comes into view. Keyed off the section's
+// top edge rather than a ratio, because the later sections are taller than the viewport and their
+// intersection ratio can never reach a threshold like .5.
 const reveal = new IntersectionObserver((entries) => {
   for (const e of entries) {
     if (!e.isIntersecting) continue;
     e.target.querySelectorAll('.rv').forEach((n) => n.classList.add('is-in'));
     reveal.unobserve(e.target);
   }
-}, { threshold: .15 });
-document.querySelectorAll('section').forEach((s) => reveal.observe(s));
+}, { threshold: 0, rootMargin: '0px 0px -12% 0px' });
+sections.forEach((s) => reveal.observe(s));
 
-// Right rail: the label slides to whichever section owns more than half the screen.
-const RAIL = { intro: ['Intro', '0%'], product: ['Product', '31%'], reviews: ['Reviews', '62%'] };
+// Right rail: the label slides to whichever section is crossing the middle of the screen.
+const RAIL_TRAVEL = 244;   // the rail is 270px tall and the tag is about 26px
 const railTag = document.getElementById('railtag');
 const railName = document.getElementById('railname');
 const railWatch = new IntersectionObserver((entries) => {
   for (const e of entries) {
     if (!e.isIntersecting) continue;
-    const [name, top] = RAIL[e.target.id];
-    railName.textContent = name;
-    railTag.style.top = top;
+    const i = sections.indexOf(e.target);
+    railName.textContent = e.target.dataset.rail;
+    railTag.style.top = `${(i / (sections.length - 1)) * RAIL_TRAVEL}px`;
   }
-}, { threshold: .5 });
-document.querySelectorAll('section').forEach((s) => railWatch.observe(s));
+}, { threshold: 0, rootMargin: '-50% 0px -50% 0px' });
+sections.forEach((s) => railWatch.observe(s));
 
 /* ===== 1: the typing prompt ============================================== */
+// The office log, typed out line by line. Sample lines, in the shape the contract emits them.
 const PROMPTS = [
-  'Create a smart contract for a token named NOVA on Ethereum.',
-  'Explain what a smart contract does in simple terms.',
-  'Audit this contract for reentrancy vulnerabilities.',
-  'What is the market sentiment on BTC today?',
+  'Ava Marlow clocked in at desk 14. Dual screen, 98% condition.',
+  'Shift settled. 412.80 $925 and 0.31 NVDA paid to desk 14.',
+  'Desk 37 upgraded to Trading desk. 28,000 $925 spent, half burned.',
+  'Epoch 1,242 closed. 100,000 $925 split across the floor.',
 ];
 const typed = document.getElementById('typed');
 const nextPrompt = document.getElementById('nextprompt');
@@ -519,9 +780,10 @@ const nextPrompt = document.getElementById('nextprompt');
 }());
 
 /* ===== 2: the tab carousel =============================================== */
-const TABS = ['AI Chatbot', 'NFT Generator', 'Smart-contract generator', 'Blockchain & market analytics',
-  'AI Trading assistant', 'Code auditor', 'Chart & technical analysis', 'Crypto news AI',
-  'Smart-contract auditor', 'AI Chatbot'];
+// The desk ladder, then the mechanics that keep it moving. The tenth repeats the first so the
+// strip can snap back to the start unnoticed.
+const TABS = ['Hot desk', 'Single screen', 'Dual screen', 'Trading desk', 'Corner office',
+  'Desk condition', 'Refurbishing', 'Tokenised stock drops', 'Halving schedule', 'Hot desk'];
 
 const track = document.getElementById('track');
 track.innerHTML = TABS.map((label, i) => `
@@ -558,11 +820,11 @@ if (!calm) setInterval(async () => {
 /* ===== 3: the reviews ==================================================== */
 const REVIEWS = [
   { name: 'Ilan Brooks', role: 'Founder of Halden Capital',
-    quote: '“Smart contract auditing has always been a bottleneck for our startups, Nova Agent solves this problem in seconds.' },
+    quote: '“I have never had to deposit anything to earn on chain before. The desk sits in my own wallet and just works.' },
   { name: 'Rhea Okafor', role: 'Co-founder of Tessel Network',
-    quote: 'Nova Agent is a vital asset for Web3 investors, simplifying the research process effortlessly.' },
+    quote: 'Watching the floor fill up is the part nobody expects. You come back to check on your agent, not your balance.' },
   { name: 'Mara Elling', role: 'CTO at Northline Labs',
-    quote: '“The fastest way we have found to go from an idea to a deployable token contract.' },
+    quote: '“Half of every fee burned, half back into the pool. The first emission schedule I did not have to argue with.' },
 ];
 const fields = { name: document.getElementById('rname'), role: document.getElementById('rrole'), quote: document.getElementById('rquote') };
 const ghost = document.getElementById('rghost');
@@ -592,6 +854,53 @@ async function step(by) {
 }
 document.getElementById('prev').addEventListener('click', () => step(-1));
 document.getElementById('next').addEventListener('click', () => step(1));
+
+/* ===== 4: the floor plan ================================================= */
+// Drawn from the very grid the 3D office walks on, so the plan cannot drift from the floor.
+(async function drawPlan() {
+  const svg = document.getElementById('plan');
+  try {
+    const { w, h, cell, origin, walk, seats } = await (await fetch('/nav.json')).json();
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    const parts = ['<defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1">'
+      + '<stop offset="0" stop-color="#ffb347"/><stop offset=".5" stop-color="#ff8a3d"/><stop offset="1" stop-color="#ff3d8b"/>'
+      + '</linearGradient></defs>'];
+
+    // One rect per horizontal run of walkable cells rather than per cell: ~5,500 cells become a
+    // few hundred nodes, which the browser can animate without complaint.
+    for (let y = 0; y < h; y++) {
+      let run = 0;
+      for (let x = 0; x <= w; x++) {
+        if (x < w && walk[y * w + x] === '1') { run++; continue; }
+        if (run) parts.push(`<rect class="walk" x="${x - run}" y="${y}" width="${run}" height="1"/>`);
+        run = 0;
+      }
+    }
+    for (const [i, s] of seats.entries()) {
+      const x = (s.pos[0] - origin[0]) / cell;
+      const y = (s.pos[2] - origin[1]) / cell;
+      parts.push(`<circle class="chair" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="1.4" fill="url(#pg)" style="animation-delay:${(i * .17).toFixed(2)}s"/>`);
+    }
+    svg.innerHTML = parts.join('');
+    document.getElementById('factSeats').textContent = seats.length;
+    document.getElementById('factGrid').innerHTML = `${w} &times; ${h}`;
+    window.__planChairs = seats.length;
+  } catch {
+    svg.closest('.plan').hidden = true;   // a missing plan beats a broken one; the section still reads
+  }
+}());
+
+/* ===== 6: the cast ======================================================= */
+const CAST = ['Casual_Male', 'Casual_Female', 'Casual2_Male', 'Casual2_Female', 'Casual3_Male',
+  'Casual3_Female', 'Casual_Bald', 'Doctor_Male_Young', 'Doctor_Female_Young', 'Kimono_Male',
+  'Kimono_Female', 'BlueSoldier_Male'];
+const pretty = (n) => n.replace(/_/g, ' ');
+// Twice through, so translating the row by half its width loops without a seam.
+document.getElementById('castRow').innerHTML = [...CAST, ...CAST].map((n, i) => `
+  <figure>
+    <div><img src="/characters/${n}.png" alt="${pretty(n)}" loading="${i < 6 ? 'eager' : 'lazy'}" /></div>
+    <figcaption>${pretty(n)}</figcaption>
+  </figure>`).join('');
 
 /* ===== the robot ========================================================= */
 const canvas = document.getElementById('bot');
@@ -732,7 +1041,12 @@ new GLTFLoader().loadAsync(`/chars/${CHARACTER}.gltf`).then((gltf) => {
 });
 
 /* --- motion -------------------------------------------------------------- */
-// Two camera states. Reviews holds whatever Product settled on, so only the face changes there.
+// Four full-height sections ride the canvas: intro, how it works, desks, reviews. The camera
+// glides from the full figure to the close-up across the first of them and holds from there.
+const REVIEWS_AT = 3;
+const QUOTE_AT = REVIEWS_AT - .45;
+
+// Two camera states. Everything after the glide holds the close-up, so only the panel changes.
 const INTRO = { camZ: 11.6, camY: 1.1, lookY: .55, bodyYaw: -.42, headYaw: -.6, headPitch: .16, headRoll: .22 };
 const CLOSE = { camZ: 6.9, camY: 1.95, lookY: 1.72, bodyYaw: -.2, headYaw: -.06, headPitch: .04, headRoll: 0 };
 const KEYS = Object.keys(INTRO);
@@ -769,8 +1083,9 @@ renderer.setAnimationLoop(() => {
   const t = clock.elapsedTime;   // getDelta already advanced it; getElapsedTime would re-tick
   mixer?.update(dt);
 
-  // Scroll, smoothed so a trackpad flick does not snap the camera.
-  const target = Math.min(2, Math.max(0, scrollY / innerHeight));
+  // Scroll, smoothed so a trackpad flick does not snap the camera. Capped at the reviews: the
+  // sections past it sit on paper and cover the canvas, so there is nothing left to move.
+  const target = Math.min(REVIEWS_AT, Math.max(0, scrollY / innerHeight));
   p += (target - p) * .08;
 
   pointer.x += (pointer.tx - pointer.x) * .06;
@@ -800,7 +1115,7 @@ renderer.setAnimationLoop(() => {
   }
 
   // The quote panel rises in once the reviews are most of the way up.
-  const wantQuote = p > 1.55 ? 1 : 0;
+  const wantQuote = p > QUOTE_AT ? 1 : 0;
   if (quoteMix !== wantQuote) {
     quoteMix = wantQuote > quoteMix ? Math.min(1, quoteMix + .05) : Math.max(0, quoteMix - .05);
   }
