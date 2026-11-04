@@ -458,9 +458,20 @@
   /* The renders are cut-outs on a 3:4 frame, dropped low enough that the head clears the name. */
   .hcard img { position: absolute; z-index: 1; left: 50%; bottom: -22%; width: 116%; transform: translateX(-50%); display: block; }
 
+  /* Two asides under the fan: what the floor is painted from, and what the cast is painted in.
+     One each side, or the right half of the section is empty on anything wider than a laptop. */
+  .castfoot { display: grid; gap: clamp(28px, 3.4vw, 64px); align-items: start; }
+  @media (min-width: 1240px) { .castfoot { grid-template-columns: minmax(0, 640px) minmax(300px, 1fr); } }
+
   .atlas { display: grid; grid-template-columns: 150px 1fr; gap: 22px; align-items: center; max-width: 640px; }
   .atlas img { width: 150px; height: 150px; border: 1px solid var(--line); border-radius: 4px; image-rendering: pixelated; }
   .atlas p:last-child { margin: 0; font-size: 13.5px; line-height: 1.6; color: rgba(239, 236, 230, .62); }
+
+  .tones { max-width: 620px; }
+  .tones ul { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+  .tones li { font: 500 9px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+  .tones i { display: block; height: 46px; margin-bottom: 7px; border-radius: 4px; border: 1px solid var(--line); background: var(--t); }
+  .tones p:last-child { margin: 15px 0 0; max-width: 52ch; font-size: 13.5px; line-height: 1.6; color: rgba(239, 236, 230, .62); }
 
   /* --- reveal ------------------------------------------------------------- */
   .rv { opacity: 0; transform: translateY(26px); }
@@ -513,6 +524,7 @@
     .hcard { position: static; flex: none; margin: 0; transform: none; scroll-snap-align: center; }
     .hcard:hover { transform: none; }
     .atlas { grid-template-columns: 1fr; gap: 14px; }
+    .tones ul { grid-template-columns: repeat(3, 1fr); }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -790,14 +802,24 @@
 
       <div class="deck rv" id="deck" style="--d:.2s"></div>
 
-      <aside class="atlas rv" style="--d:.3s">
-        <img src="/tex/SimpleOffice_Texture.png" alt="The 1024 pixel colour atlas every model on the floor is painted from" />
-        <div>
-          <p class="mono kicker">One atlas</p>
-          <p>Every desk, wall, chair and character on the floor is painted from this single 1024&nbsp;pixel sheet. No
-            per-object textures, which is why a whole office loads in one pass.</p>
-        </div>
-      </aside>
+      <div class="castfoot">
+        <aside class="atlas rv" style="--d:.3s">
+          <img src="/tex/SimpleOffice_Texture.png" alt="The 1024 pixel colour atlas every model on the floor is painted from" />
+          <div>
+            <p class="mono kicker">One atlas</p>
+            <p>Every desk, wall, chair and character on the floor is painted from this single 1024&nbsp;pixel sheet. No
+              per-object textures, which is why a whole office loads in one pass.</p>
+          </div>
+        </aside>
+
+        <aside class="tones rv" style="--d:.35s">
+          <p class="mono kicker">Six tones, one material</p>
+          <ul id="tones"></ul>
+          <p>Head, neck, hands and lower legs are a single untextured material, so a tone is one colour change and it
+            lands on your agent and your profile card at the same moment. The eyes flip dark on the pale tones, or
+            they would disappear into the face.</p>
+        </aside>
+      </div>
     </div>
   </section>
 
@@ -1360,6 +1382,13 @@ document.getElementById('deck').innerHTML = CARDS.map(([model, dept, role, colou
     <img src="/characters/${model}.png" alt="${pretty(model)} character" loading="${i < 8 ? 'eager' : 'lazy'}" />
   </article>`;
 }).join('');
+
+// The cream-to-brown range from src/skin.js. Copied rather than imported: this page ships as one
+// standalone file, the same way CAST above is a copy of the app's cast list.
+const TONES = [['Cream', '#f6e3ca'], ['Light', '#ecc7a6'], ['Tan', '#d7a172'],
+  ['Bronze', '#b87c4c'], ['Brown', '#8d5a33'], ['Deep brown', '#5f3a20']];
+document.getElementById('tones').innerHTML = TONES
+  .map(([name, hex]) => `<li><i style="--t:${hex}"></i>${name}</li>`).join('');
 
 /* ===== the robot ========================================================= */
 const canvas = document.getElementById('bot');
