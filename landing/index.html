@@ -392,7 +392,21 @@
 
   /* --- 5: the economy loop ------------------------------------------------- */
   .cycle { margin: 0; }
-  .cycle svg { display: block; width: 100%; max-width: 780px; height: auto; }
+  .cycle svg { display: block; width: 100%; max-width: 920px; height: auto; }
+
+  /* The figure stops at 780px, so on a wide screen the right half of the section is blank. The
+     ledger takes it, with the one thing the figure cannot say: what the loop actually costs. */
+  .loop__row { display: grid; gap: clamp(28px, 3.4vw, 64px); align-items: start; }
+  @media (min-width: 1240px) { .loop__row { grid-template-columns: minmax(0, 920px) minmax(280px, 1fr); } }
+  /* Label over value, the same way the floor's facts read: a figure and its label side by side
+     collide the moment the column narrows, and this column is whatever is left of the row. */
+  /* Capped, or on a very wide screen each row's hairline runs a long way past the words on it. */
+  .ledger { margin: 0; max-width: 520px; }
+  .ledger dl { margin: 12px 0 0; border-top: 1px solid var(--line); }
+  .ledger dl > div { padding: 10px 0 11px; border-bottom: 1px solid var(--line); }
+  .ledger dt { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .ledger dd { margin: 4px 0 0; font-size: 15.5px; letter-spacing: -.01em; }
+  .ledger__foot { margin: 16px 0 0; max-width: 46ch; font-size: 12.5px; line-height: 1.6; color: var(--dim); }
 
   /* --- 6: the cast --------------------------------------------------------- */
   /* One dark band in an otherwise paper page, so the colour on the cards is the loudest thing on
@@ -744,7 +758,24 @@
           the harder the floor works, the longer the floor lasts.</p>
       </header>
 
-      <figure class="cycle rv" id="cycle" style="--d:.2s"></figure>
+      <div class="loop__row">
+        <figure class="cycle rv" id="cycle" style="--d:.2s"></figure>
+
+        <aside class="ledger rv" style="--d:.3s">
+          <p class="mono kicker">What a desk costs to run</p>
+          <dl>
+            <div><dt>Upgrade, level 1 &rarr; 5, in $925</dt><dd>5,000 / 12,000 / 28,000 / 65,000</dd></div>
+            <div><dt>Refurbish, per point of power</dt><dd>1.4 $925</dd></div>
+            <div><dt>Every fee splits</dt><dd>50% burned / 50% vault</dd></div>
+            <div><dt>Wear, and where it stops</dt><dd>2% an epoch, 35% floor</dd></div>
+            <div><dt>Emission an epoch</dt><dd>100,000 $925</dd></div>
+            <div><dt>Halving</dt><dd>every 1,000 epochs</dd></div>
+            <div><dt>Everything it can ever pay</dt><dd>200,000,000 $925</dd></div>
+          </dl>
+          <p class="ledger__foot">No owner and no admin key, and the office cannot mint: it pays out of a vault that was
+            funded once and is topped up only by the half of every fee that is not burned.</p>
+        </aside>
+      </div>
     </div>
   </section>
 

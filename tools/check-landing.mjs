@@ -98,6 +98,7 @@ const built = await page.evaluate(() => ({
   solids: document.querySelectorAll('#cycle .iso').length,
   moving: document.querySelectorAll('#cycle animateTransform, #cycle animate').length,
   icons: [...document.querySelectorAll('.loopicon')].map((n) => n.querySelectorAll('svg .iso').length),
+  ledger: document.querySelectorAll('#loop .ledger dl > div').length,
   cast: document.querySelectorAll('#deck .hcard').length,
   facts: document.getElementById('factGrid')?.textContent,
 }));
@@ -107,6 +108,7 @@ if (built.walkers !== 10) problems.push(`floor has ${built.walkers} agents on it
 if (built.solids < 20) problems.push(`the loop figure built ${built.solids} solids`);
 if (built.moving < 10) problems.push(`the loop figure has ${built.moving} animations on it`);
 if (built.icons.length !== 3 || built.icons.some((n) => n < 2)) problems.push(`step icons built ${built.icons.join('/')} solids`);
+if (built.ledger !== 7) problems.push(`the loop ledger has ${built.ledger} rows, expected 7`);
 if (built.cast !== 12) problems.push(`cast deck has ${built.cast} cards, expected 12`);
 
 // Every image here is a 2D game asset; a 404 would leave silent gaps rather than an error.
