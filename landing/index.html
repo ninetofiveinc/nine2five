@@ -319,22 +319,48 @@
   .steps__list b { display: block; margin: 16px 0 8px; font-size: 19px; font-weight: 500; letter-spacing: -.01em; }
   .steps__list p { margin: 0; font-size: 13.5px; line-height: 1.6; color: rgba(20, 20, 20, .68); }
 
-  /* Each icon loops one idea: the hold pulses, the desk seats someone, the payout drops in. */
-  .loopicon { display: block; width: 44px; height: 44px; color: var(--ink); }
+  /* Each icon loops one idea: the hold lifts, the desk seats someone, the payout drops in. */
+  .loopicon { display: block; width: 68px; height: 62px; }
   .loopicon svg { display: block; width: 100%; height: 100%; }
-  .loopicon .ring, .loopicon .coin, .loopicon .seat, .loopicon .screen, .loopicon .drop {
-    transform-box: view-box; transform-origin: center;
-  }
-  .loopicon--hold .ring { animation: pulsering 2.4s ease-out infinite; }
-  @keyframes pulsering { 0% { transform: scale(.7); opacity: .8; } 70%, 100% { transform: scale(1.06); opacity: 0; } }
-  .loopicon--hold .coin { animation: liftcoin 2.4s ease-in-out infinite; }
-  @keyframes liftcoin { 50% { transform: translateY(-3px); } }
-  .loopicon--desk .seat { animation: takeseat 2.6s ease-in-out infinite; }
-  @keyframes takeseat { 0%, 12% { transform: translateX(11px); opacity: 0; } 42%, 100% { transform: none; opacity: 1; } }
-  .loopicon--desk .screen { animation: flicker 2.6s ease-in-out infinite; }
-  @keyframes flicker { 0%, 100% { opacity: .3; } 55% { opacity: 1; } }
-  .loopicon--collect .drop { animation: dropin 2.2s ease-in-out infinite; }
-  @keyframes dropin { 0% { transform: translateY(-8px); opacity: 0; } 35%, 68% { transform: none; opacity: 1; } 100% { transform: translateY(6px); opacity: 0; } }
+
+  /* --- isometric figures --------------------------------------------------- */
+  /* Every figure on the page is drawn the way the other projects' figures are: three polygons per
+     solid - left, right and top - so a bright top over two darker flanks reads as a solid without
+     any lighting maths. The faces take their fill from the shared gradients below, so repainting
+     the whole set is a matter of swapping those rather than touching any geometry. */
+  .iso { stroke: var(--paper); stroke-opacity: .5; stroke-width: .8; stroke-linejoin: round; }
+  .iso .f-t { fill: url(#f-t); }
+  .iso .f-l { fill: url(#f-l); }
+  .iso .f-r { fill: url(#f-r); }
+  /* The one lit solid in a figure: the fee gantry, the coin, the thing the eye should land on. */
+  .iso--lit .f-t { fill: url(#f-lit-t); }
+  .iso--lit .f-l { fill: url(#f-lit-l); }
+  .iso--lit .f-r { fill: url(#f-lit-r); }
+  /* What the vault is full of, which is the same $925 the lit solids carry, only settled. */
+  .iso--fill .f-t { fill: url(#f-fill-t); }
+  .iso--fill .f-l { fill: url(#f-fill-l); }
+  .iso--fill .f-r { fill: url(#f-fill-r); }
+  /* Nothing solid: a pit, a crate, a chute. What is drawn is the edge, not the body. */
+  .iso--wire { fill: none; stroke: rgba(20, 20, 20, .34); stroke-dasharray: 3 2; }
+  .iso--wire.is-hatched { fill: url(#f-hatch); }
+  .iso--burn { stroke: rgba(255, 61, 139, .55); }
+  .iso--tank { fill: rgba(20, 20, 20, .05); stroke: rgba(20, 20, 20, .45); stroke-width: 1.1; stroke-dasharray: none; }
+
+  .isogrid { stroke: var(--ink); stroke-opacity: .07; }
+  .isoglow { fill: url(#f-glow); }
+  .isotrack { fill: none; stroke: rgba(20, 20, 20, .3); stroke-width: 1.3; }
+  .isoflame { fill: #ff3d8b; }
+  .isomouth { fill: #2a1016; stroke: rgba(255, 61, 139, .55); stroke-width: 1; }
+  .isohole { fill: rgba(20, 20, 20, .5); stroke: var(--paper); stroke-opacity: .4; stroke-width: .8; }
+  .isodrop { fill: #ff8a3d; }
+  .isoscreen { fill: rgba(20, 20, 20, .66); }
+  .isolit { fill: #fff; }
+
+  /* Sizes are in the figure's own units, not pixels: the loop figure is 398 units drawn at about
+     820, so 5.4 units lands at roughly the 11px the rest of the page uses for a label. */
+  .isolab { font: 400 4.3px var(--mono); fill: var(--dim); letter-spacing: .07em; text-transform: uppercase; text-anchor: middle; }
+  .isolab--burn { fill: #c7306f; }
+  .isoname { font: 500 5.4px var(--sans); fill: var(--ink); text-anchor: middle; }
 
   /* --- 4: the office floor ------------------------------------------------- */
   .plan { margin: 0 0 clamp(26px, 4vh, 46px); }
@@ -367,15 +393,6 @@
   /* --- 5: the economy loop ------------------------------------------------- */
   .cycle { margin: 0; }
   .cycle svg { display: block; width: 100%; max-width: 780px; height: auto; }
-  .cycle .flow { fill: none; stroke: rgba(20, 20, 20, .22); stroke-width: 1.4; color: rgba(20, 20, 20, .32); }
-  .cycle .node rect { fill: none; stroke: var(--line); stroke-width: 1.4; }
-  .cycle .node text { font: 500 13px var(--sans); fill: var(--ink); text-anchor: middle; }
-  .cycle .node--on rect { stroke: url(#cg); stroke-width: 2; }
-  .cycle .node--burn rect { stroke: rgba(255, 61, 139, .45); stroke-dasharray: 4 4; }
-  .cycle .node--burn text { fill: #c7306f; }
-  .cycle .spark { fill: #ff8a3d; }
-  .cycle .spark--burn { fill: #ff3d8b; }
-  .cycle .tiny { font: 400 9.5px var(--mono); fill: var(--dim); text-anchor: middle; letter-spacing: .06em; text-transform: uppercase; }
 
   /* --- 6: the cast --------------------------------------------------------- */
   /* One dark band in an otherwise paper page, so the colour on the cards is the loudest thing on
@@ -472,6 +489,11 @@
     .steps__list p { font-size: 12.5px; }
     .loopicon { width: 34px; height: 34px; }
     .facts { grid-template-columns: repeat(2, 1fr); }
+
+    /* The loop figure keeps its own units but is drawn a third of the width, so its labels have to
+       grow in those units to come out the same size on the glass. */
+    .isolab { font-size: 8px; }
+    .isoname { font-size: 9.5px; }
     /* A fan needs width a phone does not have, so the deck becomes a snapping scroll row. */
     .deck { height: auto; display: flex; gap: 12px; overflow-x: auto; padding: 6px 0 14px; scroll-snap-type: x mandatory; }
     .hcard { position: static; flex: none; margin: 0; transform: none; scroll-snap-align: center; }
@@ -481,8 +503,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
-    .prompt__box i, .scroll__arrow,
-    .loopicon .ring, .loopicon .coin, .loopicon .seat, .loopicon .screen, .loopicon .drop { animation: none; }
+    /* The figures are built without their SMIL at all, so only the CSS animations are left here. */
+    .prompt__box i, .scroll__arrow { animation: none; }
     .hcard { transition: none; }
     .rv { opacity: 1; transform: none; }
     .rv.is-in { transition: none; }
@@ -504,6 +526,24 @@
 <canvas id="bot"></canvas>
 
 <div class="guides" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<!-- Every isometric figure on the page draws from these: a bright top, a mid left flank and a dark
+     right one, plus a lit set for the one solid that should carry the brand. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="f-t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cfc7ba" /><stop offset="1" stop-color="#a69c8d" /></linearGradient>
+  <linearGradient id="f-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#857c71" /><stop offset="1" stop-color="#5c554c" /></linearGradient>
+  <linearGradient id="f-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#504a42" /><stop offset="1" stop-color="#2b2723" /></linearGradient>
+  <linearGradient id="f-fill-t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd59b" /><stop offset="1" stop-color="#f0ac66" /></linearGradient>
+  <linearGradient id="f-fill-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9924f" /><stop offset="1" stop-color="#b2723b" /></linearGradient>
+  <linearGradient id="f-fill-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a0642f" /><stop offset="1" stop-color="#6f4320" /></linearGradient>
+  <linearGradient id="f-lit-t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc46b" /><stop offset="1" stop-color="#ff8a3d" /></linearGradient>
+  <linearGradient id="f-lit-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a3d" /><stop offset="1" stop-color="#ff5a5f" /></linearGradient>
+  <linearGradient id="f-lit-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a5f" /><stop offset="1" stop-color="#ff3d8b" /></linearGradient>
+  <pattern id="f-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <path d="M0 0V4" stroke="rgba(20,20,20,.22)" />
+  </pattern>
+  <radialGradient id="f-glow"><stop offset="0" stop-color="#141414" stop-opacity=".07" /><stop offset="1" stop-color="#141414" stop-opacity="0" /></radialGradient>
+</defs></svg>
 
 <div class="topbar" id="topbar">
   <b>New:</b><span>Nine2Five V1 is live - the office floor on Robinhood Chain &#8599;</span>
@@ -599,37 +639,19 @@
       <ol class="steps__list">
         <li class="rv" style="--d:.2s">
           <span class="steps__n mono">01</span>
-          <span class="loopicon loopicon--hold" aria-hidden="true">
-            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-              <circle class="ring" cx="24" cy="24" r="15" />
-              <ellipse class="coin" cx="24" cy="20" rx="9" ry="3.4" />
-              <path class="coin" d="M15 20v6c0 1.9 4 3.4 9 3.4s9-1.5 9-3.4v-6" />
-            </svg>
-          </span>
+          <span class="loopicon" id="icoHold" aria-hidden="true"></span>
           <b>Hold</b>
           <p>Hold 5,000,000 $925, half a percent of supply. It never leaves your wallet. There is no deposit, no lock-up and no contract holding your balance.</p>
         </li>
         <li class="rv" style="--d:.3s">
           <span class="steps__n mono">02</span>
-          <span class="loopicon loopicon--desk" aria-hidden="true">
-            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-              <path d="M8 30h32M12 30v8M36 30v8" />
-              <rect class="screen" x="17" y="14" width="14" height="11" rx="1.6" />
-              <path d="M24 25v5" />
-              <circle class="seat" cx="24" cy="39" r="3.2" />
-            </svg>
-          </span>
+          <span class="loopicon" id="icoDesk" aria-hidden="true"></span>
           <b>Take a desk</b>
           <p>Pick a character, give them a name, and claim a seat on the floor. The desk is yours for as long as you hold, and your agent walks to it on its own.</p>
         </li>
         <li class="rv" style="--d:.4s">
           <span class="steps__n mono">03</span>
-          <span class="loopicon loopicon--collect" aria-hidden="true">
-            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <path class="drop" d="M24 10v16M18 20l6 6 6-6" />
-              <path d="M11 30v6a2 2 0 0 0 2 2h22a2 2 0 0 0 2-2v-6" />
-            </svg>
-          </span>
+          <span class="loopicon" id="icoCollect" aria-hidden="true"></span>
           <b>Collect the shift</b>
           <p>Every epoch pays $925 plus a tokenised stock, in proportion to your desk. Nothing expires, so claim on the hour or once a month.</p>
         </li>
@@ -722,39 +744,7 @@
           the harder the floor works, the longer the floor lasts.</p>
       </header>
 
-      <figure class="cycle rv" style="--d:.2s">
-        <svg viewBox="0 0 640 300" role="img" aria-label="Fees split half to burn and half back to the vault, which funds the next epoch's emission">
-          <defs>
-            <linearGradient id="cg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#ffb347" /><stop offset=".5" stop-color="#ff8a3d" /><stop offset="1" stop-color="#ff3d8b" />
-            </linearGradient>
-            <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-              <path d="M0 0 10 5 0 10z" fill="currentColor" />
-            </marker>
-          </defs>
-
-          <path id="lpA" class="flow" d="M196 57 H392" marker-end="url(#tip)" />
-          <path id="lpB" class="flow" d="M520 90 V144" marker-end="url(#tip)" />
-          <path id="lpC" class="flow" d="M466 90 V122 H322 V144" marker-end="url(#tip)" />
-          <path id="lpD" class="flow" d="M250 177 H198" marker-end="url(#tip)" />
-          <path id="lpE" class="flow" d="M115 144 V92" marker-end="url(#tip)" />
-
-          <circle class="spark" r="4"><animateMotion dur="2.6s" repeatCount="indefinite"><mpath href="#lpA" /></animateMotion></circle>
-          <circle class="spark spark--burn" r="4"><animateMotion dur="2.6s" begin="2.6s" repeatCount="indefinite"><mpath href="#lpB" /></animateMotion></circle>
-          <circle class="spark" r="4"><animateMotion dur="2.6s" begin="2.6s" repeatCount="indefinite"><mpath href="#lpC" /></animateMotion></circle>
-          <circle class="spark" r="4"><animateMotion dur="2.6s" begin="5.2s" repeatCount="indefinite"><mpath href="#lpD" /></animateMotion></circle>
-          <circle class="spark" r="4"><animateMotion dur="2.6s" begin="7.8s" repeatCount="indefinite"><mpath href="#lpE" /></animateMotion></circle>
-
-          <g class="node"><rect x="40" y="30" width="156" height="54" rx="8" /><text x="118" y="62">Agents at desks</text></g>
-          <g class="node node--on"><rect x="392" y="30" width="198" height="54" rx="8" /><text x="491" y="62">Upgrade &amp; refurbish fees</text></g>
-          <g class="node node--burn"><rect x="450" y="144" width="140" height="54" rx="8" /><text x="520" y="176">Burned, 50%</text></g>
-          <g class="node"><rect x="252" y="144" width="140" height="54" rx="8" /><text x="322" y="176">Vault, 50%</text></g>
-          <g class="node"><rect x="40" y="144" width="150" height="54" rx="8" /><text x="115" y="176">Epoch emission</text></g>
-
-          <text class="mono tiny" x="520" y="226">leaves supply for good</text>
-          <text class="mono tiny" x="115" y="226">pays the next shift</text>
-        </svg>
-      </figure>
+      <figure class="cycle rv" id="cycle" style="--d:.2s"></figure>
     </div>
   </section>
 
@@ -844,6 +834,195 @@ if (!calm && innerWidth > 860) addEventListener('load', () => {
     document.body.classList.add('office');
   }, 400);
 });
+
+/* ===== isometric figures ================================================= */
+// Drawn the way the other projects' figures are, down to the projection: x and y run along the
+// ground, z is up, and a point lands at [(x-y)cos30, (x+y)/2 - z]. Every solid is three polygons -
+// left, right, then top - so a bright top over two darker flanks reads as a solid without any
+// lighting maths, and the whole set repaints by swapping three gradients. Motion is SMIL, which
+// runs off the main thread, and is left out of the markup entirely under reduced motion.
+const C30 = Math.cos(Math.PI / 6);
+const iso = ([x, y, z]) => [+((x - y) * C30).toFixed(2), +((x + y) / 2 - z).toFixed(2)];
+const pts = (vs) => vs.map((v) => iso(v).join(',')).join(' ');
+const pt = (v) => iso(v).join(' ');
+
+// `at` is the solid's minimum corner, `size` its extent along x, y and z. A wire or tank class
+// leaves the faces unpainted, because what is drawn there is the edge rather than the body.
+function box(a, [w, d, h], cls = '') {
+  const [x, y, z] = a;
+  const top = [[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]];
+  const right = [[x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]];
+  const left = [[x, y + d, z], [x + w, y + d, z], [x + w, y + d, z + h], [x, y + d, z + h]];
+  const faces = /wire|tank/.test(cls)
+    ? [top, right, left].map((f) => `<polygon points="${pts(f)}"/>`)
+    : [[left, 'f-l'], [right, 'f-r'], [top, 'f-t']].map(([f, c]) => `<polygon class="${c}" points="${pts(f)}"/>`);
+  return `<g class="iso ${cls}">${faces.join('')}</g>`;
+}
+
+// Flat detail laid on a solid's front face, the y+d plane: u runs along x, v runs up.
+const onFront = (v) => `matrix(${C30.toFixed(4)} .5 0 -1 ${pt(v)})`;
+
+// What puts a figure on a floor rather than in mid-air.
+function floorGrid([x0, x1], [y0, y1], step = 20) {
+  const out = [];
+  for (let x = x0; x <= x1; x += step) out.push([[x, y0, 0], [x, y1, 0]]);
+  for (let y = y0; y <= y1; y += step) out.push([[x0, y, 0], [x1, y, 0]]);
+  return `<g class="isogrid">${out.map(([a, b]) => {
+    const [p, q] = [iso(a), iso(b)];
+    return `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}"/>`;
+  }).join('')}</g>`;
+}
+
+const smil = (tag, attrs) => (calm ? '' : `<${tag} ${Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(' ')}/>`);
+const pulse = (values, dur, begin = 0) => smil('animate', { attributeName: 'opacity', values, dur: `${dur}s`, begin: `${begin}s`, repeatCount: 'indefinite' });
+// Anything that only exists to be faded in starts invisible; with the motion gone it simply stays
+// on screen, which is why every animated part also carries the position it rests at.
+const fadeIn = calm ? '' : ' opacity="0"';
+
+// An item carried along a route of world points. The points are projected up front, so all the
+// browser interpolates is a pair of numbers per leg.
+const carry = (route, keyTimes, dur, begin) => smil('animateTransform', {
+  attributeName: 'transform', type: 'translate', values: route.map(pt).join('; '),
+  keyTimes: keyTimes.join('; '), dur: `${dur}s`, begin: `${begin}s`, repeatCount: 'indefinite',
+});
+
+/* --- the loop: one line from the desks to the burn and back -------------- */
+// Fees ride off the desk, under the gate, and split: half drops into the pit and leaves supply for
+// good, half fills the vault. The rail overhead carries the next shift's pay back to the desk.
+function loopFigure() {
+  const LOOP = 9;
+  const cube = (cls, route, keyTimes, begin, fade) => `
+    <g${fadeIn} transform="translate(${pt(route[2])})">${box([-4, -4, 0], [8, 8, 8], cls)}
+      ${carry(route, keyTimes, LOOP, begin)}
+      ${smil('animate', { attributeName: 'opacity', values: '0;1;1;0', keyTimes: `0;.03;${fade};${(fade + .06).toFixed(2)}`, dur: `${LOOP}s`, begin: `${begin}s`, repeatCount: 'indefinite' })}
+    </g>`;
+
+  // A fee leaves the desk, rides under the gate, and goes one of two ways; the pay comes back the
+  // long way round the front, which is what closes the loop rather than ending in a line.
+  const toBurn = (begin) => cube('iso--lit', [[32, 24, 30], [68, 24, 22], [146, 24, 22], [148, 50, 19], [148, 76, 12], [148, 76, 12]], [0, .08, .4, .47, .56, 1], begin, .5);
+  const toVault = (begin) => cube('iso--lit', [[32, 24, 30], [68, 24, 22], [186, 24, 22], [210, 28, 50], [210, 28, 30], [210, 28, 30]], [0, .08, .5, .58, .66, 1], begin, .64);
+  const back = (begin) => `
+    <g${fadeIn} transform="translate(${pt([120, 114, 3])})">${box([-5, -5, 0], [10, 10, 3], 'iso--lit')}
+      ${carry([[209, 52, 3], [209, 114, 3], [16, 114, 3], [16, 28, 3], [16, 28, 28], [16, 28, 28]], [0, .12, .5, .74, .8, 1], LOOP, begin)}
+      ${smil('animate', { attributeName: 'opacity', values: '0;1;1;0', keyTimes: '0;.03;.78;.84', dur: `${LOOP}s`, begin: `${begin}s`, repeatCount: 'indefinite' })}
+    </g>`;
+
+  const belt = [19, 29].map((y) => {
+    const [a, b] = [iso([68, y, 22]), iso([182, y, 22])];
+    return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="rgba(20,20,20,.3)" stroke-width="1.3" stroke-dasharray="2 9">
+      ${smil('animate', { attributeName: 'stroke-dashoffset', from: 0, to: -22, dur: '.5s', repeatCount: 'indefinite' })}</line>`;
+  }).join('');
+
+  const flames = [138, 148, 158].map((x, i) => {
+    const [fx, fy] = iso([x, 76, 16]);
+    return `<path class="isoflame"${fadeIn} d="M${fx} ${fy} q4 -7 0 -15 q-4 8 0 15z">
+      ${pulse('0;.85;0', 2.2, i * .5)}
+      ${smil('animateTransform', { attributeName: 'transform', type: 'translate', values: '0 0; 0 -12', dur: '2.2s', begin: `${i * .5}s`, repeatCount: 'indefinite' })}</path>`;
+  }).join('');
+
+  const [dx, dy] = iso([210, 28, 46]);
+
+  // The track home runs diagonally across the whole lower left, so its label rides the rail at the
+  // rail's own angle. Any horizontal line of text there is struck through by it.
+  const [mx, my] = iso([113, 114, 3]);
+  const railLabel = `<g transform="translate(${(mx - 8).toFixed(1)} ${(my - 14).toFixed(1)}) rotate(31)">
+    <text class="isoname" y="0">Epoch emission</text><text class="isolab" y="7">pays the next shift</text></g>`;
+
+  const label = (v, [ox, oy], text, cls = 'isoname') => {
+    const [x, y] = iso(v);
+    return `<text class="${cls}" x="${(x + ox).toFixed(1)}" y="${(y + oy).toFixed(1)}">${text}</text>`;
+  };
+
+  return `<svg viewBox="-108 -40 318 222" role="img" aria-label="The loop as a floor: a fee rides off a desk and under the fee gate, where half drops into a burn pit and half fills the vault, and the vault's track runs back round the front to pay the next shift">
+    <ellipse class="isoglow" cx="40" cy="80" rx="200" ry="110" />
+    ${floorGrid([0, 240], [0, 120])}
+
+    <!-- the track home, laid first because everything else stands on the floor above it -->
+    ${box([207, 48, 0], [5, 70, 3])}
+    ${box([14, 112, 0], [198, 5, 3])}
+    ${box([14, 24, 0], [5, 88, 3])}
+
+    <!-- the desk and its screen -->
+    ${[[4, 2], [56, 2], [4, 34], [56, 34]].map(([x, y]) => box([x, y, 0], [4, 4, 22])).join('')}
+    ${box([0, 0, 22], [64, 40, 4])}
+    ${box([26, 18, 26], [4, 6, 4])}
+    ${box([18, 18, 30], [22, 5, 14])}
+    <g transform="${onFront([18, 23, 30])}"><rect class="isoscreen" x="2" y="2" width="18" height="10">${pulse('.5;1;.5', 2.6)}</rect></g>
+
+    <!-- the belt out, and the gate every fee passes under -->
+    ${[80, 150].map((x) => box([x, 16, 0], [5, 4, 12]) + box([x, 28, 0], [5, 4, 12])).join('')}
+    ${box([104, 4, 0], [8, 6, 44])}
+    ${box([64, 14, 12], [122, 20, 10])}
+    ${belt}
+    <polygon points="${pts([[108, 14, 12], [108, 34, 12], [108, 34, 40], [108, 14, 40]])}" fill="#ff8a3d"${fadeIn}>${pulse('0;.3;0', 1.8)}</polygon>
+    ${box([104, 38, 0], [8, 6, 44])}
+    ${box([102, 4, 44], [12, 46, 10], 'iso--lit')}
+
+    <!-- the vault at the end of the belt: a tank with a level in it -->
+    ${box([188, 10, 0], [46, 36, 26], 'iso--fill')}
+    ${box([186, 8, 0], [50, 40, 46], 'iso--tank')}
+    <circle class="isodrop" r="3"${fadeIn} transform="translate(${dx} ${dy})">
+      ${smil('animateTransform', { attributeName: 'transform', type: 'translate', values: `${dx} ${dy}; ${dx} ${(dy + 18).toFixed(1)}`, dur: '1.8s', repeatCount: 'indefinite' })}
+      ${pulse('0;1;0', 1.8)}
+    </circle>
+
+    <!-- whoever is working the desk, standing in front of it -->
+    ${box([22, 46, 0], [5, 5, 11])}${box([30, 46, 0], [5, 5, 11])}
+    ${box([20, 42, 11], [16, 13, 15])}
+    ${box([22, 44, 26], [12, 11, 9])}
+    <g transform="${onFront([22, 55, 26])}">
+      <rect class="isolit" x="2" y="4" width="3" height="2.5" /><rect class="isolit" x="7" y="4" width="3" height="2.5" />
+    </g>
+
+    <!-- the burn: a ramp off the belt into something nothing comes back out of -->
+    <g class="iso"><polygon class="f-t" points="${pts([[130, 34, 22], [166, 34, 22], [166, 60, 16], [130, 60, 16]])}" /></g>
+    ${box([130, 60, 0], [36, 32, 16])}
+    <polygon class="isomouth" points="${pts([[133, 63, 16], [163, 63, 16], [163, 89, 16], [133, 89, 16]])}" />
+    ${flames}
+
+    ${toBurn(0)}${toVault(2.25)}${toBurn(4.5)}${toVault(6.75)}${back(1.2)}${back(5.7)}
+
+    ${label([32, 55, 0], [0, 16], 'Agents at desks')}
+    ${label([32, 55, 0], [0, 23], 'one desk, one shift', 'isolab')}
+    ${label([108, 24, 54], [0, -28], 'Upgrade &amp; refurbish fees')}
+    ${label([108, 24, 54], [0, -21], 'the only two ways $925 leaves a wallet', 'isolab')}
+    ${label([148, 92, 0], [-42, 32], 'Burned, 50%')}
+    ${label([148, 92, 0], [-42, 39], 'leaves supply for good', 'isolab isolab--burn')}
+    ${label([211, 8, 46], [0, -14], 'Vault, 50%')}
+    ${label([211, 8, 46], [0, -7], 'everyone is paid from it', 'isolab')}
+    ${railLabel}
+  </svg>`;
+}
+document.getElementById('cycle').innerHTML = loopFigure();
+
+/* --- the three step icons ------------------------------------------------ */
+// One idea each, on the same floor as the big figure: a stack that lifts, a desk someone walks to,
+// a crate a payout drops into.
+const ICONS = {
+  icoHold: `
+    <ellipse class="isoglow" cx="0" cy="18" rx="32" ry="16" />
+    ${box([0, 0, 0], [22, 22, 5])}${box([1, 1, 6], [20, 20, 5])}
+    <g>${box([2, 2, 12], [18, 18, 5], 'iso--lit')}
+      ${smil('animateTransform', { attributeName: 'transform', type: 'translate', values: '0 0; 0 -7; 0 0', dur: '2.4s', repeatCount: 'indefinite' })}</g>`,
+  icoDesk: `
+    <ellipse class="isoglow" cx="0" cy="18" rx="32" ry="16" />
+    ${box([-2, 2, 0], [3, 3, 13])}${box([22, 2, 0], [3, 3, 13])}${box([-2, 20, 0], [3, 3, 13])}${box([22, 20, 0], [3, 3, 13])}
+    ${box([-4, 0, 13], [31, 26, 3])}
+    ${box([4, 6, 16], [16, 4, 11])}
+    <g transform="${onFront([4, 10, 16])}"><rect class="isoscreen" x="1.5" y="1.5" width="13" height="8">${pulse('.45;1;.45', 2.6)}</rect></g>
+    <g>${box([6, 30, 0], [11, 11, 14], 'iso--lit')}${box([7, 31, 14], [9, 9, 8], 'iso--lit')}
+      ${smil('animateTransform', { attributeName: 'transform', type: 'translate', values: '15 8; 0 0; 0 0', keyTimes: '0;.45;1', dur: '2.8s', repeatCount: 'indefinite' })}</g>`,
+  icoCollect: `
+    <ellipse class="isoglow" cx="0" cy="18" rx="32" ry="16" />
+    ${box([0, 0, 0], [24, 24, 12])}
+    <polygon class="isohole" points="${pts([[2, 2, 12], [22, 2, 12], [22, 22, 12], [2, 22, 12]])}" />
+    <g${fadeIn}>${box([7, 7, 12], [10, 10, 3], 'iso--lit')}
+      ${smil('animateTransform', { attributeName: 'transform', type: 'translate', values: '0 -34; 0 0; 0 0', keyTimes: '0;.5;1', dur: '2.2s', repeatCount: 'indefinite' })}
+      ${smil('animate', { attributeName: 'opacity', values: '0;1;1;0', keyTimes: '0;.18;.56;.68', dur: '2.2s', repeatCount: 'indefinite' })}</g>`,
+};
+for (const [id, body] of Object.entries(ICONS)) {
+  document.getElementById(id).innerHTML = `<svg viewBox="-25 -26 50 46" aria-hidden="true">${body}</svg>`;
+}
 
 /* ===== 1: the typing prompt ============================================== */
 // The office log, typed out line by line. Sample lines, in the shape the contract emits them.

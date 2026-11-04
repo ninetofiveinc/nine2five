@@ -95,13 +95,18 @@ if (eyed !== 0) problems.push(`quote panel never went away again (quoteMix ${eye
 // 5. the supporting sections built their graphics and 2D assets
 const built = await page.evaluate(() => ({
   walkers: document.querySelectorAll('#planStage .walker').length,
-  flows: document.querySelectorAll('#loop .flow').length,
-  sparks: document.querySelectorAll('#loop .spark').length,
+  solids: document.querySelectorAll('#cycle .iso').length,
+  moving: document.querySelectorAll('#cycle animateTransform, #cycle animate').length,
+  icons: [...document.querySelectorAll('.loopicon')].map((n) => n.querySelectorAll('svg .iso').length),
   cast: document.querySelectorAll('#deck .hcard').length,
   facts: document.getElementById('factGrid')?.textContent,
 }));
 if (built.walkers !== 10) problems.push(`floor has ${built.walkers} agents on it, expected 10`);
-if (built.flows !== 5 || built.sparks !== 5) problems.push(`loop graphic has ${built.flows} flows and ${built.sparks} sparks`);
+// The figures are drawn solid by solid from the projection, so a broken builder shows up as a
+// collapsed count rather than an error.
+if (built.solids < 20) problems.push(`the loop figure built ${built.solids} solids`);
+if (built.moving < 10) problems.push(`the loop figure has ${built.moving} animations on it`);
+if (built.icons.length !== 3 || built.icons.some((n) => n < 2)) problems.push(`step icons built ${built.icons.join('/')} solids`);
 if (built.cast !== 12) problems.push(`cast deck has ${built.cast} cards, expected 12`);
 
 // Every image here is a 2D game asset; a 404 would leave silent gaps rather than an error.
@@ -154,9 +159,24 @@ const hidden = await page.evaluate(() => ['.rail', '.features', '.menu', '.ghost
 if (hidden.length) problems.push(`still visible on a phone: ${hidden.join(', ')}`);
 if (shots) await page.screenshot({ path: `${shots}/landing-phone.png` });
 
+// 8. reduced motion: the figures are built with no SMIL in them at all, which has to leave the
+// solids standing rather than a blank frame. The office is skipped outright, so this reload is cheap.
+await page.emulateMedia({ reducedMotion: 'reduce' });
+await page.setViewportSize({ width: 1440, height: 900 });
+await page.goto(base, { waitUntil: 'load', timeout: 90000 });
+await page.waitForTimeout(1500);
+const still = await page.evaluate(() => ({
+  solids: document.querySelectorAll('#cycle .iso').length,
+  anims: document.querySelectorAll('#cycle animate, #cycle animateTransform, .loopicon animate').length,
+  icons: document.querySelectorAll('.loopicon svg .iso').length,
+}));
+if (still.solids < 20 || still.icons < 8) problems.push(`reduced motion lost the figures (${JSON.stringify(still)})`);
+if (still.anims) problems.push(`reduced motion still emitted ${still.anims} animations`);
+
 console.log(JSON.stringify({
   typed: typed2.slice(0, 44), rail: seen.join(' / '), review: `${before} -> ${after}`,
-  floor: `${built.walkers} agents, grid ${built.facts}`, cast: built.cast, problems,
+  floor: `${built.walkers} agents, grid ${built.facts}`, cast: built.cast,
+  figures: `${built.solids} solids, ${built.moving} animations, icons ${built.icons.join('/')}`, problems,
 }, null, 1));
 await browser.close();
 process.exit(problems.length ? 1 : 0);
