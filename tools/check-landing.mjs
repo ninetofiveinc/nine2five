@@ -15,10 +15,27 @@ page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
 page.on('requestfailed', (r) => problems.push(`failed: ${r.url()} ${r.failure()?.errorText}`));
 
-await page.goto(base, { waitUntil: 'networkidle', timeout: 90000 });
+// 'load' rather than networkidle: the hero's office frame starts fetching the whole floor on the
+// page's load event, so the network is never idle for a while after it.
+await page.goto(base, { waitUntil: 'load', timeout: 90000 });
 await page.waitForFunction(() => window.__agentReady === true, null, { timeout: 90000 })
   .catch(() => problems.push('the agent character never finished loading'));
 await page.waitForTimeout(1500);   // env map and the first frames
+
+// 0. the hero's backdrop: the app itself, framed on the desk block. It loads on the page's own load
+// event and only shows once the office is built, so this waits for the state rather than the frame.
+const lit = await page.waitForFunction(() => window.novaDebug?.().officeLit > .95, null, { timeout: 240000 })
+  .then(() => true).catch(() => false);
+if (!lit) problems.push(`the office never came up behind the hero (${JSON.stringify(await page.evaluate(() => window.novaDebug?.()))})`);
+const walking = await page.evaluate(() => {
+  const w = document.getElementById('officeframe').contentWindow;
+  const shown = [...w.document.querySelectorAll('body > *:not(canvas)')]
+    .filter((n) => w.getComputedStyle(n).display !== 'none').map((n) => n.className || n.tagName);
+  return { agents: w.__agents?.length ?? 0, canvas: !!w.document.querySelector('canvas'), shown };
+});
+if (walking.agents < 10) problems.push(`the office frame has ${walking.agents} agents in it`);
+if (!walking.canvas) problems.push('the office frame never made a canvas');
+if (walking.shown.length) problems.push(`app chrome is showing through the hero: ${walking.shown.join(', ')}`);
 
 // 1. the canvas is actually drawing, not a blank element
 const drawn = await page.evaluate(() => {
@@ -132,7 +149,7 @@ if (before === after) problems.push(`review arrow did not advance (${before})`);
 // 7. phone layout drops the desktop-only furniture
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(600);
-const hidden = await page.evaluate(() => ['.rail', '.features', '.menu', '.ghostq']
+const hidden = await page.evaluate(() => ['.rail', '.features', '.menu', '.ghostq', '#office']
   .filter((s) => getComputedStyle(document.querySelector(s)).display !== 'none'));
 if (hidden.length) problems.push(`still visible on a phone: ${hidden.join(', ')}`);
 if (shots) await page.screenshot({ path: `${shots}/landing-phone.png` });

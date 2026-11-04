@@ -111,6 +111,10 @@
     /* Nothing from the office is reachable until a character exists. */
     body.onboarding .hud, body.onboarding .card, body.onboarding .board, body.onboarding .pop { display: none !important; }
 
+    /* ?bare=1 leaves the office and nothing else, which is what the landing page's hero frames.
+       Every panel is appended straight to the body, so one rule covers the lot. */
+    body.bare > *:not(canvas) { display: none !important; }
+
     /* --- shared controls --------------------------------------------------- */
     .btn {
       padding: 10px 14px; border: 1px solid var(--edge); border-radius: var(--r-md);

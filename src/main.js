@@ -143,7 +143,10 @@ async function build() {
   progress(layout.length, layout.length, 'Hiring the agents');
   // The office is built while the gate is up, so entering it is instant.
   const { session, character } = await onboarding;
-  agents = await initAgents(scene, { people: +(params.get('people') ?? 20), chars: castName, player: character });
+  agents = await initAgents(scene, {
+    people: +(params.get('people') ?? 20), chars: castName, player: character,
+    pool: +(params.get('pool') ?? 0),
+  });
   player = agents.list[0];
   if (player && session) player.address = session.address;
   refreshPanels();
@@ -160,9 +163,12 @@ let player = null;
 const castName = params.get('chars') ?? 'chibi';
 const creator = createCreator(CHAR_SETS[castName] ?? CHAR_SETS.chibi);
 // ?fresh=1 runs onboarding from the top again; ?guest=1 walks straight in with a generated agent,
-// which is how the headless tools and screenshots get past it.
-if (!params.has('guest')) document.body.classList.add('onboarding');
-const onboarding = params.has('guest')
+// which is how the headless tools and screenshots get past it. ?bare=1 hides every panel for the
+// landing page's hero, and a hidden gate nobody can answer would stall the build, so it walks in too.
+if (params.has('bare')) document.body.classList.add('bare');
+const guest = params.has('guest') || params.has('bare');
+if (!guest) document.body.classList.add('onboarding');
+const onboarding = guest
   ? Promise.resolve({ session: null, character: null })
   : creator.start({ force: params.has('fresh') });
 onboarding.then(() => document.body.classList.remove('onboarding'));

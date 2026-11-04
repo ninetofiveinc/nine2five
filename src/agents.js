@@ -303,7 +303,9 @@ class Person {
   }
 }
 
-export async function initAgents(scene, { people = 20, seed = 1, chars = 'chibi', player = null } = {}) {
+// pool caps how many of the cast's models are fetched at all. Each rig is about 2 MB, so the landing
+// page's hero draws its crowd from a handful rather than pulling the whole wardrobe down.
+export async function initAgents(scene, { people = 20, seed = 1, chars = 'chibi', player = null, pool = 0 } = {}) {
   const cast = CHAR_SETS[chars] ?? CHAR_SETS.chibi;
   SCALE = cast.scale;
   const nav = new Nav(await (await fetch('/nav.json')).json());
@@ -313,7 +315,7 @@ export async function initAgents(scene, { people = 20, seed = 1, chars = 'chibi'
     if (!models.has(name)) models.set(name, loader.loadAsync(`/${cast.dir}/${name}.gltf`));
     return models.get(name);
   };
-  const gltfs = await Promise.all(cast.names.map(load));
+  const gltfs = await Promise.all((pool ? cast.names.slice(0, pool) : cast.names).map(load));
   const world = {
     nav,
     seats: nav.seats,

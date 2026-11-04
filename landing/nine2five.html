@@ -59,7 +59,23 @@
   }
 
   /* --- fixed chrome ------------------------------------------------------- */
-  #bot { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  /* The hero's backdrop is the office itself, running: the app in ?bare=1, framed on the desk block.
+     Opacity is driven from the scroll, so it belongs to the first screen and hands over to paper. */
+  #office { position: fixed; inset: 0; z-index: 0; opacity: 0; pointer-events: none; }
+  #office iframe { display: block; width: 100%; height: 100%; border: 0; filter: saturate(.84) brightness(1.05) contrast(.96); }
+  /* Paper wash. The hero's small mono type is 11px at half ink, so the backdrop has to sit behind
+     it: heaviest bottom-left under the headline, lightest across the middle where nothing sits. */
+  #office::after {
+    content: ''; position: absolute; inset: 0;
+    background:
+      radial-gradient(108% 78% at 12% 88%, rgba(239, 236, 230, .94), rgba(239, 236, 230, 0) 56%),
+      linear-gradient(192deg, rgba(239, 236, 230, .4), rgba(239, 236, 230, .52) 46%, rgba(239, 236, 230, .76));
+  }
+  #bot { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+
+  /* Over the live office the thin-bordered blocks lose their edges, so they carry their own paper. */
+  body.office .prompt__box, body.office .prompt__next, body.office .features div, body.office .sub { backdrop-filter: blur(3px); }
+  body.office .prompt__box, body.office .prompt__next, body.office .features div { background: rgba(239, 236, 230, .8); }
 
   .guides { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
   .guides i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
@@ -422,7 +438,8 @@
   /* --- mobile ------------------------------------------------------------- */
   @media (max-width: 900px) {
     .guides i:nth-child(1), .guides i:nth-child(3) { display: none; }
-    .menu, .pad, .rail, .features, .ghostq, .rule--intro { display: none; }
+    /* The live office is a desktop backdrop: a phone gets the paper hero rather than the download. */
+    .menu, .pad, .rail, .features, .ghostq, .rule--intro, #office { display: none; }
     .nav { grid-template-columns: 1fr auto; }
     .topbar { padding-left: 14px; }
 
@@ -483,6 +500,7 @@
 </head>
 
 <body>
+<div id="office" aria-hidden="true"><iframe id="officeframe" title="The Nine2Five office floor" tabindex="-1"></iframe></div>
 <canvas id="bot"></canvas>
 
 <div class="guides" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -805,6 +823,27 @@ const railWatch = new IntersectionObserver((entries) => {
   }
 }, { threshold: 0, rootMargin: '-50% 0px -50% 0px' });
 sections.forEach((s) => railWatch.observe(s));
+
+/* ===== the office behind the hero ======================================== */
+// Not a picture of the floor but the floor: the app in ?bare=1, framed on the desk block, with its
+// own agents walking it. Loaded only once the page itself is, and only shown once the office has
+// actually been built, since until then the frame is a dark empty rectangle. Skipped on a phone and
+// under reduced motion, where tens of megabytes of office buys nothing.
+const office = document.getElementById('office');
+const officeFrame = document.getElementById('officeframe');
+let officeLit = 0;       // 0 before the floor exists, eased up to 1 once it does
+let officeReady = false;
+
+if (!calm && innerWidth > 860) addEventListener('load', () => {
+  officeFrame.src = '/?bare=1&people=14&pool=5&cx=-2.5&cz=-6&r=6';
+  // Same origin, so the frame's own ready flag is readable; main.js sets it once the floor is up.
+  const poll = setInterval(() => {
+    if (!officeFrame.contentWindow?.__ready) return;
+    clearInterval(poll);
+    officeReady = true;
+    document.body.classList.add('office');
+  }, 400);
+});
 
 /* ===== 1: the typing prompt ============================================== */
 // The office log, typed out line by line. Sample lines, in the shape the contract emits them.
@@ -1286,7 +1325,7 @@ const clock = new THREE.Clock();
 
 // Exposed so the check script can assert that the camera and the face actually followed the scroll,
 // which is otherwise invisible from outside the module.
-window.novaDebug = () => ({ p, quoteMix, bodyYaw: root.rotation.y, camZ: camera.position.z });
+window.novaDebug = () => ({ p, quoteMix, officeLit, bodyYaw: root.rotation.y, camZ: camera.position.z });
 
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
@@ -1300,6 +1339,16 @@ renderer.setAnimationLoop(() => {
 
   pointer.x += (pointer.tx - pointer.x) * .06;
   pointer.y += (pointer.ty - pointer.y) * .06;
+
+  // The office belongs to the first screen: it eases in when the floor is ready and is gone again
+  // by the time the second one is up, which is where paper takes over.
+  if (officeReady && officeLit < 1) officeLit = Math.min(1, officeLit + dt * .7);
+  if (officeLit) {
+    office.style.opacity = officeLit * Math.max(0, 1 - p / .8);
+    // Past the first screen it is invisible anyway, and a frame that is not rendered stops being
+    // asked for frames, so hiding it takes the whole office off the GPU for the rest of the page.
+    office.hidden = p > .95;
+  }
 
   // Blend intro into the close-up across the first screen, then hold.
   const k = easeInOut(Math.min(1, p));
