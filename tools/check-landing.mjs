@@ -9,11 +9,14 @@ const browser = await chromium.launch({
   executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 const problems = [];
-page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
-page.on('requestfailed', (r) => problems.push(`failed: ${r.url()} ${r.failure()?.errorText}`));
+const watch = (p) => {
+  p.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+  p.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
+  p.on('requestfailed', (r) => problems.push(`failed: ${r.url()} ${r.failure()?.errorText}`));
+};
+let page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+watch(page);
 
 // 'load' rather than networkidle: the hero's office frame starts fetching the whole floor on the
 // page's load event, so the network is never idle for a while after it.
@@ -120,10 +123,15 @@ if (broken) problems.push(`${broken} game-asset images failed to load`);
 
 for (const name of ['floor', 'loop', 'cast']) {
   await page.evaluate((id) => document.getElementById(id).scrollIntoView({ behavior: 'instant', block: 'center' }), name);
-  await page.waitForTimeout(900);
-  if (await page.textContent('#railname') !== name[0].toUpperCase() + name.slice(1)) {
-    problems.push(`rail did not follow into ${name}`);
+  // Poll for the label rather than waiting a fixed moment for it: the rail is driven by an
+  // observer, and under software rendering its callback can land several frames late.
+  const want = name[0].toUpperCase() + name.slice(1);
+  let got = null;
+  for (let waited = 0; waited < 8000 && got !== want; waited += 250) {
+    await page.waitForTimeout(250);
+    got = await page.textContent('#railname');
   }
+  if (got !== want) problems.push(`rail did not follow into ${name} (reads ${got})`);
 
   // The agents have to actually cross the floor, not just be placed on it. Sampled over a long
   // window: they pause at a desk for several seconds, and software rendering here runs at single
@@ -151,8 +159,13 @@ await settle(3);
 // 6. the review arrows swap the copy
 const before = await page.textContent('#rname');
 await page.click('#next');
-await page.waitForTimeout(700);
-const after = await page.textContent('#rname');
+// The name swaps behind a fade, so poll for it rather than sampling once: on a slow frame the
+// swap lands late and a single sample catches the name it is leaving.
+let after = before;
+for (let waited = 0; waited < 6000 && after === before; waited += 200) {
+  await page.waitForTimeout(200);
+  after = await page.textContent('#rname');
+}
 if (before === after) problems.push(`review arrow did not advance (${before})`);
 
 // 7. phone layout drops the desktop-only furniture
@@ -164,9 +177,13 @@ if (hidden.length) problems.push(`still visible on a phone: ${hidden.join(', ')}
 if (shots) await page.screenshot({ path: `${shots}/landing-phone.png` });
 
 // 8. reduced motion: the figures are built with no SMIL in them at all, which has to leave the
-// solids standing rather than a blank frame. The office is skipped outright, so this reload is cheap.
+// solids standing rather than a blank frame. A fresh tab rather than a reload of this one: the page
+// that has just been driven through every section is still running the robot's WebGL context and
+// the hero's office frame, and navigating it again can take minutes to reach 'load'.
+await page.close();
+page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+watch(page);
 await page.emulateMedia({ reducedMotion: 'reduce' });
-await page.setViewportSize({ width: 1440, height: 900 });
 await page.goto(base, { waitUntil: 'load', timeout: 90000 });
 await page.waitForTimeout(1500);
 const still = await page.evaluate(() => ({

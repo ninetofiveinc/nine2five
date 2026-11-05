@@ -463,8 +463,10 @@
   .castfoot { display: grid; gap: clamp(28px, 3.4vw, 64px); align-items: start; }
   @media (min-width: 1240px) { .castfoot { grid-template-columns: minmax(0, 640px) minmax(300px, 1fr); } }
 
-  .atlas { display: grid; grid-template-columns: 150px 1fr; gap: 22px; align-items: center; max-width: 640px; }
-  .atlas img { width: 150px; height: 150px; border: 1px solid var(--line); border-radius: 4px; image-rendering: pixelated; }
+  .atlas { display: grid; grid-template-columns: 184px 1fr; gap: 22px; align-items: center; max-width: 640px; }
+  /* No pixelated rendering here: the sheet's palette rows are a few pixels tall, and nearest
+     neighbour at a seventh of the size turns them into moire rather than into colours. */
+  .atlas img { width: 184px; height: 184px; border: 1px solid var(--line); border-radius: 4px; }
   .atlas p:last-child { margin: 0; font-size: 13.5px; line-height: 1.6; color: rgba(239, 236, 230, .62); }
 
   .tones { max-width: 620px; }
