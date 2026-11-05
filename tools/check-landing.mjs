@@ -104,6 +104,7 @@ const built = await page.evaluate(() => ({
   ledger: document.querySelectorAll('#loop .ledger dl > div').length,
   tones: document.querySelectorAll('#tones li i').length,
   atlas: document.querySelectorAll('#atlasfig .iso').length,
+  foot: document.querySelectorAll('.foot li').length,
   cast: document.querySelectorAll('#deck .hcard').length,
   facts: document.getElementById('factGrid')?.textContent,
 }));
@@ -117,6 +118,7 @@ if (built.ledger !== 7) problems.push(`the loop ledger has ${built.ledger} rows,
 if (built.cast !== 12) problems.push(`cast deck has ${built.cast} cards, expected 12`);
 if (built.tones !== 6) problems.push(`the skin strip has ${built.tones} swatches, expected 6`);
 if (built.atlas < 10) problems.push(`the atlas figure built ${built.atlas} solids`);
+if (built.foot < 15) problems.push(`the footer has ${built.foot} rows in it`);
 
 // Every image here is a 2D game asset; a 404 would leave silent gaps rather than an error.
 const broken = await page.evaluate(() => [...document.querySelectorAll('#deck img, #planStage img, .atlas img')]

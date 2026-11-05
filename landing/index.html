@@ -311,7 +311,43 @@
      the rail's dots, which is fine at 10% ink - pulling it clear of them leaves one word per line. */
   .ghostq { position: absolute; left: calc(100% - var(--col) + 20px); right: 16px; top: 26%; margin: 0; color: var(--ghost); font-size: clamp(15px, 1.4vw, 22px); line-height: 1.25; letter-spacing: -.01em; }
 
-  footer { position: relative; z-index: 2; height: 30vh; display: grid; place-items: center; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+  /* --- footer --------------------------------------------------------------- */
+  /* The page ends in the same room the cast band is in, one shade further down. Redefining the
+     tokens flips the guides, the hairlines and the dim text with it. */
+  .foot {
+    --paper: #120e08; --paper-lit: #1a140d; --paper-deep: #0a0704;
+    --line: rgba(236, 228, 214, .11); --dim: rgba(236, 228, 214, .44);
+    position: relative; z-index: 2; color: #ece4d6; padding: clamp(46px, 7vh, 88px) 0 24px;
+  }
+  .foot__in { padding: 0 var(--col); display: grid; gap: clamp(26px, 2.6vw, 52px); }
+  @media (min-width: 1000px) { .foot__in { grid-template-columns: 1.7fr 1fr 1.2fr 1.3fr; } }
+
+  .foot__mark { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .foot__mark svg { width: 24px; height: 24px; display: block; }
+  .foot__mark b { font-size: 15px; letter-spacing: .14em; }
+  .foot__said { margin: 0 0 20px; max-width: 42ch; font-size: 13.5px; line-height: 1.62; color: rgba(236, 228, 214, .62); }
+  /* The button in the nav is on paper; down here it needs its own edge to sit on. */
+  .foot .launch { border-color: rgba(236, 228, 214, .18); }
+
+  .foot h3 { margin: 0 0 14px; font: 500 10px var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--dim); }
+  .foot ul { margin: 0; padding: 0; list-style: none; }
+  /* Label left, figure right, and wrapping rather than colliding: the columns are narrow and a
+     figure like 5,000,000 $925 is wider than what is left beside its label. */
+  .foot li {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline;
+    gap: 1px 14px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13.5px;
+  }
+  .foot li:first-child { border-top: 1px solid var(--line); }
+  .foot a:hover { color: var(--gold); }
+  .foot li span { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+  .foot li span.is-set { color: var(--signal); }
+
+  .foot__bar {
+    display: flex; flex-wrap: wrap; gap: 8px 26px; margin: clamp(34px, 5vh, 62px) var(--col) 0;
+    padding-top: 18px; border-top: 1px solid var(--line);
+    font: 400 10px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--dim);
+  }
+  .foot__bar b { font-weight: 500; color: rgba(236, 228, 214, .78); }
 
   /* --- shared section furniture -------------------------------------------- */
   .kicker { margin: 0 0 10px; font-size: 11px; letter-spacing: .07em; color: var(--dim); }
@@ -544,7 +580,8 @@
 
     /* Only the centre guide survives, so the painted-on ones follow. */
     .sheetbg { background: linear-gradient(var(--line), var(--line)) 50% 0 / 1px 100% no-repeat, var(--paper); }
-    .sheet__in { padding: 0 16px; }
+    .sheet__in, .foot__in { padding: 0 16px; }
+    .foot__bar { margin-left: 16px; margin-right: 16px; }
     .steps { left: 16px; right: 16px; top: auto; bottom: 7%; transform: none; }
     .steps__list { grid-template-columns: 1fr; }
     .steps__list li { padding: 16px 16px 18px; }
@@ -861,7 +898,67 @@
     </div>
   </section>
 
-  <footer class="sheetbg">Nine2Five &middot; 2026</footer>
+  <footer class="foot sheetbg">
+    <div class="foot__in">
+      <div>
+        <div class="foot__mark">
+          <svg viewBox="0 0 27 27" aria-hidden="true">
+            <path d="M19 2.5H7.5A5 5 0 0 0 2.5 7.5v12A5 5 0 0 0 7.5 24.5H19"
+              fill="none" stroke="url(#bg)" stroke-width="2.4" stroke-linecap="round" />
+            <circle cx="10" cy="13.5" r="1.7" fill="#ece4d6" /><circle cx="16.2" cy="13.5" r="1.7" fill="#ece4d6" />
+          </svg>
+          <b>NINE2FIVE</b>
+        </div>
+        <p class="foot__said">An office on Robinhood Chain. Hold $925, take one of the desks, and your agent works the
+          shift whether or not you are watching. Nothing is deposited, nothing is locked, and the desk is yours for as
+          long as you hold.</p>
+        <button class="launch" type="button">&bull;&bull; Enter the office</button>
+      </div>
+
+      <nav>
+        <h3>The floor</h3>
+        <ul>
+          <li><a href="#how">How it works</a></li>
+          <li><a href="#product">Desks</a></li>
+          <li><a href="#loop">Economics</a></li>
+          <li><a href="#floor">The floor plan</a></li>
+          <li><a href="#cast">The cast</a></li>
+          <li><a href="/">Open the app &#8599;</a></li>
+        </ul>
+      </nav>
+
+      <div>
+        <h3>A desk, in numbers</h3>
+        <ul>
+          <li>Epoch <span>24 hours</span></li>
+          <li>Desks on the floor <span>200</span></li>
+          <li>Qualifying hold <span>5,000,000 $925</span></li>
+          <li>Desk levels <span>5</span></li>
+          <li>Wear an epoch <span>2%, 35% floor</span></li>
+          <li>Every fee <span>50% burned</span></li>
+        </ul>
+      </div>
+
+      <div>
+        <h3>On chain</h3>
+        <ul>
+          <li>Network <span class="is-set">Robinhood Chain</span></li>
+          <li>Chain id <span>4663</span></li>
+          <li>$925 <span>launched on Pons</span></li>
+          <li>Office contract <span>at launch</span></li>
+          <li>Lifetime emission <span>200,000,000 $925</span></li>
+          <li><a href="https://robinhoodchain.blockscout.com" target="_blank" rel="noopener">Explorer &#8599;</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="foot__bar">
+        <b>Nine2Five &middot; 2026</b>
+        <span>No owner, no admin key</span>
+        <span>The office cannot mint &mdash; it pays from a vault it was funded with</span>
+        <span>A game about desks, not investment advice</span>
+    </div>
+  </footer>
 </main>
 
 <script type="module">
