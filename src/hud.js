@@ -5,20 +5,26 @@ import {
   BRAND, EPOCH_SECONDS, TOKEN, SEATS, token, money, usd, compact,
 } from './mining.js';
 
+import { sfx } from './sfx.js';
+
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const short = (w) => `${w.slice(0, 6)}…${w.slice(-4)}`;
 const isPhone = () => matchMedia('(max-width: 700px)').matches;
 
 const ICON_SEARCH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>';
 const ICON_BOARD = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>';
+// Tiles, not bars: the leaderboard ranks people, this one breaks the whole floor down.
+const ICON_STATS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/></svg>';
 const ICON_ME = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg>';
+// One speaker, and the two arcs are what the toggle hides to read as muted.
+const ICON_SOUND = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z"/><path class="wave" d="M15.5 9.5a4 4 0 0 1 0 5M18.2 7a7.5 7.5 0 0 1 0 10"/><path class="mute" d="M16 10l4 4M20 10l-4 4"/></svg>';
 
 const lifetime = (p, ctx) => profitAt(p, power(p) / ctx.network, p.shifts + ctx.elapsed / EPOCH_SECONDS);
 
 const SORTS = {
   power: { label: 'Top mining', of: (p) => power(p), show: (p) => hashrate(power(p)) },
   level: { label: 'Level', of: (p) => p.level, show: (p) => `Level ${p.level}` },
-  pending: { label: 'Unclaimed', of: (p, ctx) => pending(p, ctx.network, ctx.elapsed), show: (p, ctx) => `${token(pending(p, ctx.network, ctx.elapsed))} $${TOKEN}` },
+  pending: { label: 'Owed', of: (p, ctx) => pending(p, ctx.network, ctx.elapsed), show: (p, ctx) => usd(pending(p, ctx.network, ctx.elapsed)) },
   profit: { label: 'Total profit', of: lifetime, show: (p, ctx) => usd(lifetime(p, ctx)) },
 };
 
@@ -26,14 +32,18 @@ const MARKUP = `
 <div>
 <header class="hud">
   <div class="hud__bar">
-    <div class="hud__brand"><span class="hud__dot"></span><b>${BRAND}</b></div>
+    <div class="hud__brand"><img class="hud__mark" src="/mark.png" alt="" /><b>${BRAND}</b><span class="hud__dot" title="Live"></span></div>
     <div class="hud__stats">
       <div class="stat"><span>Network</span><b class="hud__hashrate">—</b></div>
       <div class="stat"><span>Seats</span><b class="hud__miners">—</b></div>
-      <div class="stat"><span>Vault left</span><b class="hud__vault">—</b></div>
+      <div class="stat"><span>Burned</span><b class="hud__vault">—</b></div>
       <div class="stat"><span>Epoch ends</span><b class="hud__epoch">—</b></div>
     </div>
     <div class="hud__actions">
+      <!-- The only labelled control up here, because it is a place you go rather than a thing you
+           toggle: the icons beside it all act on the office you are already looking at. -->
+      <button class="menu-btn hud__statsBtn" type="button">${ICON_STATS}<span>Statistics</span></button>
+      <button class="icon-btn hud__soundBtn" type="button" aria-pressed="true" aria-label="Office sound" title="Office sound">${ICON_SOUND}</button>
       <button class="icon-btn hud__searchBtn" type="button" aria-label="Search wallet" title="Search wallet">${ICON_SEARCH}</button>
       <button class="icon-btn hud__boardBtn" type="button" aria-label="Leaderboard" title="Leaderboard">${ICON_BOARD}</button>
       <button class="icon-btn icon-btn--me hud__meBtn" type="button" aria-label="My agent" title="My agent">${ICON_ME}<span>My agent</span></button>
@@ -57,7 +67,7 @@ const MARKUP = `
 </aside>
 </div>`;
 
-export function createHUD({ onPick, onMe } = {}) {
+export function createHUD({ onPick, onMe, onSound, onStats } = {}) {
   const wrap = el(MARKUP);
   document.body.appendChild(wrap);
   const $ = (s) => wrap.querySelector(s);
@@ -74,7 +84,23 @@ export function createHUD({ onPick, onMe } = {}) {
 
   $('.hud__meBtn').addEventListener('click', () => { pop.hidden = true; if (isPhone()) board.hidden = true; onMe?.(); });
 
+  const soundBtn = $('.hud__soundBtn');
+  const paintSound = (on) => {
+    soundBtn.classList.toggle('is-muted', !on);
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.title = on ? 'Office sound on' : 'Office sound off';
+  };
+  soundBtn.addEventListener('click', () => paintSound(onSound?.() ?? false));
+
+  // Statistics is a screen of its own, so opening it puts the panels that live over the office away.
+  $('.hud__statsBtn').addEventListener('click', () => {
+    pop.hidden = true;
+    board.hidden = true;
+    onStats?.();
+  });
+
   const pick = (agent, closePanels) => {
+    sfx('tick');
     if (closePanels) { pop.hidden = true; if (isPhone()) board.hidden = true; }
     onPick?.(agent);
   };
@@ -136,10 +162,12 @@ export function createHUD({ onPick, onMe } = {}) {
     sort = chip.dataset.sort;
     buildBoard();
   }));
-  $('.hud__boardBtn').addEventListener('click', () => { board.hidden = !board.hidden; pop.hidden = true; buildBoard(); });
-  $('.board__close').addEventListener('click', () => { board.hidden = true; });
+  $('.hud__boardBtn').addEventListener('click', () => { board.hidden = !board.hidden; pop.hidden = true; sfx(board.hidden ? 'close' : 'open'); buildBoard(); });
+  $('.board__close').addEventListener('click', () => { board.hidden = true; sfx('close'); });
 
   return {
+    /// The speaker reflects what the visitor chose last time, which the music module remembers.
+    setSound: paintSound,
     setAgents(agents, me) {
       roster = agents;
       player = me ?? null;
@@ -154,7 +182,8 @@ export function createHUD({ onPick, onMe } = {}) {
       elapsed = seconds;
       network = networkPower(roster.map((a) => a.profile));
       hashrateOut.textContent = hashrate(network);
-      vaultOut.textContent = `${compact(protocol.vault)} $${TOKEN}`;
+      // There is no vault to run down, so the figure worth watching is the supply that is gone.
+      vaultOut.textContent = `${compact(protocol.burned)} $${TOKEN}`;
       const left = EPOCH_SECONDS - (seconds % EPOCH_SECONDS);
       epochOut.textContent = `${String(Math.floor(left / 3600)).padStart(2, '0')}:${String(Math.floor(left / 60) % 60).padStart(2, '0')}:${String(Math.floor(left) % 60).padStart(2, '0')}`;
       refreshBoard();

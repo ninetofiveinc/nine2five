@@ -1,11 +1,11 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Nine2Five</title>
 <meta name="description" content="Nine2Five - put an agent on the trading floor. Hold $925, take a desk, and let your agent work the shift." />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 27 27'%3E%3Crect width='27' height='27' fill='%23efece6'/%3E%3Cpath d='M19 2.5H7.5A5 5 0 0 0 2.5 7.5v12A5 5 0 0 0 7.5 24.5H19' fill='none' stroke='%23ff9a3d' stroke-width='2.6' stroke-linecap='round'/%3E%3Ccircle cx='10' cy='13.5' r='1.8' fill='%23141414'/%3E%3Ccircle cx='16.2' cy='13.5' r='1.8' fill='%23141414'/%3E%3C/svg%3E" />
+<link rel="icon" href="./mark.png" />
 
 <!-- build.mjs swaps these four src() values for base64 data URIs to make the single file. -->
 <style>
@@ -132,7 +132,7 @@
   body.scrolled .nav, body.dismissed .nav { top: 0; }
 
   .brand { display: flex; align-items: center; gap: 9px; padding-left: 14px; }
-  .brand svg { display: block; width: 27px; height: 27px; }
+  .brand img { display: block; width: 32px; height: auto; }
   .brand b { font-size: 18px; font-weight: 500; letter-spacing: -.01em; }
 
   .menu { display: flex; justify-content: center; gap: clamp(10px, 1.7vw, 26px); font-family: var(--mono); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
@@ -323,7 +323,7 @@
   @media (min-width: 1000px) { .foot__in { grid-template-columns: 1.7fr 1fr 1.2fr 1.3fr; } }
 
   .foot__mark { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-  .foot__mark svg { width: 24px; height: 24px; display: block; }
+  .foot__mark img { width: 29px; height: auto; display: block; }
   .foot__mark b { font-size: 15px; letter-spacing: .14em; }
   .foot__said { margin: 0 0 20px; max-width: 42ch; font-size: 13.5px; line-height: 1.62; color: rgba(236, 228, 214, .62); }
   /* The button in the nav is on paper; down here it needs its own edge to sit on. */
@@ -332,7 +332,7 @@
   .foot h3 { margin: 0 0 14px; font: 500 10px var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--dim); }
   .foot ul { margin: 0; padding: 0; list-style: none; }
   /* Label left, figure right, and wrapping rather than colliding: the columns are narrow and a
-     figure like 5,000,000 $925 is wider than what is left beside its label. */
+     figure like 1,000,000 $925 is wider than what is left beside its label. */
   .foot li {
     display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline;
     gap: 1px 14px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13.5px;
@@ -365,6 +365,9 @@
       linear-gradient(174deg, var(--paper-lit), var(--paper) 46%, var(--paper-deep));
   }
   #loop { --paper-lit: #ece4d6; --paper: #e4dac6; --paper-deep: #d8cbb2; }
+  /* A step back towards the light between the loop and the dark cast band, so the three read as
+     three rooms rather than one long one. */
+  #pool { --paper-lit: #f2ebdd; --paper: #ece4d6; --paper-deep: #e0d5c0; }
   .sheet { height: auto; padding: clamp(64px, 11vh, 130px) 0; }
   .sheet__in { padding: 0 var(--col); }
   .sheet__head { max-width: 780px; margin: 0 0 clamp(32px, 5vh, 58px); }
@@ -475,7 +478,25 @@
   .ledger dd { margin: 4px 0 0; font-size: 15.5px; letter-spacing: -.01em; }
   .ledger__foot { margin: 16px 0 0; max-width: 46ch; font-size: 12.5px; line-height: 1.6; color: var(--dim); }
 
-  /* --- 6: the cast --------------------------------------------------------- */
+  /* --- 6: the reward pool -------------------------------------------------- */
+  /* Two ledgers side by side rather than one long one: where the money comes from and why it lasts
+     are separate questions, and stacking them reads as a single list of eleven facts. */
+  .pool__row { display: grid; gap: clamp(28px, 3.4vw, 64px); align-items: start; margin: clamp(30px, 4vh, 52px) 0 0; }
+  @media (min-width: 1240px) { .pool__row { grid-template-columns: 1fr 1fr; } }
+
+  .formula {
+    margin: 0 0 12px; padding: 13px 15px; background: var(--paper-lit);
+    border-left: 2px solid var(--ember); font: 12.5px/1.6 var(--mono); overflow-x: auto;
+  }
+
+  .levers { display: grid; gap: clamp(20px, 2.4vw, 40px); margin: clamp(30px, 4vh, 52px) 0 0; }
+  @media (min-width: 900px) { .levers { grid-template-columns: 1fr 1fr; } }
+  .levers > div { padding: 20px 22px 22px; border: 1px solid var(--line); background: var(--paper-lit); }
+  .levers h3 { margin: 0 0 8px; font-size: 17px; font-weight: 400; letter-spacing: -.01em; }
+  .levers p { margin: 0; font-size: 13.5px; line-height: 1.62; color: rgba(20, 20, 20, .72); }
+  .levers b { display: block; margin-bottom: 10px; font: 500 10px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--ember); }
+
+  /* --- 7: the cast --------------------------------------------------------- */
   /* One dark band in an otherwise paper page, so the colour on the cards is the loudest thing on
      the screen. Redefining the two tokens flips the whole section, guides and borders included. */
   /* Warm charcoal rather than blue-black: the band is the same room after the sun has gone. */
@@ -594,8 +615,18 @@
     .isolab { font-size: 8px; }
     .isoname { font-size: 9.5px; }
     /* A fan needs width a phone does not have, so the deck becomes a snapping scroll row. */
-    .deck { height: auto; display: flex; gap: 12px; overflow-x: auto; padding: 6px 0 14px; scroll-snap-type: x mandatory; }
-    .hcard { position: static; flex: none; margin: 0; transform: none; scroll-snap-align: center; }
+    /* The fan above bleeds past the column on both sides on purpose; a scroll row must not, or it
+       opens with its first card already half off the screen. Padding rather than margin, so the
+       row still runs edge to edge once you start scrolling it. */
+    .deck {
+      height: auto; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+      margin-inline: 0; padding: 6px 16px 14px; scroll-padding-inline: 16px;
+    }
+    /* relative, not static: the fan above positions these absolutely, but everything inside a card
+       - the figure at 116%, the role, the name, the pill - is absolute too and measures itself
+       against the nearest positioned ancestor. Dropping the card out of the flow entirely hands
+       that job to the section, and the figure comes out at 556px inside a 206px card. */
+    .hcard { position: relative; flex: none; margin: 0; left: auto; bottom: auto; transform: none; scroll-snap-align: center; }
     .hcard:hover { transform: none; }
     .atlas { grid-template-columns: 1fr; gap: 14px; }
     .tones ul { grid-template-columns: repeat(3, 1fr); }
@@ -652,25 +683,18 @@
 
 <nav class="nav">
   <div class="brand">
-    <svg viewBox="0 0 27 27" aria-hidden="true">
-      <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#ffa63d" /><stop offset="1" stop-color="#e0531f" />
-      </linearGradient></defs>
-      <!-- an open rounded square: the C of the mark -->
-      <path d="M19 2.5H7.5A5 5 0 0 0 2.5 7.5v12A5 5 0 0 0 7.5 24.5H19"
-        fill="none" stroke="url(#bg)" stroke-width="2.4" stroke-linecap="round" />
-      <circle cx="10" cy="13.5" r="1.7" fill="#141414" />
-      <circle cx="16.2" cy="13.5" r="1.7" fill="#141414" />
-    </svg>
+    <img src="./mark.png" alt="" width="108" height="75" />
     <b>NINE2FIVE</b>
   </div>
   <div class="menu">
     <a href="#how">How it works</a>
     <a href="#product">Desks&#9662;</a>
     <a href="#loop">Economics</a>
+    <a href="#pool">Rewards</a>
     <a href="#floor">The floor</a>
     <a href="#cast">$925&#9662;</a>
     <a href="#reviews">Community&#9662;</a>
+    <a href="/docs/">Docs</a>
   </div>
   <div class="pad">Open the app &#8599;</div>
   <div class="navbtn"><button class="launch" type="button">&bull;&bull; Enter the office</button></div>
@@ -741,7 +765,7 @@
           <span class="steps__n mono">01</span>
           <span class="loopicon" id="icoHold" aria-hidden="true"></span>
           <b>Hold</b>
-          <p>Hold 5,000,000 $925, half a percent of supply. It never leaves your wallet. There is no deposit, no lock-up and no contract holding your balance.</p>
+          <p>Hold 1,000,000 $925, a tenth of a percent of supply. It never leaves your wallet. There is no deposit, no lock-up and no contract holding your balance.</p>
         </li>
         <li class="rv" style="--d:.3s">
           <span class="steps__n mono">02</span>
@@ -753,7 +777,7 @@
           <span class="steps__n mono">03</span>
           <span class="loopicon" id="icoCollect" aria-hidden="true"></span>
           <b>Collect the shift</b>
-          <p>Every epoch pays $925 plus a tokenised stock, in proportion to your desk. Nothing expires, so claim on the hour or once a month.</p>
+          <p>Every epoch pays a share of the pool in USDG, ETH or tokenised stock &mdash; never in $925. Nothing expires, so claim on the hour or once a month.</p>
         </li>
       </ol>
     </div>
@@ -839,9 +863,9 @@
       <header class="sheet__head rv" style="--d:.1s">
         <p class="mono kicker">The loop</p>
         <h2>Every Fee Comes Back</h2>
-        <p class="sheet__lead">Upgrading a desk and refurbishing a worn one are the only two ways $925 ever leaves a
-          wallet. Half of every fee is burned outright. The other half stays in the vault everyone is paid from, so
-          the harder the floor works, the longer the floor lasts.</p>
+        <p class="sheet__lead">Upgrading a desk, fitting a card and refurbishing a worn one are the only ways $925 ever
+          leaves a wallet. Every fee is burned outright &mdash; not split, not kept, not routed to a treasury &mdash; so the
+          only thing a desk does to supply is shrink it.</p>
       </header>
 
       <div class="loop__row">
@@ -850,18 +874,82 @@
         <aside class="ledger rv" style="--d:.3s">
           <p class="mono kicker">What a desk costs to run</p>
           <dl>
-            <div><dt>Upgrade, level 1 &rarr; 5, in $925</dt><dd>5,000 / 12,000 / 28,000 / 65,000</dd></div>
-            <div><dt>Refurbish, per point of power</dt><dd>1.4 $925</dd></div>
-            <div><dt>Every fee splits</dt><dd>50% burned / 50% vault</dd></div>
-            <div><dt>Wear, and where it stops</dt><dd>2% an epoch, 35% floor</dd></div>
-            <div><dt>Emission an epoch</dt><dd>100,000 $925</dd></div>
-            <div><dt>Halving</dt><dd>every 1,000 epochs</dd></div>
-            <div><dt>Everything it can ever pay</dt><dd>200,000,000 $925</dd></div>
+            <div><dt>Upgrade, any level to the next</dt><dd>120 $925</dd></div>
+            <div><dt>Fit a card</dt><dd>240 $925</dd></div>
+            <div><dt>Refurbish, per point of power</dt><dd>0.18 $925</dd></div>
+            <div><dt>Every fee</dt><dd>100% burned</dd></div>
+            <div><dt>Wear, and where it stops</dt><dd>2&ndash;3.94% an epoch, 35% floor</dd></div>
+            <div><dt>Emission</dt><dd>none, ever</dd></div>
+            <div><dt>Owner, admin key, upgrade path</dt><dd>none of them exist</dd></div>
           </dl>
-          <p class="ledger__foot">No owner and no admin key, and the office cannot mint: it pays out of a vault that was
-            funded once and is topped up only by the half of every fee that is not burned.</p>
+          <p class="ledger__foot">The office cannot mint and holds no $925 at all. It pays nothing: agents are paid out of a
+            separate pool, in assets the protocol never made. Not one $925 of a fee ever reaches it.</p>
         </aside>
       </div>
+    </div>
+  </section>
+
+  <section id="pool" data-rail="Pool" class="sheet sheetbg">
+    <div class="sheet__in">
+      <header class="sheet__head rv" style="--d:.1s">
+        <p class="mono kicker">The pool</p>
+        <h2>Paid In Assets The Office Never Made</h2>
+        <p class="sheet__lead">A shift does not pay $925. It pays USDG, ETH and tokenised stock, out of a pool that is
+          funded by hand and drains at a fixed rate &mdash; which is why it settles at a level instead of running dry.</p>
+      </header>
+
+      <dl class="facts rv" style="--d:.2s">
+        <div><dt class="mono">Into the pool</dt><dd>$200/wk</dd></div>
+        <div><dt class="mono">Released a day</dt><dd>5%</dd></div>
+        <div><dt class="mono">Settles at</dt><dd>$571</dd></div>
+        <div><dt class="mono">Pays, every day</dt><dd>$28.57</dd></div>
+      </dl>
+
+      <div class="pool__row">
+        <aside class="ledger rv" style="--d:.3s">
+          <p class="mono kicker">Where the money comes from</p>
+          <dl>
+            <div><dt>The dev</dt><dd>manual, in USDG</dd></div>
+            <div><dt>Creator fee $925 earns on Pons</dt><dd>manual, in USDG</dd></div>
+            <div><dt>Upgrade, card and refurbish fees</dt><dd>nothing &mdash; burned</dd></div>
+            <div><dt>Emission, inflation, minting</dt><dd>none of it exists</dd></div>
+          </dl>
+          <p class="ledger__foot">What a player spends never comes back as a reward. The two systems do not touch:
+            every $925 that leaves a wallet goes to the dead address, and the pool is filled from somewhere else.</p>
+        </aside>
+
+        <aside class="ledger rv" style="--d:.35s">
+          <p class="mono kicker">Why it never runs out</p>
+          <p class="formula">0.05 &times; P = X &nbsp;&rarr;&nbsp; P = 20X</p>
+          <dl>
+            <div><dt>Released each epoch</dt><dd>5% of the balance</dd></div>
+            <div><dt>Balance at rest</dt><dd>twenty days of its own income</dd></div>
+            <div><dt>Week one pays</dt><dd>18% of the ceiling</dd></div>
+            <div><dt>Week eight pays</dt><dd>93%</dd></div>
+          </dl>
+          <p class="ledger__foot">A pool topped up steadily settles where what goes in equals what comes out. It pays
+            at the rate it is funded, not at the rate it is drawn on, so no run on it can empty it.</p>
+        </aside>
+      </div>
+
+      <div class="levers">
+        <div class="rv" style="--d:.4s">
+          <b>Lever one &mdash; the card</b>
+          <h3>How much arrives</h3>
+          <p>Your share is your card&rsquo;s power times its condition, over the rated power of the whole floor.
+            Three cards: 1,000, 1,450 and 2,100. A faster card wears faster, so the one that earns most also costs
+            most to keep running &mdash; that is the whole trade.</p>
+        </div>
+        <div class="rv" style="--d:.45s">
+          <b>Lever two &mdash; the desk level</b>
+          <h3>What it arrives as</h3>
+          <p>A level buys breadth, never speed. Level 1 is paid in USDG and ETH; each level after that opens more of
+            the catalogue, up to all of it at level 5. Two desks on the same card earn the identical amount at level
+            1 and at level 5 &mdash; only the tickers change.</p>
+        </div>
+      </div>
+
+      <p class="formula rv" style="--d:.5s">share = cardPower &times; condition &divide; &Sigma; cardPower of the floor</p>
     </div>
   </section>
 
@@ -902,11 +990,8 @@
     <div class="foot__in">
       <div>
         <div class="foot__mark">
-          <svg viewBox="0 0 27 27" aria-hidden="true">
-            <path d="M19 2.5H7.5A5 5 0 0 0 2.5 7.5v12A5 5 0 0 0 7.5 24.5H19"
-              fill="none" stroke="url(#bg)" stroke-width="2.4" stroke-linecap="round" />
-            <circle cx="10" cy="13.5" r="1.7" fill="#ece4d6" /><circle cx="16.2" cy="13.5" r="1.7" fill="#ece4d6" />
-          </svg>
+          <!-- The band behind this is almost black, so the mark wears its light ink down here. -->
+          <img src="./mark-light.png" alt="" width="108" height="75" />
           <b>NINE2FIVE</b>
         </div>
         <p class="foot__said">An office on Robinhood Chain. Hold $925, take one of the desks, and your agent works the
@@ -921,8 +1006,10 @@
           <li><a href="#how">How it works</a></li>
           <li><a href="#product">Desks</a></li>
           <li><a href="#loop">Economics</a></li>
+          <li><a href="#pool">The reward pool</a></li>
           <li><a href="#floor">The floor plan</a></li>
           <li><a href="#cast">The cast</a></li>
+          <li><a href="/docs/">Docs &mdash; every number</a></li>
           <li><a href="/">Open the app &#8599;</a></li>
         </ul>
       </nav>
@@ -932,10 +1019,10 @@
         <ul>
           <li>Epoch <span>24 hours</span></li>
           <li>Desks on the floor <span>200</span></li>
-          <li>Qualifying hold <span>5,000,000 $925</span></li>
+          <li>Qualifying hold <span>1,000,000 $925</span></li>
           <li>Desk levels <span>5</span></li>
           <li>Wear an epoch <span>2%, 35% floor</span></li>
-          <li>Every fee <span>50% burned</span></li>
+          <li>Every fee <span>100% burned</span></li>
         </ul>
       </div>
 
@@ -946,7 +1033,7 @@
           <li>Chain id <span>4663</span></li>
           <li>$925 <span>launched on Pons</span></li>
           <li>Office contract <span>at launch</span></li>
-          <li>Lifetime emission <span>200,000,000 $925</span></li>
+          <li>Emission <span>none, ever</span></li>
           <li><a href="https://robinhoodchain.blockscout.com" target="_blank" rel="noopener">Explorer &#8599;</a></li>
         </ul>
       </div>
@@ -955,7 +1042,7 @@
     <div class="foot__bar">
         <b>Nine2Five &middot; 2026</b>
         <span>No owner, no admin key</span>
-        <span>The office cannot mint &mdash; it pays from a vault it was funded with</span>
+        <span>The office cannot mint, and pays nothing &mdash; agents are paid in real assets</span>
         <span>A game about desks, not investment advice</span>
     </div>
   </footer>
@@ -1007,13 +1094,36 @@ sections.forEach((s) => railWatch.observe(s));
 // own agents walking it. Loaded only once the page itself is, and only shown once the office has
 // actually been built, since until then the frame is a dark empty rectangle. Skipped on a phone and
 // under reduced motion, where tens of megabytes of office buys nothing.
+// Where the office itself lives, which depends on how this page is being served.
+//
+// On the dev server the app is the root and this page sits under /landing/. In the build they
+// swap: the landing takes the root and the office moves to /app/ (see tools/arrange-dist.mjs).
+// Reading it off this page's own path is the one test that is true in both, and it never needs a
+// hostname list to keep up with.
+//
+// Either way it is the same origin, which is what lets the hero read into its own frame below.
+const OFFICE_URL = location.pathname.startsWith('/landing') ? '/' : '/app/';
+
+// Where to *send* someone, which is not the same question. The frame above has to stay on this
+// origin to be readable; a visitor leaving the page should land on the office's own address.
+const OFFICE_LINK = location.hostname.endsWith('nine2five.studio')
+  ? 'https://app.nine2five.studio/'
+  : OFFICE_URL;
+
+// One constant for every way out of this page, so the two buttons and the footer link cannot drift
+// apart. None of them had a handler at all before this - they were decoration.
+document.querySelectorAll('.launch, .pad, .foot a[href="/"]').forEach((el) => {
+  el.style.cursor = 'pointer';
+  el.addEventListener('click', (e) => { e.preventDefault(); location.href = OFFICE_LINK; });
+});
+
 const office = document.getElementById('office');
 const officeFrame = document.getElementById('officeframe');
 let officeLit = 0;       // 0 before the floor exists, eased up to 1 once it does
 let officeReady = false;
 
 if (!calm && innerWidth > 860) addEventListener('load', () => {
-  officeFrame.src = '/?bare=1&people=14&pool=5&cx=-2.5&cz=-6&r=6';
+  officeFrame.src = `${OFFICE_URL}?bare=1&people=14&pool=5&cx=-2.5&cz=-6&r=6`;
   // Same origin, so the frame's own ready flag is readable; main.js sets it once the floor is up.
   const poll = setInterval(() => {
     if (!officeFrame.contentWindow?.__ready) return;
@@ -1075,8 +1185,9 @@ const carry = (route, keyTimes, dur, begin) => smil('animateTransform', {
 });
 
 /* --- the loop: one line from the desks to the burn and back -------------- */
-// Fees ride off the desk, under the gate, and split: half drops into the pit and leaves supply for
-// good, half fills the vault. The rail overhead carries the next shift's pay back to the desk.
+// Fees ride off the desk, under the gate, and every one of them drops into the pit: nothing a
+// player spends survives. The pool that pays the next shift is filled from outside, by hand, which
+// is why its feed comes down from above rather than off the belt.
 function loopFigure() {
   const LOOP = 9;
   const cube = (cls, route, keyTimes, begin, fade) => `
@@ -1088,7 +1199,7 @@ function loopFigure() {
   // A fee leaves the desk, rides under the gate, and goes one of two ways; the pay comes back the
   // long way round the front, which is what closes the loop rather than ending in a line.
   const toBurn = (begin) => cube('iso--lit', [[32, 24, 30], [68, 24, 22], [146, 24, 22], [148, 50, 19], [148, 76, 12], [148, 76, 12]], [0, .08, .4, .47, .56, 1], begin, .5);
-  const toVault = (begin) => cube('iso--lit', [[32, 24, 30], [68, 24, 22], [186, 24, 22], [210, 28, 50], [210, 28, 30], [210, 28, 30]], [0, .08, .5, .58, .66, 1], begin, .64);
+  const toPool = (begin) => cube('iso--lit', [[210, -34, 86], [210, -10, 62], [210, 20, 38], [210, 28, 30], [210, 28, 30]], [0, .22, .46, .54, 1], begin, .6);
   const back = (begin) => `
     <g${fadeIn} transform="translate(${pt([120, 114, 3])})">${box([-5, -5, 0], [10, 10, 3], 'iso--lit')}
       ${carry([[209, 52, 3], [209, 114, 3], [16, 114, 3], [16, 28, 3], [16, 28, 28], [16, 28, 28]], [0, .12, .5, .74, .8, 1], LOOP, begin)}
@@ -1114,14 +1225,14 @@ function loopFigure() {
   // rail's own angle. Any horizontal line of text there is struck through by it.
   const [mx, my] = iso([113, 114, 3]);
   const railLabel = `<g transform="translate(${(mx - 8).toFixed(1)} ${(my - 14).toFixed(1)}) rotate(31)">
-    <text class="isoname" y="0">Epoch emission</text><text class="isolab" y="7">pays the next shift</text></g>`;
+    <text class="isoname" y="0">The pool</text><text class="isolab" y="7">pays the next shift</text></g>`;
 
   const label = (v, [ox, oy], text, cls = 'isoname') => {
     const [x, y] = iso(v);
     return `<text class="${cls}" x="${(x + ox).toFixed(1)}" y="${(y + oy).toFixed(1)}">${text}</text>`;
   };
 
-  return `<svg viewBox="-108 -40 318 222" role="img" aria-label="The loop as a floor: a fee rides off a desk and under the fee gate, where half drops into a burn pit and half fills the vault, and the vault's track runs back round the front to pay the next shift">
+  return `<svg viewBox="-108 -40 318 222" role="img" aria-label="The loop as a floor: every fee rides off a desk, under the fee gate and into a burn pit, while the reward pool is filled from above by hand and its track runs back round the front to pay the next shift">
     <ellipse class="isoglow" cx="40" cy="80" rx="200" ry="110" />
     ${floorGrid([0, 240], [0, 120])}
 
@@ -1168,7 +1279,7 @@ function loopFigure() {
     <polygon class="isomouth" points="${pts([[133, 63, 16], [163, 63, 16], [163, 89, 16], [133, 89, 16]])}" />
     ${flames}
 
-    ${toBurn(0)}${toVault(2.25)}${toBurn(4.5)}${toVault(6.75)}${back(1.2)}${back(5.7)}
+    ${toBurn(0)}${toPool(2.25)}${toBurn(4.5)}${toPool(6.75)}${back(1.2)}${back(5.7)}
 
     ${label([32, 55, 0], [0, 16], 'Agents at desks')}
     ${label([32, 55, 0], [0, 23], 'one desk, one shift', 'isolab')}
@@ -1176,7 +1287,7 @@ function loopFigure() {
     ${label([108, 24, 54], [0, -21], 'the only two ways $925 leaves a wallet', 'isolab')}
     ${label([148, 92, 0], [-42, 32], 'Burned, 50%')}
     ${label([148, 92, 0], [-42, 39], 'leaves supply for good', 'isolab isolab--burn')}
-    ${label([211, 8, 46], [0, -14], 'Vault, 50%')}
+    ${label([211, 8, 46], [0, -14], 'Pool, topped up weekly')}
     ${label([211, 8, 46], [0, -7], 'everyone is paid from it', 'isolab')}
     ${railLabel}
   </svg>`;
@@ -1321,7 +1432,7 @@ const REVIEWS = [
   { name: 'Rhea Okafor', role: 'Co-founder of Tessel Network',
     quote: 'Watching the floor fill up is the part nobody expects. You come back to check on your agent, not your balance.' },
   { name: 'Mara Elling', role: 'CTO at Northline Labs',
-    quote: 'â€œHalf of every fee burned, half back into the pool. The first emission schedule I did not have to argue with.' },
+    quote: 'â€œEvery fee burned, nothing minted, and I am paid in NVDA. There is no emission schedule to argue with.' },
 ];
 const fields = { name: document.getElementById('rname'), role: document.getElementById('rrole'), quote: document.getElementById('rquote') };
 const ghost = document.getElementById('rghost');

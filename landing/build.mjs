@@ -1,4 +1,4 @@
-// Turn landing/index.html into one HTML file by inlining the web fonts as base64.
+// Turn landing/index.html into one HTML file by inlining the web fonts and the logo as base64.
 //
 // index.html is already usable on its own - it just pulls the fonts from Google. The output needs
 // no network for its type, but it is not standalone: it still loads the agent model, the floor
@@ -28,7 +28,18 @@ for (const url of [...new Set(urls)]) {
   console.log(`inlined ${(buf.length / 1024).toFixed(1)} kB  ${url.split('/').pop()}`);
 }
 
+// The logo ships inside the file. It is the one image the page cannot do without: everything else
+// it loads is content that can arrive late, but a page whose brand mark is a broken icon is worse
+// than one with no mark at all.
+let marks = 0;
+for (const [, file] of [...out.matchAll(/src="\.\/([\w-]+\.png)"/g)]) {
+  const buf = await readFile(join(here, file));
+  marks += buf.length;
+  out = out.replaceAll(`src="./${file}"`, `src="data:image/png;base64,${buf.toString('base64')}"`);
+  console.log(`inlined ${(buf.length / 1024).toFixed(1)} kB  ${file}`);
+}
+
 await writeFile(OUT, out);
 await rm(join(here, 'nova-agent.html'), { force: true });   // the name before the rebrand
 console.log(`\n${OUT}`);
-console.log(`${(out.length / 1024).toFixed(1)} kB total, ${(bytes / 1024).toFixed(1)} kB of it fonts`);
+console.log(`${(out.length / 1024).toFixed(1)} kB total, ${(bytes / 1024).toFixed(1)} kB of it fonts, ${(marks / 1024).toFixed(1)} kB the logo`);

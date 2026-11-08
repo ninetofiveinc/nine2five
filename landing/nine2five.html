@@ -1,11 +1,11 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Nine2Five</title>
 <meta name="description" content="Nine2Five - put an agent on the trading floor. Hold $925, take a desk, and let your agent work the shift." />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 27 27'%3E%3Crect width='27' height='27' fill='%23efece6'/%3E%3Cpath d='M19 2.5H7.5A5 5 0 0 0 2.5 7.5v12A5 5 0 0 0 7.5 24.5H19' fill='none' stroke='%23ff9a3d' stroke-width='2.6' stroke-linecap='round'/%3E%3Ccircle cx='10' cy='13.5' r='1.8' fill='%23141414'/%3E%3Ccircle cx='16.2' cy='13.5' r='1.8' fill='%23141414'/%3E%3C/svg%3E" />
+<link rel="icon" href="./mark.png" />
 
 <!-- build.mjs swaps these four src() values for base64 data URIs to make the single file. -->
 <style>
@@ -132,7 +132,7 @@
   body.scrolled .nav, body.dismissed .nav { top: 0; }
 
   .brand { display: flex; align-items: center; gap: 9px; padding-left: 14px; }
-  .brand svg { display: block; width: 27px; height: 27px; }
+  .brand img { display: block; width: 32px; height: auto; }
   .brand b { font-size: 18px; font-weight: 500; letter-spacing: -.01em; }
 
   .menu { display: flex; justify-content: center; gap: clamp(10px, 1.7vw, 26px); font-family: var(--mono); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
@@ -323,7 +323,7 @@
   @media (min-width: 1000px) { .foot__in { grid-template-columns: 1.7fr 1fr 1.2fr 1.3fr; } }
 
   .foot__mark { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-  .foot__mark svg { width: 24px; height: 24px; display: block; }
+  .foot__mark img { width: 29px; height: auto; display: block; }
   .foot__mark b { font-size: 15px; letter-spacing: .14em; }
   .foot__said { margin: 0 0 20px; max-width: 42ch; font-size: 13.5px; line-height: 1.62; color: rgba(236, 228, 214, .62); }
   /* The button in the nav is on paper; down here it needs its own edge to sit on. */
@@ -332,7 +332,7 @@
   .foot h3 { margin: 0 0 14px; font: 500 10px var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--dim); }
   .foot ul { margin: 0; padding: 0; list-style: none; }
   /* Label left, figure right, and wrapping rather than colliding: the columns are narrow and a
-     figure like 5,000,000 $925 is wider than what is left beside its label. */
+     figure like 1,000,000 $925 is wider than what is left beside its label. */
   .foot li {
     display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline;
     gap: 1px 14px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13.5px;
@@ -365,6 +365,9 @@
       linear-gradient(174deg, var(--paper-lit), var(--paper) 46%, var(--paper-deep));
   }
   #loop { --paper-lit: #ece4d6; --paper: #e4dac6; --paper-deep: #d8cbb2; }
+  /* A step back towards the light between the loop and the dark cast band, so the three read as
+     three rooms rather than one long one. */
+  #pool { --paper-lit: #f2ebdd; --paper: #ece4d6; --paper-deep: #e0d5c0; }
   .sheet { height: auto; padding: clamp(64px, 11vh, 130px) 0; }
   .sheet__in { padding: 0 var(--col); }
   .sheet__head { max-width: 780px; margin: 0 0 clamp(32px, 5vh, 58px); }
@@ -475,7 +478,25 @@
   .ledger dd { margin: 4px 0 0; font-size: 15.5px; letter-spacing: -.01em; }
   .ledger__foot { margin: 16px 0 0; max-width: 46ch; font-size: 12.5px; line-height: 1.6; color: var(--dim); }
 
-  /* --- 6: the cast --------------------------------------------------------- */
+  /* --- 6: the reward pool -------------------------------------------------- */
+  /* Two ledgers side by side rather than one long one: where the money comes from and why it lasts
+     are separate questions, and stacking them reads as a single list of eleven facts. */
+  .pool__row { display: grid; gap: clamp(28px, 3.4vw, 64px); align-items: start; margin: clamp(30px, 4vh, 52px) 0 0; }
+  @media (min-width: 1240px) { .pool__row { grid-template-columns: 1fr 1fr; } }
+
+  .formula {
+    margin: 0 0 12px; padding: 13px 15px; background: var(--paper-lit);
+    border-left: 2px solid var(--ember); font: 12.5px/1.6 var(--mono); overflow-x: auto;
+  }
+
+  .levers { display: grid; gap: clamp(20px, 2.4vw, 40px); margin: clamp(30px, 4vh, 52px) 0 0; }
+  @media (min-width: 900px) { .levers { grid-template-columns: 1fr 1fr; } }
+  .levers > div { padding: 20px 22px 22px; border: 1px solid var(--line); background: var(--paper-lit); }
+  .levers h3 { margin: 0 0 8px; font-size: 17px; font-weight: 400; letter-spacing: -.01em; }
+  .levers p { margin: 0; font-size: 13.5px; line-height: 1.62; color: rgba(20, 20, 20, .72); }
+  .levers b { display: block; margin-bottom: 10px; font: 500 10px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--ember); }
+
+  /* --- 7: the cast --------------------------------------------------------- */
   /* One dark band in an otherwise paper page, so the colour on the cards is the loudest thing on
      the screen. Redefining the two tokens flips the whole section, guides and borders included. */
   /* Warm charcoal rather than blue-black: the band is the same room after the sun has gone. */
@@ -594,8 +615,18 @@
     .isolab { font-size: 8px; }
     .isoname { font-size: 9.5px; }
     /* A fan needs width a phone does not have, so the deck becomes a snapping scroll row. */
-    .deck { height: auto; display: flex; gap: 12px; overflow-x: auto; padding: 6px 0 14px; scroll-snap-type: x mandatory; }
-    .hcard { position: static; flex: none; margin: 0; transform: none; scroll-snap-align: center; }
+    /* The fan above bleeds past the column on both sides on purpose; a scroll row must not, or it
+       opens with its first card already half off the screen. Padding rather than margin, so the
+       row still runs edge to edge once you start scrolling it. */
+    .deck {
+      height: auto; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+      margin-inline: 0; padding: 6px 16px 14px; scroll-padding-inline: 16px;
+    }
+    /* relative, not static: the fan above positions these absolutely, but everything inside a card
+       - the figure at 116%, the role, the name, the pill - is absolute too and measures itself
+       against the nearest positioned ancestor. Dropping the card out of the flow entirely hands
+       that job to the section, and the figure comes out at 556px inside a 206px card. */
+    .hcard { position: relative; flex: none; margin: 0; left: auto; bottom: auto; transform: none; scroll-snap-align: center; }
     .hcard:hover { transform: none; }
     .atlas { grid-template-columns: 1fr; gap: 14px; }
     .tones ul { grid-template-columns: repeat(3, 1fr); }
@@ -652,25 +683,18 @@
 
 <nav class="nav">
   <div class="brand">
-    <svg viewBox="0 0 27 27" aria-hidden="true">
-      <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#ffa63d" /><stop offset="1" stop-color="#e0531f" />
-      </linearGradient></defs>
-      <!-- an open rounded square: the C of the mark -->
-      <path d="M19 2.5H7.5A5 5 0 0 0 2.5 7.5v12A5 5 0 0 0 7.5 24.5H19"
-        fill="none" stroke="url(#bg)" stroke-width="2.4" stroke-linecap="round" />
-      <circle cx="10" cy="13.5" r="1.7" fill="#141414" />
-      <circle cx="16.2" cy="13.5" r="1.7" fill="#141414" />
-    </svg>
+    <img src="data:image/png;base64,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" alt="" width="108" height="75" />
     <b>NINE2FIVE</b>
   </div>
   <div class="menu">
     <a href="#how">How it works</a>
     <a href="#product">Desks&#9662;</a>
     <a href="#loop">Economics</a>
+    <a href="#pool">Rewards</a>
     <a href="#floor">The floor</a>
     <a href="#cast">$925&#9662;</a>
     <a href="#reviews">Community&#9662;</a>
+    <a href="/docs/">Docs</a>
   </div>
   <div class="pad">Open the app &#8599;</div>
   <div class="navbtn"><button class="launch" type="button">&bull;&bull; Enter the office</button></div>
@@ -741,7 +765,7 @@
           <span class="steps__n mono">01</span>
           <span class="loopicon" id="icoHold" aria-hidden="true"></span>
           <b>Hold</b>
-          <p>Hold 5,000,000 $925, half a percent of supply. It never leaves your wallet. There is no deposit, no lock-up and no contract holding your balance.</p>
+          <p>Hold 1,000,000 $925, a tenth of a percent of supply. It never leaves your wallet. There is no deposit, no lock-up and no contract holding your balance.</p>
         </li>
         <li class="rv" style="--d:.3s">
           <span class="steps__n mono">02</span>
@@ -753,7 +777,7 @@
           <span class="steps__n mono">03</span>
           <span class="loopicon" id="icoCollect" aria-hidden="true"></span>
           <b>Collect the shift</b>
-          <p>Every epoch pays $925 plus a tokenised stock, in proportion to your desk. Nothing expires, so claim on the hour or once a month.</p>
+          <p>Every epoch pays a share of the pool in USDG, ETH or tokenised stock &mdash; never in $925. Nothing expires, so claim on the hour or once a month.</p>
         </li>
       </ol>
     </div>
@@ -839,9 +863,9 @@
       <header class="sheet__head rv" style="--d:.1s">
         <p class="mono kicker">The loop</p>
         <h2>Every Fee Comes Back</h2>
-        <p class="sheet__lead">Upgrading a desk and refurbishing a worn one are the only two ways $925 ever leaves a
-          wallet. Half of every fee is burned outright. The other half stays in the vault everyone is paid from, so
-          the harder the floor works, the longer the floor lasts.</p>
+        <p class="sheet__lead">Upgrading a desk, fitting a card and refurbishing a worn one are the only ways $925 ever
+          leaves a wallet. Every fee is burned outright &mdash; not split, not kept, not routed to a treasury &mdash; so the
+          only thing a desk does to supply is shrink it.</p>
       </header>
 
       <div class="loop__row">
@@ -850,18 +874,82 @@
         <aside class="ledger rv" style="--d:.3s">
           <p class="mono kicker">What a desk costs to run</p>
           <dl>
-            <div><dt>Upgrade, level 1 &rarr; 5, in $925</dt><dd>5,000 / 12,000 / 28,000 / 65,000</dd></div>
-            <div><dt>Refurbish, per point of power</dt><dd>1.4 $925</dd></div>
-            <div><dt>Every fee splits</dt><dd>50% burned / 50% vault</dd></div>
-            <div><dt>Wear, and where it stops</dt><dd>2% an epoch, 35% floor</dd></div>
-            <div><dt>Emission an epoch</dt><dd>100,000 $925</dd></div>
-            <div><dt>Halving</dt><dd>every 1,000 epochs</dd></div>
-            <div><dt>Everything it can ever pay</dt><dd>200,000,000 $925</dd></div>
+            <div><dt>Upgrade, any level to the next</dt><dd>120 $925</dd></div>
+            <div><dt>Fit a card</dt><dd>240 $925</dd></div>
+            <div><dt>Refurbish, per point of power</dt><dd>0.18 $925</dd></div>
+            <div><dt>Every fee</dt><dd>100% burned</dd></div>
+            <div><dt>Wear, and where it stops</dt><dd>2&ndash;3.94% an epoch, 35% floor</dd></div>
+            <div><dt>Emission</dt><dd>none, ever</dd></div>
+            <div><dt>Owner, admin key, upgrade path</dt><dd>none of them exist</dd></div>
           </dl>
-          <p class="ledger__foot">No owner and no admin key, and the office cannot mint: it pays out of a vault that was
-            funded once and is topped up only by the half of every fee that is not burned.</p>
+          <p class="ledger__foot">The office cannot mint and holds no $925 at all. It pays nothing: agents are paid out of a
+            separate pool, in assets the protocol never made. Not one $925 of a fee ever reaches it.</p>
         </aside>
       </div>
+    </div>
+  </section>
+
+  <section id="pool" data-rail="Pool" class="sheet sheetbg">
+    <div class="sheet__in">
+      <header class="sheet__head rv" style="--d:.1s">
+        <p class="mono kicker">The pool</p>
+        <h2>Paid In Assets The Office Never Made</h2>
+        <p class="sheet__lead">A shift does not pay $925. It pays USDG, ETH and tokenised stock, out of a pool that is
+          funded by hand and drains at a fixed rate &mdash; which is why it settles at a level instead of running dry.</p>
+      </header>
+
+      <dl class="facts rv" style="--d:.2s">
+        <div><dt class="mono">Into the pool</dt><dd>$200/wk</dd></div>
+        <div><dt class="mono">Released a day</dt><dd>5%</dd></div>
+        <div><dt class="mono">Settles at</dt><dd>$571</dd></div>
+        <div><dt class="mono">Pays, every day</dt><dd>$28.57</dd></div>
+      </dl>
+
+      <div class="pool__row">
+        <aside class="ledger rv" style="--d:.3s">
+          <p class="mono kicker">Where the money comes from</p>
+          <dl>
+            <div><dt>The dev</dt><dd>manual, in USDG</dd></div>
+            <div><dt>Creator fee $925 earns on Pons</dt><dd>manual, in USDG</dd></div>
+            <div><dt>Upgrade, card and refurbish fees</dt><dd>nothing &mdash; burned</dd></div>
+            <div><dt>Emission, inflation, minting</dt><dd>none of it exists</dd></div>
+          </dl>
+          <p class="ledger__foot">What a player spends never comes back as a reward. The two systems do not touch:
+            every $925 that leaves a wallet goes to the dead address, and the pool is filled from somewhere else.</p>
+        </aside>
+
+        <aside class="ledger rv" style="--d:.35s">
+          <p class="mono kicker">Why it never runs out</p>
+          <p class="formula">0.05 &times; P = X &nbsp;&rarr;&nbsp; P = 20X</p>
+          <dl>
+            <div><dt>Released each epoch</dt><dd>5% of the balance</dd></div>
+            <div><dt>Balance at rest</dt><dd>twenty days of its own income</dd></div>
+            <div><dt>Week one pays</dt><dd>18% of the ceiling</dd></div>
+            <div><dt>Week eight pays</dt><dd>93%</dd></div>
+          </dl>
+          <p class="ledger__foot">A pool topped up steadily settles where what goes in equals what comes out. It pays
+            at the rate it is funded, not at the rate it is drawn on, so no run on it can empty it.</p>
+        </aside>
+      </div>
+
+      <div class="levers">
+        <div class="rv" style="--d:.4s">
+          <b>Lever one &mdash; the card</b>
+          <h3>How much arrives</h3>
+          <p>Your share is your card&rsquo;s power times its condition, over the rated power of the whole floor.
+            Three cards: 1,000, 1,450 and 2,100. A faster card wears faster, so the one that earns most also costs
+            most to keep running &mdash; that is the whole trade.</p>
+        </div>
+        <div class="rv" style="--d:.45s">
+          <b>Lever two &mdash; the desk level</b>
+          <h3>What it arrives as</h3>
+          <p>A level buys breadth, never speed. Level 1 is paid in USDG and ETH; each level after that opens more of
+            the catalogue, up to all of it at level 5. Two desks on the same card earn the identical amount at level
+            1 and at level 5 &mdash; only the tickers change.</p>
+        </div>
+      </div>
+
+      <p class="formula rv" style="--d:.5s">share = cardPower &times; condition &divide; &Sigma; cardPower of the floor</p>
     </div>
   </section>
 
@@ -902,11 +990,8 @@
     <div class="foot__in">
       <div>
         <div class="foot__mark">
-          <svg viewBox="0 0 27 27" aria-hidden="true">
-            <path d="M19 2.5H7.5A5 5 0 0 0 2.5 7.5v12A5 5 0 0 0 7.5 24.5H19"
-              fill="none" stroke="url(#bg)" stroke-width="2.4" stroke-linecap="round" />
-            <circle cx="10" cy="13.5" r="1.7" fill="#ece4d6" /><circle cx="16.2" cy="13.5" r="1.7" fill="#ece4d6" />
-          </svg>
+          <!-- The band behind this is almost black, so the mark wears its light ink down here. -->
+          <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABLCAYAAACVz2JDAAAQAElEQVR4AdR9CXzc1XH/zPvtodVp67SwMLIxcZDBlKjFdduENVcDGAhNRZoGQggUSvnkhKT/nJbbJpQkJNwBg4EkJYdFOFrStEkDStpC0qA4OFgcFrJsy5Z139rr93vz/87bXdkyTvCxStP9vPm99+bNm5k3M+/67Vo2IsJ00EdxAC8HjiZX9g4iddXNmzeD9vmwiOaCsnBra6vJ4sX1d4R4gI9BdmDKy9fcgfZTAK3WHS3Kjg9yBjgZrgEP1LVNgbP9NqueSncoWbM8lRbdSfurvrkyP/PMMyEtKw5th+KjzdpP22b55WhdPV+ekz//fDj5jVtWTD389+dNPXLzOVOP3Xbu1IOt5yRuve7szCcvPXf8kS9cMP7o7RdM//M95089effbp9u+cv7Yv9x79th/PrJMdVVehtnxp7xyqsmGDRsUycgFdcZH2tvbWQH116XOzk7QNftELVb7tLW1mfXr10tLS4sFsfbNG9DxVcEHgA5cDQse5ED7KU+Vi/5ON82Vbx6HumlFUCifjo6Nyh8oMugLHi1APwNcuzoxDxpEamClcwBa1U/LAl75MsfjcdWTMAZt0zL4ifYFLxeUitM2Up20AAIdA6l+KHNHR4c6HVUW2IRH/6OtPNH+4EWRH37r6eIfbn6s5PvffKLksU2Pl/zou08U/eK/nwzt3P54+fe/sbn8iQc2F2/+altJ272PFj/5YFv5d+5+ouS7X/unc+3uU6b/+YFaFYIBqsgsQHHFEYRYlJ0DkBsMwtFBGdeepc4+0W6hmSigLHljax0UaoAAuetP1I7BZgcDGSjT7Gezm6miOFZjqSyAt27dOhgf4dDS4nign+YKaiBqbr7Wz8lyvFCG8eOQGUfuUO4Bno63q+ABujwPlwOl49bMQi7G2W4gS2Vou/ZFmwtCDTLVKRcgQB+Y4KzJyUnto8Cqf1F/Z1lR589vZD9Tz2JLyOZAyyIlYFgyi8u3IWdrS72hfaeVvtLxbll5hkCprCQY2hlda1pWyJc1B9h4HE+i2T4YFDtM7pGru2jVsoI2zTVMPNiw4akAOAsDugFpWWkR8Y4cD8VLW1ub49/d3a2Bo4ZzDsjppnIcHfq7HP20XctKq7kDtOfHpnXYRjBTXGCgy9yU0ynHJx7kZCm/HI607PgQkShv5Jq0nMU/9VQQj8d1jBiWIKCaxU95JZRJnQBCNybkh52YJEyTY6umJNjvsHzvvIL5OiTqUpIbcFwNp4rroFWwQp5U89k6IlPLGA9rtLLyAThn52WgUQfp+KGz0mvZDVrbLrvsMswScksrDAmSbAIfpVWjZxF4Kk77KKDq9NOygtYV8gEA3Yja2pwuite++3O3HWj1EOD6qFywZXWI6uvogHB6awUGy9lLayqqTSLJ6QBK6azMIo/gKULwGVHgZ+ys0r+hvxrHNUMpnRVaVhyqPKuwQzLrMuoGpE4BQb5d5Siog0RpDwalBSha90o9VOjggGI3eBTyvJRmlhemmZMHpNIjm01KM1vRggaA8oHzpb2mJhtE2AfR5spwKPqs17EBBSORA9r/uczqPg44WJbrn3f8fnpXYqwcQqGQUDjqEEfzYGgl9hAz7GBmDCcciMvV1fCzBoSiamCwJMo5yjkF+Lwx8ywOrufxLkdf5SFr1671MQvgi9a8IULgpeVZOaqH4ujMM2Fkt0wHjsn+h5vZ+6vZEvo4eixZLhA6svujgJ+oQ0Gl41I9MAndkuxOnsCDhGRwcFDKyspcO3ipTsrP9QeBGzdoZxNwyo9SojqKnW04goIKEzKmNJ06rBn2OtZQVJV0eJTBTw8SWNBFUHboAx9Kq8ZxoFEMxyjuQBpXBt6dqJSnlnUmYMACwAmUdOax9nfEeABPhL0CRQuYI1vbFIB3CTxdsKA/41CkM8TRNzc35x3t6uijRs+D9s07UgPIoK+gj+qjbQpKq/kcgDwNLgXHd07j0VSgGFdWsRGczA7uD2EaObOCUJ9jYPSdVTJbjuugZ+kP4udo4QBtdydIlB3uIDqt5vHOuIpQUPmYcfTjH//Y6vICo5OeKNGmzpwF1LFNCD+P+w7K6CZad7qrngDSWbRy5coMyqozIddAUrkK6EaKc4FD+ICJ6o0SEfTWJd9CvsnJUPxsu1YOAA2iPG+KBlgkiJ0uB9AcflEVMR4YLFumxtGIO2RnpUPD7GBQ1jSnzsxaf53iis+B3mmUxg0aDFy0grfKVtC+DnRWoV0H6xyBst5pPMWrwVB3fOA4pUGVqLW1Ve9krr/KwwxwzkCjGsjRo6y5AoqUz7U8B/I6QZ7be5TfHAJUVDZk5K8Sh+Sl/RRA7lIK2xcTu/LRPNjoUIgMzpw6OCcUyrIyU0EKqCsVis4h2uQAhnN4V8FDpFXvK2pg1PYn9NcIV57a5mTsbyV359GZozjQquMcXwicQ6/GAZ3yQRO7JQoFxw/9WI2roHwU0KYzweBwoJd/XS0Q3qL98/oo2SyAh8rN15WvA+WTRx6Yqy46yxQHGqXV4oGgslSu5m4vjIYj5hj8RWItTbJhAykCoRa5JidACwpQjA5oUxSps84880x97aQGdjNzwwYi4DFu0Vx5Olr01aXFlQ9+wMBuoOvXN+Vl6vLh9AAv5e0GDKaua55eK8Dl21xf6Km8LJZJ109pFHQJzfVT3kqj6FlQPlqB8ZWf66s658Dpou0HA3jqhfl17covB4Rcuylfp6NWgHTZkT5UcSYJaHKCDJSdY2AImhUAw80qlcMzlBU9YemyoIKB1+VI6bJ8FQlAX2cAFF0CHUtrK/bMFg8XK09f3YAXZLcA2tXxDBqllSye3OwAwuVqxFw7UKQ65vEaJBp0YJt9E6IEkI8rCBFmGXi3a4B5cCjKba4MXo4HcjU+dXV1hVUnrb8eoDcOVIrP8iB3+NE65EB/lTgLyldxmhOCiVtyTazTJFc+kozhLQqCoFz3MGzCamzXH8KdEFfBAwodWGfUibFfAVzEIp9zedQuTU1NSsc6C1F3/dHP9PY+V9R37brK6ZUfq5n+2PtqllTZqqGhV2qHe1+oHRxsrO7p6ayd2teFvD0KI6MrEfRxcuBAsBDlpaBtGhzwf6se3RG4rs0tPdBJ60Zw8OjtbVlwyokVtUND9bVr/3B53RmnLIO80xadteZNi6YHXqwdGNhRMzT0Ut3Inq76BdGg6oTq4mrFDQ721A7tfKkO+i3as2frcSN7Lj1uYMeLtdOgX3vGstqh3a/UrAEPpfngFVeUQU91kLMNlMvrqLkGOBM8xrFISFhRoDjShNGKZ8Jlu1/1dBbMdodg8MzuVyirEk6CILpAhG6k9IpH9ZBJN2qrUaXLESjk6vOaogM7XqwpCVXEw7b4rkRF6QOp45ZuMpGy+03GbiQKb+LUzIOlYX4g5ac3Rr3qUxoSCcwEOlC2AS/DzPng0uN1GDgCTnVWx6lsOKsV/XqjA7XRJcXMN5CJZuWYoo0l5cX3MwcbhcL3JzLeJpNOPGhS9ABR5j5joEuIQJvYxOnEJgoBn7L3RyV0n6XwfSbibUpkgPdiDxAHm4ok/LABjY2m35ELTlVHQe0EHdzBJpu31/BUUTlLODKiBEcBPiVTr0xFQlaNoAKUh2OujhKRkL6wVGQecktn3mB59JwcxpudETortE9k0cnlXtT7iLX8bQh4F+BCCLwAll0nli6Exf8U/c5XPMrnhonfNl5bq06XZ3Jfc0CIHqXpgDphJgfAH5S6QkRXRgZ6x04Ked5DaPwME1+gcpjoQgWVnZeH/AKt58C1M7HmFzBRFpizOWl/tGmd+e1s+GxL8lbEsg85GA65CzZ4gh2pbpqrPSzuIzby4nMDqRNXbpJQaJKYkllg5G8ICQqHt2fWnPfNgWJK64yBbgSBojleg7WqoKC5udkdWwUaqeH1wqiK5RTSooJb/rRwIORp1q5aVexFvM8i1j4EKD+Q5pBlXauhCmTrPqZvPNySq/x06Y5nL8naVXVU0HIOmPr6xr2hnRNNIfa+JkJ/AoJwrnE+slTIMx8IlUa/B70gSgj7OswlntoLAvXkrHY1uNNQouKEROLt73l0suWvzwkWn3hN+sSV70+f3Pz+9CmAptOvSq8AnLLmmvQpZ1wTnLr66jQg03TGdekTT7166rJr3x07749fWlbXkNalxkUGBDjjQyKpgRSAE81hrAAzhlFXUCXUsQYRr0uXu83rzES7S3oZn+x7tcqUya0w3NVA4haC5xslIfBn6NQBsW5phjqCuuvodAECNNm6PrUu8nyYurZHorZ4FXmhe4RoFdrydCgWMjm9pjxD13pivjc2RkkEsztEqRTdf1uwZ6Hsgo5oA+Ew401fcKY/UpwYLD/lzVtHrrz8yYhpejwyPPNEZO/AY5Htu5+IdAP2Fj0aSU22ecnjH40sO/7R8Om/9529a699fOjkFd302LYk/euvfF0Sbaf7ApJ02ZkzyKwxRE+BajTYAeEvojT6BSVm+o91yutMRBCtd+16iup/y4qqtA2+hP7vZaYIlNc+yH5zEkxDMgZ8YrP02A8P7qSnQ2LWQ6e7/3Fvbzo0EkkvF6E7jeFmdDCA+UhCLFNi5T2USv1LWf3esZ6eHj8S2clLl1bERrs7yior09H+/hVFfX0dRTTYWdLff2mseUksWlpaHy4Zr/WoMZ6qaWqZgcFSbWta0nzn91P8cHtSgaqqMtzalsZsSFPLep/O/0C6MR73GxvjmbaFCy1fd13GDQyzQw3vLqQwkJtpdNAHBlIaBcmXtV+OTHHwzzOhs9actigcC99MxJcRkc6sWeOj/gaJcZMX6ewkt1+BoQbLnH0TsvOnQz2B0bXXriuK2PK3iOHvENNpcBr2MZqPjyBcxxFTN0wF6Z/snYnMdHbWmtOWlJVUxhpPp2TmYRuJ/XBxZcPTIT/8o4gtfmY4bZ4OZUJPD6f5h5S03ylZ6C2mdneFcfbCEjpnbG04YavisKvzC8pqO73L6pUFfmw1+QaCcRxCl77cGgx6lwQ4KOvK+lCDOVqt5EHkmdD4wOIlYoJWEXo3BhfLtx1urtpZstzU1IQvS+PaTeUeHECK0zbsWR1F0UzxH3ueeYgNrQByvvYslTlqhW+ykerHf/7z7ZOQRQsXJsptrORsIfknHGzWEfMfAM5A22oAcsnX/5CZ1vixomXAzybGKqF2zyPgQJWDybdeTeHKaHM5fKJ+cMd0bQSeNGL1Ik25JVJxzqEgdrkiFBAB6jQXHSpQZFtksLe2EXe7WxCBl4PmiJ2FPrNJ9wEMRpdasHf65nV0gQUk6l2RIltyljVyLxEvQ5DM38xi6mc2NyWs/9iuXbtSNfguraLClEX92MX4Wv82yF9KTL85WASLBzG34esZjA1DcN96q71nD37AW8p+3KBRFNie9doAZ+rq5o71wJPe3GEECtRZB80obXeG0gIkzUa8lnt6eqIj+2g5NsP7sbZfBCZFSncsEI/HZ7tjELp86EDAmhj6hamvr+FRjAAAEABJREFULzayOxW3JPegvRGz2ZvtUNgC4oCGoMCNGS+1ecmSU8f1txpvWV5bXiz27ViGv0DEDUTqDDx/U8JsQkDrXTHvDEetjkBhzoRAXZOeMnW87s0SEM6x+ppGiXWNVKPodIR+7iSEeGA9VufbnFFgIBUIXwn6dUUqYsmTbGA2MtEfganuWciOMumxHlOmt7f34GjVk6xTuKaGIkN2eK015hvQZTEkQQ88C58wTp5AdH7US0S+95OfvJLEzDcnnVRckWK62BLfA5FVAAwdzzdISuSRB54ILxGtqn111jjcgd0xLou6vsB2kK8DR0aP7FoAUgDKRKtzAHidmnMY9z73XHRkV3p5EGiUy2o06mlwTr+jq4iZmJgIEBH5fRI2EzfA0e7uslDKXMzkfQuIGtAYmo8PZgPGMwyp11eFqx5fuGx0pqWlhk85sb62mBe8ywjdR0xvfK88QDfwI/jLqtMVDZuqU7RIB5YdAg/gMDyZHZ/Wgc7uYXoUx76kJzI1jiPSOnqwEinkpq4WAc8VxY6vWCUh/gbm4hrsW4XbPwxbPXRAyP7U1sbnNC8rtbHkRZZ1z6Ky/Y0FL6ltB43hy2XM/kvbT36SVAkDA9VVIU/eGUjwJVg4orijAGdPGH+2q9oYtp61u9YV8gQoewqoa1822hn7girplkM0uDJyTUqkOXRUnoTH3uLBvRVvBuLrTKwXVLdUOqJjf+g7QR/7ogaAtx5fvcj27RE6b3W5jRZfQpbvhIhSwHwljfq91k+9k6Ljz9U0DSQRqDzYY6u8tPe+QOgWJjrqA1WQshyP/1jHCDZEcJQ7dODMoOOZtTt8MlvGNUtXNz1DkM5ON6vQMb9WCohVaWXg3n67Ah4ixNSzIzq0d+zNLLjzEJ2Y8zxaC5HEx0zdEomEv9c4PJx9F9d1emiqdLJ8dHr63RjhbZBSAUARz8InjJv3MtNVXFz0QmXl6mkVMdX/WiVHSi4npk9j9zlqZzmlQ+BC6zw1vK5q6igEhDqE8YE5xZGpXPhEJ5Me5UXr6OPF43Hrlj9FHAxgphdpDAJqinB//wvFA5HpZia+j4mWgr5gMwv8MtDqpzhvfDozagc7wJyo0+vnmYqMLbpKiG8WogVEBFKaj49l4h6y8oGMV/lsdfWUWwYn9yyqwDcI1yJAPwuhxzSz4Q0mYoC+iCGqqanJncw30LJly+b4QWlhf9IPM7poIQusM8w5BfU5LZiKuuljCYTXcYw2mdDbPGu+irn5e6ANAQqSIFSd9d+G+GN20N/yYl9foqJiwOzbF6kIFUWuFuJPYwC6Z4G0ICLnMGFmnc2vkeEbhmZGflRXVwdnNRO+L6tOk1wP4o8DVD6ygiTRr54wWwKdXUTr9VdY7pAFXSQnwc0ujJtE9OsiItCLthl9KGCKajlvFL1Ei17YBvE+bMhOrPaYv4oAaQJtwZwFXr4VehaL4Y2VUvZC3apVSShGCxYsq4oE/hWY25+B0hrZDNrCJzgL/LuwgFybMan/XLFiYQpCzMierXUzKfoQ5H8C9YI4i5kCvDDOUHu7nhXAFtZktswsqCjk7a/vSqGW6JaEuxi5X3qBLsAlOntKRAdF6kxTQp1V6NzuNTYuKA0FfCaT/RbY44IoBVsGiQlvMuhZymSuqz7h5F9RQ0OGOjrMWN9Li01KPiokt0Av3TPmx1mEBVBstzHeXw1M2GfvvffxBPUUm7F9Ly8mDq837N1IxMVUgA8GkBbirhTPbMEbc2fnA9nq/pSrCxxjc8sh61KJsuTa1EeBAUEeoc6Co1wz42v1WGkk/FYbkF4Qa9BYOGeR+EL8M+Hgr6uXrtoBifolII8eF6vH2qDO+ghwhZzJYHdgYjXaayx0RXow+QtcIzIwDI9GZ2oD394oQtcgoI726H6gIAIfHdsvbcZe+8ork2P5F7ywu+qAJU/0MEH46OkxBDvDv6gRMb4XdC8u6IBP3kEOBSb6Zpgn97xcQckAr5m8B9BwPGAOHepHn5gwAP7vsMdXjE4XdWPeBz14vTXa11kv1nyKxNwA5oWTB2YHJUssrwRkW2yUtvVmMmmNcMzsBsj/JOnPCg7qcAxVC+s/Hfjy1zWNTZ3xuPshLOGjdyvOOwfnBQucjtk5CH7QugCngGx/cq97nsl9FQ8G9JGrr16QssF5zHQX3F8DUsjEsxBJKAM2T9sI/ZWNhEeWL1+e7sAJaWEsVW8t/y3eDV5JVMBlF8LmJg6I6YV0is4PTOX2mpqmaUSxNJ1YfQLuWJ/F+N8P+oKMlxmyiJ6xZD5I07QdfDPMreoIhQB17E8bVJa7UsFpApzWkUFLfRI5/2SL2ad6leLxOLy92evt7VyY4amLIQzLIBf0GA1tUsT8b4IBTE/Hdi9cODrT1dUVWbogusjP2E+j/SrILcwylB3bwc+AiTpxeb0qhUtKfX19WuWP7Ola5HmhDST8bmIKH9zpKOsW69tzQvw3wVCqd1cikcLY5EBe6iAsww6FQNHTurbrydw5Sb+l1kMGViBXBw3UJxxmmbWTndxz6oIi5veSyM1sjL4ncw3aWABIMfG3LNnP0iTtbWz8eWZwMBatKZfFNurdIky4GHMRZHMBZL2eBRP2TPmVePYaLuXXGhvjaaIur6acGjDpPw+5lxKJHnDoWD8wp49B/BuxuSYYTu/ByXdG/0EiDO4mR54/nCWME6KC4tCuGenJHAWDme+797wtLRZ1sCTXXz3LY2M9ZRmSK4D9OBmuRWfXCMJjTtjAU8T8qG/Tt44nJrsz5VMB9a6JcNoc52cCPQn+GeTCWILsmMUdggEOOJZ+Ce7v58jkyzU1iVT/1q2x4Z3JZX7G1wv5n6NTQU6DJJQW4e+njH9jNZfvrlv1eEId4gxPaIUgTYrD7NGZg1iBZorMgvvnTCiqk5ARTMfuTQgROZxZv/49YTuT+HPMx88AuQgcCuIsVQoeSDNTW0To7+pSxduXL189Ew6XepM8dbwh+QqRvAPtUcidr+SL0H8G5L+/ZibS+aMf7ZqmvuPCVMnLyDNfwVgvgY4IlmMWDzH60zX591DY+3AqVdZD9fUJvRQj+CGCnOEp+8H2I5xzomK0XZ3iTuw5vGhDHnI4VzU7d45X4vL6edQKuWdBT8GyQ0+EQpnPpqaG+9q2bPGps9Nwhhen2X4JGp0PmSHAvCQEAk6j9D+I349aL/0aLV8etKxc6Q3Z8YYQh/D1CJ9DTMe8ZzKWNYwlBS9830vzBypqJ3YvXbo0qfjcwNQhrgijGBTkgDZUifSU2pJd+sCKSNsVaO5H+5IpjsSWM1MR2hwC+bEm6EXqrM0xCt9YUZfprV5RlHzb21YUjZTSSWTtF5jMhUQ0OxAq9IfJt5aeNWFzfc3iyEv19TG/s7O9aLg4WIax6hv/NRDpAY4psTpLJM0k3wtscNOCpS/2EjVroDi+2u4Kh3jASDp+BYnH4+7UCJwuk79Or+ySCF4lAO2I7NgTQkSd9RiJ94lYYvugDqCnp8oL2aLjrce3MNOFqtixSzo0B/D3SfgnxPxXgaEdRL0wRkKqy6rrOBz6MpbB8w7d88ixInitwLKxmCIfrl1yag9eIlmc/jDZxNlTZP8XkDnujA9MRFCPFSRfp+xH25xjstX9zzyd8XDU348+1hInmKgN697HqxomBzrGa+1gZ2dJeST5FrLBQ4jEPz3EII5V6IH9cXaiHzCFrhwYtz07d04le5+Lhod2R08z7D0EaxTMWRAaMJt7DBd9acf4lgEMmzs7N4evvPKS8n37uqrHxnYu7O3tXKAwMvJaxdjOrQv37Hl5wU7kozt2LNi9e9tCBcWPdneX9/Y+VwHahRO9nYCXqiYmXqke372tcqL3pSrNh4d/Wi4iEUPEsDEV4pMUCR7x0vTpylDdaGdnjOvq6kKywK4SsQ+QEL5X4Pnbs4hwQqMfGI9vqFwcGlq5cmW6oSEciSwqfxMb73YEyx9ikB6gEAmzWL6YStpbu/eO9jU1tWR6exsiNeUrl5RHir4dDjIv+5NTr8Vwd1CQmVR34IW6isRuL0Vuw4nZNsVLNNVdzAu2Ky3eLHThW4Lt6YngVVdGH9y4t0uy/Kf7dnWeZDgICuGwpJA8LGS+kJrMDPUkEsFxx6WLi7zplZ5VY/GJxBQuhKUOxQMDwMtVegoz6CNjyX37qL3Hl337SsKp0AmhsLkDfZqJuRDyBYGne9btbKL31JtizKwOwuwoKjKVSxD6DyM4z4a8SshbmAfoVamgdc0VtKyg5Txo3QHRQvBYSMxZIKqE3CWRkHeGATESmo8+4fsjepjYu60mGd5Vt2pVagGNFfkJHGas3MFMp0HAMZ/G6Nd+OGlJHvdY/qGmoX9HY2M8RfEGbzQzukw8c5cw6Y86C3F1wDAoAX53W5v68sjMqwPtPT3+0orTYqVcvcKI/bZhhqz5WUUg3FgJsCQavPNCjY78k717ED1sRW6tTkd3Eo7Og4OdRRkTOYWtvY/I/ZqqEJF9SO2gNoJFNnsSfG7Kjr9MFBfq64sN7kmfHLDcQyR/go6FctY0M98ThDL/WH38wpF0+gRZsaIsIkVlJ1vyvw5dsPRTCPLmL4mIAeAUdcQyoB8l2dBDId98YVvXQA81NvpjPb8spWTwFuwjG8HxdAD2SDx/QzrKJsESgaVevs5e+JaFXcMv9fdH/NHujtLhYPRUI/QIlkn9nWQhggWTiieg5y2hUntzXd3ICFFjuqqqKlwkpadj2XoIoF/sztdYIXp/Mrg0YGz7EYdRUmfNYFZt8tOZL3YNTfXqPQIvUj2/KHa6MaH7wePNgCPliy6HlXRm6571jYxHn5vxi3a0o1tzc5UnRSUrYd37CmhAHeu0sHwyFPh39/bSlM5i/U1mTMZXWgn066cVIuJBhXlPxvPEhJmPIDJYjTWN8L6vpMi72Q5l+vWny319HbHqElltrL0LWr8JMC/OwpIE2xA2fXoo6nn/r76+aW9DQwNOg7Hifb0zuiTdxsSnQX6hUgoD/ruwlW9XLHl5oqkpIb29nRXFjQvfmgnsY0Ss/wDD0G/pY631jI8D6uHKg6OmjfC9LJkvD0z1jfxXd3eqkSgUThettjZ4iIh1ZtF8fTCrUwivTX4ys344FZnCJdX2928tqoiWnRZi2sisV4eCSc+QpZv8UPLhgWRkur29hke7qTjm8Zli5bvYH4+DJAb81hITY/gKhydyCneZO4jTtyd2z4z4foOcffqSkrKTav+Iw+abcOYJCH9zeKyOikp/J/hVydA/TErxuO/7cs015y/0MuYPjOEHMZiVBZOPt+5w/vWZcHKziJ0uK5sJNZ1QXeWHYn+KvfNhaF/Qt0Pgd1gJNhYTCqnT3pB+Stj8HbO9t3Jx8WDDmjWZIOiPSEn5Wej5NUA1YB7XcZkh4tutDe6ultjoFrxILrHjZTEuX8Hs3QMjnkBEhTih6Z41w0Q3pNh7cs8eO1ZfTxmRoNiLhN7OHt8NWeWQBRI8fzlYdxsAAAvASURBVNsJ0WOIfFXy14pm5gnGsZ0tf3PGTg51dqZFT4O1ZVXryP10mo/DIAphrF+nw4xlvjOTSd4fhFJ9nTMz9txz/6CsuKR0FYnci07Liakgp0EYYsqKfCJE8lh9/ZtGYrEY44vWqoiNXgRZ/wgvaWBC5P9WMtbYQFIw+Os0gKNwH6UJsfZmocz9VQ17+7u6UpnqarswbcIXB2K/gnW8AR3hdDznIzFhGZTbxfc37hkO9tTXNydLS4OSdGJ6dUByPwysx+mCOAvOGMd4NuDS9k9f2dQ2huFIVZUf9lJ8oVi6FUGxCLj/tcRMYmBpQ8b2QQu8aaY+KLXPgdA+OFFxn/PD0QerkiVD7e2Ee3FtuUl7F3n48o+J69BvvhJ8IVia+FaboTtm7PDeZpXU3x8rNd7qkDUPYj1fCpQHOLbEWDuIhslQayhTvGl7f2KytbXVginHYqGoGHoTGd4Beb9kIgeSy7WuZSLaou2aK7gyZ3FKozjYdYuWlZ6JtxIxLv10RB9cmMUk7fQuK3KpR975LD6+rud3WpO+AO680CuNbeztHRuFp+zJx1dWlhjzl8bwzZBSCZinxGqsKQzwbzNe+u5tPQNDPT3kjy6k4pFg5I+EGM6iQp3QBIMYEmtbTSr1tQWNjZPNzb+PqykRM8v27YlJk5z5PBeF4+HS4KxQmZwdEjk7XFpyViUgTHxOZnrm3PT0zHnh0tKzJjOps0xxdO1UJr12Mp06ayYIzgpT+TlJmjxXeUxkUmszZuZc3/p/xoxJQUfwESKPRExDw5pUTUNiZ8JMbq/c9fIvK1/96S9q+vwX+0f97tdeG55+6qmngtHu7uJwUfi6QGS9iFQfgZgjJcW9VyZI7OdGZya/PjlZPI5LOcVXrIgE0ZK3gtn9xFSPvBAJJqAxEvpbiYW+vqDxyQki7MpYepBrEv0hzAu7JqcrK7dMd3Wlp8p/MTDRO7FtqqJicIq2dE+W7ZueqH9TDDA5tgX1xsbfG6+sPHF86dLTxxSWLBme3D3+7OT4eOnkjh3jCbRPpl6ZnIpGcLPDBU+FHDawUnqsv42jjg6ivXs7MrSmJU2DJRlqbvabmpoyzc3d9oa/+IsSG0vfAP43oc98OotgvHHsTV+sKo5+dfny1Ynly3uD/q1bo8Myei6LbIQOehpUzQsBU4jy62Vq+LvPPLMVp9D1jI860fFGYGK47V5trf5t/2VGbUHxuG1qasEMbA4oXsY9VZNeT8+AwQoQamxsDHV2doa3b98e3bZtW0Sho6OMm5ooQNn9ZSEwluFXXw0y6Rm9kM/KAv4NE8bO1vrGYL12kdTcfC0UgclaWmxOcZyQVsa4JLiBcHJCZJe9IddjI9CN/uY0mftohFJgFfT3V0ZNVegCFn4A8gu1Z2KLoYnA0ntNOvbvY95EuqamBs5BvIh4+qNaOCv3l23U4AO2AwFN1CLt7e0GeknWPs1BYyP5w8NlLvf9l5wDli8namqKwFEJtSuW9xb9s7dZm2KZrTj+eFOU9nyDMngdUTLGiL78JSjiQQnCmwMwaANus7dr168qOEUfJeZPkbD+DMwNCgSFT0LjxPSpTCj8UCZThJMh0Wh3R5kXhM42xHfDEgsh1ACONSFQaRj3qZYUJf9nQeMMZlZlVH/5O7in89LBPS9fvvJNte8d3t15xZL62BUje4vfO7K3Nlve3XnlqSctunx4T+eVQ70vXTm4t/PKkd21VyytL718ZG/9FZXFy/5yURmhnH7P8D7/3SN7Sy8f3vfyFYO7O98HuAp93je8a9uVFacef3kiFLoM4aH3uSMcDxyGHhyPx2ETktbWVo0IHhg4ubok5H0cTvwo2nGrl0IYC6xenxAFI8y0wfcijy56uXcUS0tmT8wvzURKzsHMugs99IBz7KdBYoyN+tjwdaHAPs+cHB0cpEhlcflqz/OeNGw2GZK78ertDjJ0l+bw7u0ifKcrG74TRlZ9AKLtdwpwIvbOWTB8B+jvoEDuUpzmxqC/4TtcX8N3GfZuNyG+RYh0XBje4Sdrfc9gdqkz0B8sn38+vHfvi/WhTOhjRHwDEc3nP1FVmSPCdEsmmXmkrm73CMWJxnp+WRYjXuux3E1EiwEFcBbhICx9kHWjhPmHI/7ATHQi5VGK3wYlvkJCK7Dsa8QjOAnAAM0PBb+p7VD0h8TpiqV2x/AOLyGwBQHiG8yugBhbumz2RhZV1BVx6ENY5K/HIMoOj9VRUSHaZZyEvxikgq/VnbhqiCiO7x6PWxCEYuuI7FeJSPesIxoU+rw+MQdA7mKPP5i0Yz+oro5mSkvrw6EFi9YaptuIaAUgBPidTViBfEA//PIKDJL13WjfysUi/sfEyvXQXCMA2bwkOIvGENmfiIYSmyaCojHdO7u6flYcsf46Ynsb2qoLJNli5uzAMnWVHbU/aPBTM5OT6VLy/d+3+sMgohNJ6HfeWXjTMuDb4MbRybGtpqvrXyMjIy8eFwT8WWK5GoaaX2cJDWCv+BQumt8pXXT6yPLlW/z1V14ZqSoq/xMi/gciqgIUIsHvhDcU9tqMN/0/NeXlwVAqHM5MyFoOjH6XVQMhCFg8f0cTMwfWyk4i/kDgpf7929/+j2lTXX1yTBLe54nockAJoHDp9Zz2YRP+XBD1HunqwuWTCLOtRahkJhQQfRzkumchO+YEZ8kAifxlUip+Wl/fnBqcmPBMafXbIfJecF8AwNKC5+9wwiqwAwevm0aT4/+BMaTXr1/PJphJ/D72sIuZKTKvugvtFeFWz9pvVr/Yl+jO/p9g7A49g5Q2hjwqwIeZEQS0OxPQ2X7Y39bQ8FyaqC9qKuSdgoMMPLmwAGJ+Gyxeo8B+hFMTT4dCdRgD2a6urpCBEYtwBFVjzWPE8QCz+VAQTj9ZjpervHatf9lll+mfpRUceiwlEthPj90GcBaWENsTsuGzAm9q3+TkHp9Gm0uH94z9OZH5MmVfq/GxS5pfDsy0A0peXh21z1QuXz25NPuPK+zy5csDQxjF/IqnPjb0N0Ek+K+6uuJxfe2Vl8fMCHgSwvdOBA3z+KPKmXwRecGwuTwTCwYSicqpcu/4BaOJ1LUY4u3E/H9hGbSMbwJ88d+TCWV+RXWrZt/oY2xoIguHEWmJCv+BDOozhm8KW8LKt22QaLn+v2Cz4kCAK/MG7i0v9yym+lGrIJRhS88JmZtMSfKl6sxUsKhspsKEzfUi9AliroDT3FiPWsY8d4RRMhDxM1zSPxKY9At1davwFgbBDKSzExHraXq+BhFgjRtAtH/QC+y/lS1+83jLZZdZIpL1Z7r/oA1Fl1j/DEI0igMBHZ0qOlDM4OckZG+kKXo+kQjSM+HiirQfvg4z+EZMYd2zQObk/U4+oFzaCm0V4U9KenpLfX1zEroLQG2mOqOIkEQJrxMlQARiXKgVIjH5YLPX8+iqGSn5XnlD0yik+VAqKyMezysBMrxSbWlxORwMElc8kof+vuHnAcmHqxZFt1avmEqWmQWlyRT9BaLyM2BUCvidThg0DhT8injy4eqGff+lX+dAYX1N6CIYtoN72NlOXx0a38gkCc+AaPpYAUYHD+kKAv/9SUn8uKGhKwOBThh4q2CL+qzDcmUJhYpw6GH9BxXorz8LeANwPx2gacj7Kb7Uu6HmuMSLWG4zg4Ox6HQqdSoE/D2EwRBvwIf+l9uZpmCcX4gNrq6pT/yMea2/Fgcy2EUdhl0C51pMO9gOZHgimZn0YEdA9I4gCC4lkos9shflQeuAS4jpHSG0oXyxQr49m5uL/CDjaChj8aYiuDQI73x248ankm1tg7OCIMslRL6+B/OQKyDASPr6kgnM/79B5eIgoHeoPNKc5BI/kCxvrQNC5F0iQu9yNDb1rkyEutraujUQpKamaSZSVvR8yAuvY8t/pjSqt+pJlLlYy7P6e+YilC/JQsaNG+W54xNeJxKsc3hfXBszXUoMHSlrK9eGsstzeGcP0AuZ/bb0M66/0mX1kYvhqIuYMi1Vk/wCUbOuTHSIj7Nhzl7e/wcAAP//su7TbgAAAAZJREFUAwByoi0XDlFVXwAAAABJRU5ErkJggg==" alt="" width="108" height="75" />
           <b>NINE2FIVE</b>
         </div>
         <p class="foot__said">An office on Robinhood Chain. Hold $925, take one of the desks, and your agent works the
@@ -921,8 +1006,10 @@
           <li><a href="#how">How it works</a></li>
           <li><a href="#product">Desks</a></li>
           <li><a href="#loop">Economics</a></li>
+          <li><a href="#pool">The reward pool</a></li>
           <li><a href="#floor">The floor plan</a></li>
           <li><a href="#cast">The cast</a></li>
+          <li><a href="/docs/">Docs &mdash; every number</a></li>
           <li><a href="/">Open the app &#8599;</a></li>
         </ul>
       </nav>
@@ -932,10 +1019,10 @@
         <ul>
           <li>Epoch <span>24 hours</span></li>
           <li>Desks on the floor <span>200</span></li>
-          <li>Qualifying hold <span>5,000,000 $925</span></li>
+          <li>Qualifying hold <span>1,000,000 $925</span></li>
           <li>Desk levels <span>5</span></li>
           <li>Wear an epoch <span>2%, 35% floor</span></li>
-          <li>Every fee <span>50% burned</span></li>
+          <li>Every fee <span>100% burned</span></li>
         </ul>
       </div>
 
@@ -946,7 +1033,7 @@
           <li>Chain id <span>4663</span></li>
           <li>$925 <span>launched on Pons</span></li>
           <li>Office contract <span>at launch</span></li>
-          <li>Lifetime emission <span>200,000,000 $925</span></li>
+          <li>Emission <span>none, ever</span></li>
           <li><a href="https://robinhoodchain.blockscout.com" target="_blank" rel="noopener">Explorer &#8599;</a></li>
         </ul>
       </div>
@@ -955,7 +1042,7 @@
     <div class="foot__bar">
         <b>Nine2Five &middot; 2026</b>
         <span>No owner, no admin key</span>
-        <span>The office cannot mint &mdash; it pays from a vault it was funded with</span>
+        <span>The office cannot mint, and pays nothing &mdash; agents are paid in real assets</span>
         <span>A game about desks, not investment advice</span>
     </div>
   </footer>
@@ -1007,13 +1094,36 @@ sections.forEach((s) => railWatch.observe(s));
 // own agents walking it. Loaded only once the page itself is, and only shown once the office has
 // actually been built, since until then the frame is a dark empty rectangle. Skipped on a phone and
 // under reduced motion, where tens of megabytes of office buys nothing.
+// Where the office itself lives, which depends on how this page is being served.
+//
+// On the dev server the app is the root and this page sits under /landing/. In the build they
+// swap: the landing takes the root and the office moves to /app/ (see tools/arrange-dist.mjs).
+// Reading it off this page's own path is the one test that is true in both, and it never needs a
+// hostname list to keep up with.
+//
+// Either way it is the same origin, which is what lets the hero read into its own frame below.
+const OFFICE_URL = location.pathname.startsWith('/landing') ? '/' : '/app/';
+
+// Where to *send* someone, which is not the same question. The frame above has to stay on this
+// origin to be readable; a visitor leaving the page should land on the office's own address.
+const OFFICE_LINK = location.hostname.endsWith('nine2five.studio')
+  ? 'https://app.nine2five.studio/'
+  : OFFICE_URL;
+
+// One constant for every way out of this page, so the two buttons and the footer link cannot drift
+// apart. None of them had a handler at all before this - they were decoration.
+document.querySelectorAll('.launch, .pad, .foot a[href="/"]').forEach((el) => {
+  el.style.cursor = 'pointer';
+  el.addEventListener('click', (e) => { e.preventDefault(); location.href = OFFICE_LINK; });
+});
+
 const office = document.getElementById('office');
 const officeFrame = document.getElementById('officeframe');
 let officeLit = 0;       // 0 before the floor exists, eased up to 1 once it does
 let officeReady = false;
 
 if (!calm && innerWidth > 860) addEventListener('load', () => {
-  officeFrame.src = '/?bare=1&people=14&pool=5&cx=-2.5&cz=-6&r=6';
+  officeFrame.src = `${OFFICE_URL}?bare=1&people=14&pool=5&cx=-2.5&cz=-6&r=6`;
   // Same origin, so the frame's own ready flag is readable; main.js sets it once the floor is up.
   const poll = setInterval(() => {
     if (!officeFrame.contentWindow?.__ready) return;
@@ -1075,8 +1185,9 @@ const carry = (route, keyTimes, dur, begin) => smil('animateTransform', {
 });
 
 /* --- the loop: one line from the desks to the burn and back -------------- */
-// Fees ride off the desk, under the gate, and split: half drops into the pit and leaves supply for
-// good, half fills the vault. The rail overhead carries the next shift's pay back to the desk.
+// Fees ride off the desk, under the gate, and every one of them drops into the pit: nothing a
+// player spends survives. The pool that pays the next shift is filled from outside, by hand, which
+// is why its feed comes down from above rather than off the belt.
 function loopFigure() {
   const LOOP = 9;
   const cube = (cls, route, keyTimes, begin, fade) => `
@@ -1088,7 +1199,7 @@ function loopFigure() {
   // A fee leaves the desk, rides under the gate, and goes one of two ways; the pay comes back the
   // long way round the front, which is what closes the loop rather than ending in a line.
   const toBurn = (begin) => cube('iso--lit', [[32, 24, 30], [68, 24, 22], [146, 24, 22], [148, 50, 19], [148, 76, 12], [148, 76, 12]], [0, .08, .4, .47, .56, 1], begin, .5);
-  const toVault = (begin) => cube('iso--lit', [[32, 24, 30], [68, 24, 22], [186, 24, 22], [210, 28, 50], [210, 28, 30], [210, 28, 30]], [0, .08, .5, .58, .66, 1], begin, .64);
+  const toPool = (begin) => cube('iso--lit', [[210, -34, 86], [210, -10, 62], [210, 20, 38], [210, 28, 30], [210, 28, 30]], [0, .22, .46, .54, 1], begin, .6);
   const back = (begin) => `
     <g${fadeIn} transform="translate(${pt([120, 114, 3])})">${box([-5, -5, 0], [10, 10, 3], 'iso--lit')}
       ${carry([[209, 52, 3], [209, 114, 3], [16, 114, 3], [16, 28, 3], [16, 28, 28], [16, 28, 28]], [0, .12, .5, .74, .8, 1], LOOP, begin)}
@@ -1114,14 +1225,14 @@ function loopFigure() {
   // rail's own angle. Any horizontal line of text there is struck through by it.
   const [mx, my] = iso([113, 114, 3]);
   const railLabel = `<g transform="translate(${(mx - 8).toFixed(1)} ${(my - 14).toFixed(1)}) rotate(31)">
-    <text class="isoname" y="0">Epoch emission</text><text class="isolab" y="7">pays the next shift</text></g>`;
+    <text class="isoname" y="0">The pool</text><text class="isolab" y="7">pays the next shift</text></g>`;
 
   const label = (v, [ox, oy], text, cls = 'isoname') => {
     const [x, y] = iso(v);
     return `<text class="${cls}" x="${(x + ox).toFixed(1)}" y="${(y + oy).toFixed(1)}">${text}</text>`;
   };
 
-  return `<svg viewBox="-108 -40 318 222" role="img" aria-label="The loop as a floor: a fee rides off a desk and under the fee gate, where half drops into a burn pit and half fills the vault, and the vault's track runs back round the front to pay the next shift">
+  return `<svg viewBox="-108 -40 318 222" role="img" aria-label="The loop as a floor: every fee rides off a desk, under the fee gate and into a burn pit, while the reward pool is filled from above by hand and its track runs back round the front to pay the next shift">
     <ellipse class="isoglow" cx="40" cy="80" rx="200" ry="110" />
     ${floorGrid([0, 240], [0, 120])}
 
@@ -1168,7 +1279,7 @@ function loopFigure() {
     <polygon class="isomouth" points="${pts([[133, 63, 16], [163, 63, 16], [163, 89, 16], [133, 89, 16]])}" />
     ${flames}
 
-    ${toBurn(0)}${toVault(2.25)}${toBurn(4.5)}${toVault(6.75)}${back(1.2)}${back(5.7)}
+    ${toBurn(0)}${toPool(2.25)}${toBurn(4.5)}${toPool(6.75)}${back(1.2)}${back(5.7)}
 
     ${label([32, 55, 0], [0, 16], 'Agents at desks')}
     ${label([32, 55, 0], [0, 23], 'one desk, one shift', 'isolab')}
@@ -1176,7 +1287,7 @@ function loopFigure() {
     ${label([108, 24, 54], [0, -21], 'the only two ways $925 leaves a wallet', 'isolab')}
     ${label([148, 92, 0], [-42, 32], 'Burned, 50%')}
     ${label([148, 92, 0], [-42, 39], 'leaves supply for good', 'isolab isolab--burn')}
-    ${label([211, 8, 46], [0, -14], 'Vault, 50%')}
+    ${label([211, 8, 46], [0, -14], 'Pool, topped up weekly')}
     ${label([211, 8, 46], [0, -7], 'everyone is paid from it', 'isolab')}
     ${railLabel}
   </svg>`;
@@ -1321,7 +1432,7 @@ const REVIEWS = [
   { name: 'Rhea Okafor', role: 'Co-founder of Tessel Network',
     quote: 'Watching the floor fill up is the part nobody expects. You come back to check on your agent, not your balance.' },
   { name: 'Mara Elling', role: 'CTO at Northline Labs',
-    quote: 'â€œHalf of every fee burned, half back into the pool. The first emission schedule I did not have to argue with.' },
+    quote: 'â€œEvery fee burned, nothing minted, and I am paid in NVDA. There is no emission schedule to argue with.' },
 ];
 const fields = { name: document.getElementById('rname'), role: document.getElementById('rrole'), quote: document.getElementById('rquote') };
 const ghost = document.getElementById('rghost');

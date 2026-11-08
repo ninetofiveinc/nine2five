@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { createTurntable } from './turntable.js';
 import { SKIN_TONES, setSkin } from './skin.js';
-import { connect, enterAsGuest, remembered, short } from './wallet.js';
+import { connect, remembered, short } from './wallet.js';
 import { BRAND, TOKEN, HOLD_TO_CREATE, SUPPLY, HOLD_AMOUNT, money } from './mining.js';
 import { configured, held, tokens, claimSeat, setLook, readAgent } from './chain.js';
 
@@ -24,6 +24,7 @@ const MARKUP = `
 <div class="gate" hidden>
   <div class="gate__inner">
     <header class="gate__head">
+      <img class="gate__mark" src="/mark.png" alt="" />
       <h1 class="gate__title">${BRAND}</h1>
       <p class="gate__sub">Your agent works the nine to five. You keep the output.</p>
     </header>
@@ -33,7 +34,6 @@ const MARKUP = `
         <p class="gate__lead">Connect a wallet to put an agent on the floor.</p>
         <p class="gate__need">Creating an agent needs <b>${money(SUPPLY * HOLD_TO_CREATE)} $${TOKEN}</b> held in your wallet, which is ${(HOLD_TO_CREATE * 100).toFixed(1)}% of supply. Nothing is deposited and nothing is locked.</p>
         <button class="btn btn--primary gate__connectBtn" type="button">Connect wallet</button>
-        <button class="btn gate__guestBtn" type="button">Look around as a guest</button>
         <p class="gate__err" hidden></p>
       </div>
     </section>
@@ -138,12 +138,11 @@ export function createCreator(cast) {
       toBuildStep();
     } catch (e) {
       connectErr.textContent = e?.message === 'no-wallet'
-        ? 'No browser wallet found. Install one, or look around as a guest.'
-        : 'That connection was refused. Try again, or look around as a guest.';
+        ? 'No browser wallet found. Install one to put an agent on the floor.'
+        : 'That connection was refused. Try again.';
       connectErr.hidden = false;
     }
   });
-  $('.gate__guestBtn').addEventListener('click', () => { session = enterAsGuest(); toBuildStep(); });
 
   // --- step 2: the character ------------------------------------------------
   function toBuildStep({ editing = false, force = false } = {}) {
@@ -154,9 +153,7 @@ export function createCreator(cast) {
     buildStep.hidden = false;
     $('.gate__title').textContent = editing ? 'Edit your agent' : 'Create your agent';
     $('.gate__sub').textContent = editing ? 'Change how your agent looks on the floor.' : 'Pick who works your shift.';
-    $('.gate__who').textContent = session
-      ? `${session.kind === 'guest' ? 'Guest' : 'Wallet'} ${short(session.address)}`
-      : '';
+    $('.gate__who').textContent = session ? `Wallet ${short(session.address)}` : '';
     go.textContent = editing ? 'Save changes' : 'Enter the office';
     cancel.hidden = !editing;
 

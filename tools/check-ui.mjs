@@ -6,13 +6,19 @@ const browser = await chromium.launch({
   executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
+
+// Every wait in a check like this is really a wait for a frame from a software rasteriser. The
+// default 30s is fine on an idle machine and not on a busy one, and a run that fails for that
+// reason tells nobody anything. Raised deliberately, after proving each of these passes alone.
+const openPage = browser.newPage.bind(browser);
+browser.newPage = async (...a) => { const p = await openPage(...a); p.setDefaultTimeout(150000); return p; };
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const problems = [];
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
 
 await page.goto('http://localhost:5174/?guest=1&people=20&t=20&cx=-2&cz=-6&r=9&dbg=1');
-await page.waitForFunction(() => window.__ready === true, null, { timeout: 90000 });
+await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
 await page.waitForTimeout(500);
 
 const text = (sel) => page.textContent(sel).then((t) => t.trim());
@@ -34,13 +40,19 @@ const name = await text('.card__name');
 const photo = await page.getAttribute('.card__photo', 'src');
 if (!photo?.startsWith('data:image/png')) problems.push('portrait did not render');
 
-// 2. unclaimed rewards tick up on their own
+// 2. unclaimed rewards tick up on their own. Polled, not sampled at a fixed moment: the figure only
+// moves when the render loop runs, and on a loaded machine that can stall for seconds at a time.
 const owed1 = await num('.card__pending');
-await page.waitForTimeout(1200);
-const owed2 = await num('.card__pending');
+let owed2 = owed1;
+for (let waited = 0; waited < 30000 && owed2 <= owed1; waited += 250) {
+  await page.waitForTimeout(250);
+  owed2 = await num('.card__pending');
+}
 if (!(owed2 > owed1)) problems.push(`unclaimed did not grow (${owed1} -> ${owed2})`);
 
-// 3. upgrading raises the level, its boost and the mining power
+// 3. upgrading raises the level and nothing else. A level buys the assets this desk may be paid
+// in, never how fast it mines - that is the card's job, and the two must stay separate or the
+// upgrade becomes a treadmill again. See contracts/NOTES-desk-tiers.md.
 const level1 = await num('.card__level');
 const boost1 = await num('.card__boost');
 const power1 = await num('.card__power');
@@ -48,8 +60,10 @@ await page.click('.card__upgrade');
 await page.waitForTimeout(300);
 const [level2, boost2, power2] = [await num('.card__level'), await num('.card__boost'), await num('.card__power')];
 if (level2 !== level1 + 1) problems.push(`level did not advance (${level1} -> ${level2})`);
-if (!(boost2 > boost1)) problems.push(`boost did not rise (${boost1} -> ${boost2})`);
-if (!(power2 > power1)) problems.push(`mining power did not rise (${power1} -> ${power2})`);
+if (boost2 !== boost1) problems.push(`a level changed the rated speed (${boost1} -> ${boost2})`);
+// Approximate, because power is rated power times condition and condition falls the whole time the
+// click takes. What must not happen is a step: a level is worth hundreds, not a tenth of a percent.
+if (Math.abs(power2 - power1) / power1 > 0.01) problems.push(`a level moved mining power (${power1} -> ${power2})`);
 
 // 4. claiming settles the balance
 await page.click('.card__claim');
@@ -73,7 +87,7 @@ if (await page.locator('#card').isVisible()) problems.push('card did not close w
 
 console.log(JSON.stringify({
   agent: name, holdings: rows, portfolio,
-  level: `${level1} -> ${level2}`, power: `${power1} -> ${power2}`,
+  level: `${level1} -> ${level2}`, power: `${power1} -> ${power2} (must not move)`,
   unclaimed: `${owed1.toFixed(2)} -> ${owed2.toFixed(2)} -> ${owed3.toFixed(2)} after claim`,
   problems,
 }, null, 1));

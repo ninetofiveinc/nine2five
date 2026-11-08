@@ -6,13 +6,28 @@ import {SafeERC20} from "openzeppelin-contracts/contracts/token/ERC20/utils/Safe
 
 /// @title Nine2Five desk mining
 /// @notice Nobody deposits. Holding `holdAmount` of $925 qualifies an address for one of `seats`
-/// desks on the floor; the desk's level and how worn it is decide the share of each epoch's
-/// emission that address earns. Upgrading and refurbishing are the only ways $925 leaves a wallet:
-/// half of every fee is burned, half stays here and extends the emission runway.
+/// desks on the floor. A desk has two levers and they do different jobs:
 ///
-/// There is no owner and no admin key. $925 is a fixed-supply token launched elsewhere (Pons), so
-/// this contract cannot mint: it pays out of the balance it was funded with. Lifetime emission is
-/// capped at 2 * BASE_EMISSION * HALVING_EPOCHS, and `fund` tops the vault up at any time.
+///   - the **card** decides how fast it mines. Mining power is the card's power scaled by how worn
+///     the desk is, and that is the whole of an address's share of each epoch's drop.
+///   - the **level** decides what it is allowed to be paid in. Nothing here reads it; it is the tier
+///     `StockDrop` filters its assets by, so level 1 draws USDG and level 5 draws the whole
+///     catalogue. Level never changes how much an agent earns, only the shape of it.
+///
+/// That split is deliberate. Power is zero-sum - when everyone upgrades, everyone's share returns to
+/// where it started - so a lever that only sells power is a treadmill. Breadth is not zero-sum: a
+/// level 4 desk paid in NVDAx takes nothing from the desk beside it.
+///
+/// **This contract pays nothing.** It mints no token and holds no reward: agents are paid in real
+/// assets by `StockDrop`, out of a pool funded in USDG, split by the mining power recorded here.
+/// What this contract does is decide who is at a desk, how fast it runs and what it may be paid in -
+/// and destroy $925.
+///
+/// Every fee is burned outright. Fitting a card, levelling up and refurbishing are the only ways
+/// $925 leaves a wallet, and all of it goes to the dead address. Nothing accrues here, nothing is
+/// held here, and there is nothing to withdraw: this contract's only effect on supply is downward.
+///
+/// There is no owner and no admin key.
 ///
 /// Appearance and nickname live here too, so the 3D floor can be rendered straight from chain state
 /// with no indexer in between.
@@ -21,47 +36,38 @@ contract Nine2Five {
 
     uint256 public constant EPOCH = 1 days;
     uint8 public constant LEVEL_CAP = 5;
+    uint8 public constant CARD_CAP = 3;
     uint256 public constant ONE = 1e18;
 
-    /// A desk loses 2% of its output per epoch and bottoms out at 35%, which keeps the $925 sink
-    /// alive after every desk has reached the level cap.
-    uint256 public constant WEAR_PER_EPOCH = 0.02e18;
+    /// A desk wears out and bottoms out at 35%, which keeps the $925 sink alive after every desk has
+    /// reached the cap. How fast it wears is the card's: the fast cards run hot.
     uint256 public constant CONDITION_FLOOR = 0.35e18;
-    uint256 public constant REFURB_RATE = 1.4e18; // $925 per point of mining power restored
+    /// $925 per point of mining power restored. Set so a full cycle of upkeep costs about what the
+    /// card itself did - the top card wears out in three weeks and refurbishing it from the floor
+    /// is roughly its own price again. Any higher and upkeep is the only decision in the game.
+    uint256 public constant REFURB_RATE = 0.18e18;
 
-    uint256 public constant BURN_BPS = 5000;
     address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
 
-    uint256 public constant BASE_EMISSION = 100_000e18; // per epoch, before any halving
-    uint256 public constant HALVING_EPOCHS = 1000;
-    /// Every $925 this contract can ever pay out, summed over all halvings.
-    uint256 public constant LIFETIME_EMISSION = 2 * BASE_EMISSION * HALVING_EPOCHS;
-
-    uint256 private constant ACC = 1e18; // accumulator precision
-
     struct Desk {
-        uint8 level; // 0 = no seat
+        uint8 level; // 0 = no seat; 1..LEVEL_CAP is the asset tier StockDrop reads
+        uint8 card; // 0..CARD_CAP-1, and the only thing that decides mining power
         uint8 character;
         uint8 skin;
-        uint64 refurbishedAt; // when condition was last 100%
-        uint64 settledAt; // last accrual settlement
+        uint64 refurbishedAt; // when condition was last 100%, re-anchored when a card is fitted
         bytes32 nickname;
-        uint256 accAtSettle;
-        uint256 owed; // settled $925 not yet claimed
-        uint256 claimed; // lifetime
     }
 
     /// One row of the floor, for reading the whole office in a single call.
     struct Agent {
         address account;
         uint8 level;
+        uint8 card;
         uint8 character;
         uint8 skin;
         bytes32 nickname;
         uint256 condition;
         uint256 power;
-        uint256 pending;
-        uint256 claimed;
     }
 
     IERC20 public immutable token;
@@ -73,21 +79,17 @@ contract Nine2Five {
     address[] public roster;
     mapping(address => uint256) private rosterAt; // 1-indexed, 0 = not seated
 
-    uint256 public totalLevelPower;
-    uint256 public accPerPower;
-    uint64 public lastAccUpdate;
-    uint256 public reserved; // sum of every desk's unclaimed `owed`
+    uint256 public totalCardPower;
     uint256 public burned;
 
     event Enrolled(address indexed account, uint8 character, uint8 skin, bytes32 nickname);
     event LookChanged(address indexed account, uint8 character, uint8 skin, bytes32 nickname);
     event Upgraded(address indexed account, uint8 level, uint256 cost);
+    event CardFitted(address indexed account, uint8 card, uint256 cost);
     event Refurbished(address indexed account, uint256 cost);
-    event Claimed(address indexed account, uint256 amount);
     event Left(address indexed account);
     event Evicted(address indexed account, address indexed by);
-    event Spent(address indexed account, uint256 amount, uint256 burnedAmount);
-    event Funded(address indexed from, uint256 amount);
+    event Burned(address indexed account, uint256 amount);
 
     error BadInput();
     error NoSeat();
@@ -95,8 +97,6 @@ contract Nine2Five {
     error FloorFull();
     error HoldTooLow();
     error AtLevelCap();
-    error NothingToClaim();
-    error VaultEmpty();
     error StillQualified();
 
     constructor(IERC20 token_, uint256 seats_, uint256 holdAmount_) {
@@ -105,44 +105,76 @@ contract Nine2Five {
         seats = seats_;
         holdAmount = holdAmount_;
         startTime = uint64(block.timestamp);
-        lastAccUpdate = uint64(block.timestamp);
+    }
+
+    // --- the card: how fast a desk mines -------------------------------------
+
+    /// Mining power of a card at full condition. A faster card earns more, wears the desk out
+    /// quicker and costs more to keep in condition, so the top card is not simply the right answer.
+    function cardPower(uint8 card) public pure returns (uint256) {
+        require(card < CARD_CAP, BadInput());
+        uint256[3] memory t = [uint256(1000), 1450, 2100];
+        return t[card];
+    }
+
+    /// $925 to fit a card. The card every desk starts with is free; it cannot be sold back.
+    ///
+    /// Both paid cards cost the same on purpose. What separates them is upkeep: the Arbiter mines
+    /// 1.45x the Quant but wears 1.87x as fast, so the slower card is the more efficient one and
+    /// the choice is whether you can carry the running cost, not whether you can afford the box.
+    function cardCost(uint8 card) public pure returns (uint256) {
+        require(card < CARD_CAP, BadInput());
+        uint256[3] memory t = [uint256(0), 240e18, 240e18];
+        return t[card];
+    }
+
+    /// Condition lost per epoch, per card.
+    function cardWear(uint8 card) public pure returns (uint256) {
+        require(card < CARD_CAP, BadInput());
+        uint256[3] memory t = [uint256(0.02e18), 0.024e18, 0.0394e18];
+        return t[card];
+    }
+
+    // --- the level: what a desk may be paid in -------------------------------
+
+    /// $925 to move from `level` to `level + 1`. Reverts at the cap. This buys a licence tier, not
+    /// power: see the note on the contract. Flat, because every step buys the same kind of thing -
+    /// one more row on the list of assets this desk may be paid in.
+    function upgradeCost(uint8 level) public pure returns (uint256) {
+        require(level >= 1 && level < LEVEL_CAP, AtLevelCap());
+        uint256[4] memory t = [uint256(120e18), 120e18, 120e18, 120e18];
+        return t[level - 1];
     }
 
     // --- the desk ------------------------------------------------------------
 
-    /// Mining power of a desk at full condition. 1-indexed by level.
-    function levelPower(uint8 level) public pure returns (uint256) {
-        require(level >= 1 && level <= LEVEL_CAP, BadInput());
-        uint256[5] memory t = [uint256(1000), 1600, 2560, 4100, 6550];
-        return t[level - 1];
-    }
-
-    /// $925 to move from `level` to `level + 1`. Reverts at the cap.
-    function upgradeCost(uint8 level) public pure returns (uint256) {
-        require(level >= 1 && level < LEVEL_CAP, AtLevelCap());
-        uint256[4] memory t = [uint256(5_000e18), 12_000e18, 28_000e18, 65_000e18];
-        return t[level - 1];
-    }
-
     /// Condition of a desk right now, 1e18 = brand new.
     function condition(address who) public view returns (uint256) {
         Desk storage d = desks[who];
-        return d.level == 0 ? 0 : _conditionAt(d.refurbishedAt, block.timestamp);
+        return d.level == 0 ? 0 : _conditionAt(d.refurbishedAt, cardWear(d.card), block.timestamp);
     }
 
-    /// Effective mining power: level power scaled by condition.
+    /// Power a desk would mine at full condition.
+    function ratedPower(address who) public view returns (uint256) {
+        Desk storage d = desks[who];
+        return d.level == 0 ? 0 : cardPower(d.card);
+    }
+
+    /// Effective mining power: the card's power scaled by condition. This is the number the drop
+    /// publisher splits each epoch's pool by.
     function power(address who) public view returns (uint256) {
         Desk storage d = desks[who];
-        return d.level == 0 ? 0 : levelPower(d.level) * _conditionAt(d.refurbishedAt, block.timestamp) / ONE;
+        if (d.level == 0) return 0;
+        return cardPower(d.card) * _conditionAt(d.refurbishedAt, cardWear(d.card), block.timestamp) / ONE;
     }
 
     /// $925 to restore a desk to full condition. Scales with how much power is missing, so a desk
-    /// left at the floor costs the most and a fresh one costs nothing.
+    /// left at the floor costs the most, a fresh one costs nothing, and a fast card costs more.
     function refurbishCost(address who) public view returns (uint256) {
         Desk storage d = desks[who];
         if (d.level == 0) return 0;
-        uint256 missing = ONE - _conditionAt(d.refurbishedAt, block.timestamp);
-        return levelPower(d.level) * REFURB_RATE * missing / ONE;
+        uint256 missing = ONE - _conditionAt(d.refurbishedAt, cardWear(d.card), block.timestamp);
+        return cardPower(d.card) * REFURB_RATE * missing / ONE;
     }
 
     // --- seats ---------------------------------------------------------------
@@ -154,13 +186,13 @@ contract Nine2Five {
         require(token.balanceOf(msg.sender) >= holdAmount, HoldTooLow());
         require(nickname != bytes32(0), BadInput());
 
-        _settle(msg.sender); // snapshots the accumulator before this desk starts earning
         d.level = 1;
+        d.card = 0;
         d.character = character;
         d.skin = skin;
         d.nickname = nickname;
         d.refurbishedAt = uint64(block.timestamp);
-        totalLevelPower += levelPower(1);
+        totalCardPower += cardPower(0);
 
         roster.push(msg.sender);
         rosterAt[msg.sender] = roster.length;
@@ -178,27 +210,26 @@ contract Nine2Five {
         emit LookChanged(msg.sender, character, skin, nickname);
     }
 
-    /// Give up the seat. Anything already earned stays claimable.
+    /// Give up the seat. Drops already committed to this address stay claimable from StockDrop:
+    /// nothing about a published root depends on still being seated.
     function leaveSeat() external {
         require(desks[msg.sender].level != 0, NoSeat());
-        _settle(msg.sender);
         _vacate(msg.sender);
         emit Left(msg.sender);
     }
 
     /// Free the seat of an address that no longer holds enough $925. Permissionless, so the floor
-    /// cannot be squatted by wallets that have sold out. Their earned balance stays claimable once
-    /// they hold again.
+    /// cannot be squatted by wallets that have sold out.
     function evict(address who) external {
         require(desks[who].level != 0, NoSeat());
         require(token.balanceOf(who) < holdAmount, StillQualified());
-        _settle(who);
         _vacate(who);
         emit Evicted(who, msg.sender);
     }
 
-    // --- the two sinks -------------------------------------------------------
+    // --- the three sinks -----------------------------------------------------
 
+    /// Buy the next asset tier. It changes nothing about how fast this desk mines.
     function upgrade() external {
         Desk storage d = desks[msg.sender];
         require(d.level != 0, NoSeat());
@@ -206,11 +237,35 @@ contract Nine2Five {
         require(token.balanceOf(msg.sender) >= holdAmount, HoldTooLow());
 
         uint256 cost = upgradeCost(d.level);
-        _settle(msg.sender); // earn at the old level right up to this moment
-        totalLevelPower = totalLevelPower - levelPower(d.level) + levelPower(d.level + 1);
         d.level += 1;
-        _spend(cost);
+        _burn(cost);
         emit Upgraded(msg.sender, d.level, cost);
+    }
+
+    function fitCard(uint8 card) external {
+        Desk storage d = desks[msg.sender];
+        require(d.level != 0, NoSeat());
+        require(card < CARD_CAP && card != d.card, BadInput());
+        require(token.balanceOf(msg.sender) >= holdAmount, HoldTooLow());
+
+        // Carry the condition the desk is actually in across to the new card's wear line. Leaving
+        // `refurbishedAt` alone would re-read the same instant against a different slope: a faster
+        // card would jump the desk toward the floor, a slower one would hand back condition nobody
+        // paid for.
+        //
+        // ponytail: the clamp cannot bite on a real chain, where block.timestamp is ~1.7e9 and the
+        // longest possible look-back is 32.5 days. It is here so a test chain starting at timestamp
+        // 1 cannot underflow.
+        uint256 cond = _conditionAt(d.refurbishedAt, cardWear(d.card), block.timestamp);
+        uint256 back = (ONE - cond) * EPOCH / cardWear(card);
+        d.refurbishedAt = uint64(block.timestamp > back ? block.timestamp - back : 0);
+
+        totalCardPower = totalCardPower - cardPower(d.card) + cardPower(card);
+        d.card = card;
+
+        uint256 cost = cardCost(card);
+        if (cost > 0) _burn(cost);
+        emit CardFitted(msg.sender, card, cost);
     }
 
     function refurbish() external {
@@ -220,66 +275,23 @@ contract Nine2Five {
         require(cost > 0, BadInput());
         require(token.balanceOf(msg.sender) >= holdAmount, HoldTooLow());
 
-        _settle(msg.sender); // accrue at the worn condition before resetting it
         d.refurbishedAt = uint64(block.timestamp);
-        _spend(cost);
+        _burn(cost);
         emit Refurbished(msg.sender, cost);
-    }
-
-    // --- payout --------------------------------------------------------------
-
-    function claim() external returns (uint256 amount) {
-        require(token.balanceOf(msg.sender) >= holdAmount, HoldTooLow());
-        _settle(msg.sender);
-        Desk storage d = desks[msg.sender];
-        amount = d.owed;
-        require(amount > 0, NothingToClaim());
-        require(token.balanceOf(address(this)) >= amount, VaultEmpty());
-
-        d.owed = 0;
-        d.claimed += amount;
-        reserved -= amount;
-        token.safeTransfer(msg.sender, amount);
-        emit Claimed(msg.sender, amount);
-    }
-
-    /// Top the emission vault up. Anyone may call it; there is no way to take it back out.
-    function fund(uint256 amount) external {
-        token.safeTransferFrom(msg.sender, address(this), amount);
-        emit Funded(msg.sender, amount);
     }
 
     // --- views ---------------------------------------------------------------
 
+    /// Which epoch the office is in. The drop publisher draws once per epoch against this.
     function epoch() public view returns (uint256) {
         return (block.timestamp - startTime) / EPOCH;
-    }
-
-    /// $925 emitted across the whole floor in the current epoch.
-    function emissionPerEpoch() public view returns (uint256) {
-        uint256 h = epoch() / HALVING_EPOCHS;
-        return h > 255 ? 0 : BASE_EMISSION >> h;
-    }
-
-    /// $925 on hand that is not already owed to someone.
-    function vault() public view returns (uint256) {
-        uint256 bal = token.balanceOf(address(this));
-        return bal > reserved ? bal - reserved : 0;
-    }
-
-    /// Everything an address has earned and not claimed, including the unsettled part.
-    function pendingOf(address who) public view returns (uint256) {
-        Desk storage d = desks[who];
-        if (d.level == 0) return d.owed;
-        uint256 raw = levelPower(d.level) * (_accNow() - d.accAtSettle) / ACC;
-        return d.owed + raw * _avgCondition(d.refurbishedAt, d.settledAt, block.timestamp) / ONE;
     }
 
     function seatsTaken() external view returns (uint256) {
         return roster.length;
     }
 
-    /// One slice of the floor, for drawing the office without an indexer.
+    /// One slice of the floor, for drawing the office and for splitting a drop, without an indexer.
     function floor(uint256 offset, uint256 limit) external view returns (Agent[] memory out) {
         uint256 n = roster.length;
         if (offset >= n) return new Agent[](0);
@@ -295,95 +307,36 @@ contract Nine2Five {
         return Agent({
             account: who,
             level: d.level,
+            card: d.card,
             character: d.character,
             skin: d.skin,
             nickname: d.nickname,
             condition: condition(who),
-            power: power(who),
-            pending: pendingOf(who),
-            claimed: d.claimed
+            power: power(who)
         });
     }
 
     // --- internal ------------------------------------------------------------
 
-    /// Emission is a fixed schedule in closed form, so a window of any length costs the same gas:
-    /// every halving fully passed contributes its whole period, and the current one is pro-rated.
-    function _cumEmission(uint256 t) internal view returns (uint256) {
-        uint256 elapsed = t - startTime;
-        uint256 period = HALVING_EPOCHS * EPOCH;
-        uint256 h = elapsed / period;
-        if (h > 255) return LIFETIME_EMISSION; // the remainder is dust
-        uint256 passed = LIFETIME_EMISSION - (LIFETIME_EMISSION >> h);
-        return passed + (BASE_EMISSION >> h) * (elapsed % period) / EPOCH;
-    }
-
-    function _accNow() internal view returns (uint256) {
-        uint256 p = totalLevelPower;
-        if (p == 0 || block.timestamp == lastAccUpdate) return accPerPower;
-        return accPerPower + (_cumEmission(block.timestamp) - _cumEmission(lastAccUpdate)) * ACC / p;
-    }
-
-    function _updateAcc() internal {
-        accPerPower = _accNow();
-        lastAccUpdate = uint64(block.timestamp);
-    }
-
-    function _conditionAt(uint256 refurbishedAt, uint256 t) internal pure returns (uint256) {
-        uint256 wear = WEAR_PER_EPOCH * (t - refurbishedAt) / EPOCH;
+    function _conditionAt(uint256 refurbishedAt, uint256 wearRate, uint256 t) internal pure returns (uint256) {
+        uint256 wear = wearRate * (t - refurbishedAt) / EPOCH;
         return wear >= ONE - CONDITION_FLOOR ? CONDITION_FLOOR : ONE - wear;
     }
 
-    /// Mean condition across [t0, t1]: a trapezoid over the sloped part and a rectangle once the
-    /// desk has bottomed out.
-    function _avgCondition(uint256 refurbishedAt, uint256 t0, uint256 t1) internal pure returns (uint256) {
-        if (t1 <= t0) return ONE;
-        uint256 tFloor = refurbishedAt + (ONE - CONDITION_FLOOR) * EPOCH / WEAR_PER_EPOCH;
-        if (t0 >= tFloor) return CONDITION_FLOOR;
-        uint256 end = t1 < tFloor ? t1 : tFloor;
-        uint256 area = (_conditionAt(refurbishedAt, t0) + _conditionAt(refurbishedAt, end)) * (end - t0) / 2
-            + CONDITION_FLOOR * (t1 - end);
-        return area / (t1 - t0);
-    }
-
-    /// Credit a desk for everything it earned since its last settlement. Called before any change to
-    /// its level or condition, so one window always has a single level and a single wear line.
-    ///
-    /// ponytail: the accumulator is exact on level power, and condition is applied as the window's
-    /// mean rather than integrated against a changing denominator. The gap is second order and not
-    /// steerable by the caller, since it only moves when *other* desks change. Integrate per desk
-    /// only if the floor ever gets large enough for that to matter.
-    function _settle(address who) internal {
-        _updateAcc();
-        Desk storage d = desks[who];
-        if (d.level != 0) {
-            uint256 raw = levelPower(d.level) * (accPerPower - d.accAtSettle) / ACC;
-            if (raw > 0) {
-                // Whatever condition shaves off is never credited, so it stays in the vault and
-                // lengthens the runway instead of being handed to the rest of the floor.
-                uint256 credit = raw * _avgCondition(d.refurbishedAt, d.settledAt, block.timestamp) / ONE;
-                d.owed += credit;
-                reserved += credit;
-            }
-        }
-        d.accAtSettle = accPerPower;
-        d.settledAt = uint64(block.timestamp);
-    }
-
-    /// Pull a fee in, burn half, keep half. The kept half is indistinguishable from vault funding,
-    /// which is the whole point: the sinks refill the pool everyone is paid from.
-    function _spend(uint256 amount) internal {
-        token.safeTransferFrom(msg.sender, address(this), amount);
-        uint256 burn = amount * BURN_BPS / 10_000;
-        burned += burn;
-        if (burn > 0) token.safeTransfer(DEAD, burn);
-        emit Spent(msg.sender, amount, burn);
+    /// Every fee goes straight to the dead address. It never touches this contract's balance, so
+    /// there is nothing here to withdraw, nothing to account for and no way for a fee to be
+    /// anything other than destroyed.
+    function _burn(uint256 amount) internal {
+        burned += amount;
+        token.safeTransferFrom(msg.sender, DEAD, amount);
+        emit Burned(msg.sender, amount);
     }
 
     function _vacate(address who) internal {
         Desk storage d = desks[who];
-        totalLevelPower -= levelPower(d.level);
+        totalCardPower -= cardPower(d.card);
         d.level = 0;
+        d.card = 0;
 
         uint256 i = rosterAt[who];
         address last = roster[roster.length - 1];

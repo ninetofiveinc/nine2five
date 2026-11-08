@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
+    {
+      "src": "/(.*)",
+      "has": [{ "type": "host", "value": "app.nine2five.studio" }],
+      "dest": "/app/$1"
+    },
+    { "handle": "filesystem" }
+  ]
+}

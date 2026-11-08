@@ -1,8 +1,8 @@
 // Wallet connection.
 //
 // Robinhood Chain is EVM, so a browser wallet is asked for an address the standard way, then asked
-// to be on the right chain: a signature sent to the wrong network is simply lost. Without a wallet
-// installed you can still look around as a guest.
+// to be on the right chain: a signature sent to the wrong network is simply lost. A wallet is the
+// only way in - the floor is a list of holders, so there is nothing to show an address-less visitor.
 import { rh } from './chain.js';
 
 const KEY = 'nine2five.wallet';
@@ -25,9 +25,6 @@ export const remembered = () => {
 export function forget() {
   try { localStorage.removeItem(KEY); } catch { /* private mode */ }
 }
-
-// A stable stand-in address so the guest tour still has an identity to hang a character on.
-export const guestSession = () => ({ address: '0x9250000000000000000000000000000000000925', kind: 'guest' });
 
 /// Move the wallet onto Robinhood Chain, adding it first if the wallet has never seen it.
 export async function ensureChain() {
@@ -61,8 +58,6 @@ export async function connect() {
   await ensureChain();
   return remember({ address, kind: 'wallet' });
 }
-
-export function enterAsGuest() { return remember(guestSession()); }
 
 // If the person switches accounts in their wallet, the page should not keep showing the old one.
 export function onAccountChange(fn) {

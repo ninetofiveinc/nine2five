@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5174 --strictPort",
-    "build": "vite build",
+    "build": "node tools/build-docs.mjs && vite build && node tools/arrange-dist.mjs",
     "layout": "node tools/parse-demo.mjs",
     "nav": "node tools/build-nav.mjs",
     "shot": "node tools/shot.mjs",
@@ -13,8 +13,12 @@
     "drops": "node tools/publish-drops.mjs",
     "contracts": "cd contracts && forge test",
     "landing": "node landing/build.mjs",
+    "mark": "node tools/make-mark.mjs",
+    "docs": "node tools/build-docs.mjs",
     "check:landing": "node tools/check-landing.mjs",
-    "check": "node tools/check-boot.mjs && node tools/check-regions.mjs && node tools/check-doors.mjs && node tools/check-agents.mjs && node tools/check-ui.mjs && node tools/check-hud.mjs && node tools/check-me.mjs && node tools/check-profile.mjs && node tools/check-create.mjs"
+    "check:app": "node tools/check-app.mjs",
+    "check:drops": "node tools/check-drops.mjs",
+    "check": "node tools/check-drops.mjs && node tools/check-boot.mjs && node tools/check-regions.mjs && node tools/check-doors.mjs && node tools/check-agents.mjs && node tools/check-ui.mjs && node tools/check-hud.mjs && node tools/check-me.mjs && node tools/check-profile.mjs && node tools/check-create.mjs && node tools/check-app.mjs"
   },
   "dependencies": {
     "three": "^0.186.0",

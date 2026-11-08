@@ -14,7 +14,7 @@
 // env: OFFICE, DROPS, RH_RPC (optional), STOCKS (optional, comma separated), PUBLISHER_KEY
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createPublicClient, createWalletClient, defineChain, encodePacked, erc20Abi, http, keccak256, parseAbi } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { StandardMerkleTree } from '@openzeppelin/merkle-tree';
@@ -36,12 +36,13 @@ const rh = defineChain({
 
 const OFFICE = process.env.OFFICE;
 const DROPS = process.env.DROPS;
-if (!OFFICE || !DROPS) {
-  console.error('Set OFFICE and DROPS to the deployed addresses first.');
-  process.exit(1);
-}
 
+// Native ETH is in the list so the lowest desk on the floor has something it can be paid in; the
+// contract's tierOf decides which of these each agent is actually eligible for.
+const ETH = '0x0000000000000000000000000000000000000000';
 const STOCKS = (process.env.STOCKS ?? [
+  ETH,
+  '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168', // USDG, what the pool is topped up in
   '0xe93237C50D904957Cf27E7B1133b510C669c2e74', // MSFT
   '0xaF3D76f1834A1d425780943C99Ea8A608f8a93f9', // AAPL
   '0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC', // NVDA
@@ -49,9 +50,11 @@ const STOCKS = (process.env.STOCKS ?? [
 
 const officeAbi = parseAbi([
   'function epoch() view returns (uint256)',
-  'function floor(uint256 offset, uint256 limit) view returns ((address account, uint8 level, uint8 character, uint8 skin, bytes32 nickname, uint256 condition, uint256 power, uint256 pending, uint256 claimed)[])',
+  'function floor(uint256 offset, uint256 limit) view returns ((address account, uint8 level, uint8 card, uint8 character, uint8 skin, bytes32 nickname, uint256 condition, uint256 power, uint256 pending, uint256 claimed)[])',
+  'function cardPower(uint8 card) pure returns (uint256)',
 ]);
 const dropsAbi = parseAbi([
+  'function tierOf(address asset) view returns (uint8)',
   'function committed(address asset) view returns (uint256)',
   'function claimed(address asset) view returns (uint256)',
   'function publish(bytes32 newRoot, address[] assets, uint256[] newCommitted)',
@@ -59,11 +62,82 @@ const dropsAbi = parseAbi([
 
 const client = createPublicClient({ chain: rh, transport: http() });
 
+// --- the two steps worth testing on their own --------------------------------
+
+/// One ticker per desk, drawn only from what that desk's level opens, seeded by a block hash so the
+/// whole assignment can be replayed by anyone against that block.
+///
+/// This is the tier gate, and this is the only place it can correctly live: a drop is earned across
+/// an epoch at the level the desk held then, so a check at claim time would both pay for levels
+/// never worked and strand drops that were.
+export function drawAssignments({ desks, stocks, tier, cardPower, blockHash, epoch }) {
+  const drawn = [];
+  const ineligible = [];
+  for (const a of desks) {
+    const open = stocks.filter((s) => tier[s] <= a.level);
+    if (!open.length) { ineligible.push(a.account); continue; }
+    const seed = keccak256(encodePacked(['bytes32', 'address', 'uint256'], [blockHash, a.account, BigInt(epoch)]));
+    drawn.push({
+      account: a.account,
+      power: a.power,                 // already scaled by condition on chain
+      rated: cardPower[a.card],       // what the desk would mine at 100%
+      asset: open[Number(BigInt(seed) % BigInt(open.length))],
+    });
+  }
+  return { drawn, ineligible };
+}
+
+/// How the next top-up should be split across the catalogue.
+///
+/// The pool arrives as USDG and is deliberately not converted on sight: what the floor needs
+/// depends on the levels actually sitting at the desks, and that moves. A desk contributes its
+/// rated power evenly across every asset its level opens, which is the expected demand rather than
+/// any one epoch's draw - so the answer is stable enough to buy against.
+///
+/// USDG is itself tier 1, so its share is what can simply stay as it arrived.
+export function conversionPlan({ desks, stocks, tier, cardPower }) {
+  const weight = Object.fromEntries(stocks.map((s) => [s, 0n]));
+  let total = 0n;
+  for (const a of desks) {
+    const open = stocks.filter((s) => tier[s] <= a.level);
+    if (!open.length) continue;
+    const each = cardPower[a.card] / BigInt(open.length);
+    for (const s of open) weight[s] += each;
+    total += each * BigInt(open.length);
+  }
+  if (!total) return {};
+  return Object.fromEntries(stocks.map((s) => [s, Number(weight[s] * 10_000n / total) / 10_000]));
+}
+
+/// Split each ticker's budget across the desks that drew it.
+///
+/// The denominator is the group's RATED power, deliberately with no condition in it. That is how
+/// Nine2Five._settle works, and it is what makes wear a cost the desk pays rather than a transfer
+/// to the desk beside it: the shares sum to less than the budget whenever anyone is worn, and the
+/// remainder is simply never committed.
+export function splitBudget({ drawn, stocks, budget }) {
+  const added = {};
+  const paid = [];
+  for (const asset of stocks) {
+    const winners = drawn.filter((d) => d.asset === asset);
+    const ratedTotal = winners.reduce((s, d) => s + d.rated, 0n);
+    if (!ratedTotal || !budget[asset]) continue;
+    for (const w of winners) {
+      const amount = budget[asset] * w.power / ratedTotal;
+      if (!amount) continue;
+      added[asset] = (added[asset] ?? 0n) + amount;
+      paid.push({ account: w.account, asset, amount });
+    }
+  }
+  return { added, paid };
+}
+
 const readLedger = () => {
   try { return JSON.parse(readFileSync(LEDGER, 'utf8')); } catch { return { epoch: -1, entries: {} }; }
 };
 
 async function main() {
+  if (!OFFICE || !DROPS) throw new Error('Set OFFICE and DROPS to the deployed addresses first.');
   const block = await client.getBlock();
   const epoch = await client.readContract({ address: OFFICE, abi: officeAbi, functionName: 'epoch' });
 
@@ -82,38 +156,40 @@ async function main() {
     return;
   }
 
-  // How much of each stock is free to hand out: what the pool holds, less what is already owed.
+  // How much of each stock is free to hand out, and which desk level it is reserved for. The tier
+  // is read off the contract rather than hard-coded here: tierOf is what makes the rule below
+  // something anyone can check this tree against.
   const budget = {};
+  const tier = {};
   for (const asset of STOCKS) {
-    const [balance, committed, claimed] = await Promise.all([
-      client.readContract({ address: asset, abi: erc20Abi, functionName: 'balanceOf', args: [DROPS] }),
+    const [balance, committed, claimed, assetTier] = await Promise.all([
+      asset === ETH
+        ? client.getBalance({ address: DROPS })
+        : client.readContract({ address: asset, abi: erc20Abi, functionName: 'balanceOf', args: [DROPS] }),
       client.readContract({ address: DROPS, abi: dropsAbi, functionName: 'committed', args: [asset] }),
       client.readContract({ address: DROPS, abi: dropsAbi, functionName: 'claimed', args: [asset] }),
+      client.readContract({ address: DROPS, abi: dropsAbi, functionName: 'tierOf', args: [asset] }),
     ]);
     const owed = committed - claimed;
     budget[asset] = (balance > owed ? balance - owed : 0n) * DROP_BPS / 10_000n;
+    tier[asset] = Number(assetTier);
   }
 
-  // The draw. One ticker per agent, seeded by this block so the result can be replayed.
-  const drawn = working.map((a) => {
-    const seed = keccak256(encodePacked(['bytes32', 'address', 'uint256'], [block.hash, a.account, epoch]));
-    return { account: a.account, power: a.power, asset: STOCKS[Number(BigInt(seed) % BigInt(STOCKS.length))] };
-  });
+  // Rated power per card, straight off the office so there is one source of truth for it.
+  const CARDS = [0, 1, 2];
+  const cardPower = await Promise.all(CARDS.map((c) =>
+    client.readContract({ address: OFFICE, abi: officeAbi, functionName: 'cardPower', args: [c] })));
 
-  // Within one ticker, the budget splits by mining power.
+  const { drawn, ineligible } = drawAssignments({
+    desks: working, stocks: STOCKS, tier, cardPower, blockHash: block.hash, epoch,
+  });
+  const { added, paid } = splitBudget({ drawn, stocks: STOCKS, budget });
+
+  // Roots are cumulative, so this epoch's share is added onto whatever the ledger already owes.
   const entries = { ...ledger.entries };
-  const added = {};
-  for (const asset of STOCKS) {
-    const winners = drawn.filter((d) => d.asset === asset);
-    const totalPower = winners.reduce((s, d) => s + d.power, 0n);
-    if (!totalPower || !budget[asset]) continue;
-    for (const w of winners) {
-      const amount = budget[asset] * w.power / totalPower;
-      if (!amount) continue;
-      const key = `${w.account.toLowerCase()}|${asset}`;
-      entries[key] = ((BigInt(entries[key] ?? 0n)) + amount).toString();
-      added[asset] = (added[asset] ?? 0n) + amount;
-    }
+  for (const { account, asset, amount } of paid) {
+    const key = `${account.toLowerCase()}|${asset}`;
+    entries[key] = ((BigInt(entries[key] ?? 0n)) + amount).toString();
   }
   if (!Object.keys(added).length) { console.log('Every stock bucket is empty. Fund StockDrop first.'); return; }
 
@@ -140,10 +216,19 @@ async function main() {
   writeFileSync(LEDGER, JSON.stringify({ epoch: epoch.toString(), entries, block: block.number.toString() }, null, 1));
   writeFileSync(OUT, JSON.stringify({ root: tree.root, epoch: epoch.toString(), block: block.number.toString(), seedBlockHash: block.hash, proofs }, null, 1));
 
-  console.log(`epoch ${epoch}, ${working.length} desks, seed block ${block.number}`);
+  console.log(`epoch ${epoch}, ${working.length} desks, ${drawn.length} drawn, seed block ${block.number}`);
+  if (ineligible.length) console.log(`${ineligible.length} desk(s) had no asset open to their level and drew nothing`);
   console.log('root', tree.root);
-  assets.forEach((a, i) => console.log(' ', a, '+', added[a].toString(), '-> committed', newCommitted[i]));
+  assets.forEach((a, i) => console.log(' ', a, `tier ${tier[a]}`, '+', added[a].toString(), '-> committed', newCommitted[i]));
   console.log('proofs ->', OUT);
+
+  // What the next USDG top-up should be turned into, given who is actually on the floor now.
+  const plan = conversionPlan({ desks: working, stocks: STOCKS, tier, cardPower });
+  console.log('\nnext top-up, by what the floor can be paid in:');
+  for (const [asset, share] of Object.entries(plan).sort((a, b) => b[1] - a[1])) {
+    if (!share) continue;
+    console.log(`  ${(share * 100).toFixed(1).padStart(5)}%  tier ${tier[asset]}  ${asset}`);
+  }
 
   if (!process.argv.includes('--publish')) {
     console.log('\nDry run. Re-run with --publish and PUBLISHER_KEY set to commit this root.');
@@ -159,4 +244,8 @@ async function main() {
   console.log('published', hash);
 }
 
-main().catch((e) => { console.error(e.shortMessage ?? e.message); process.exit(1); });
+// Only when run directly: the two functions above are imported by tools/check-drops.mjs, and
+// importing this file must not try to reach a chain that may not exist yet.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((e) => { console.error(e.shortMessage ?? e.message); process.exit(1); });
+}

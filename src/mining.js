@@ -14,64 +14,126 @@ export const TOKEN_USD = 0.085;
 export const SUPPLY = 1_000_000_000;
 
 // --- who gets a seat --------------------------------------------------------
-export const HOLD_TO_CREATE = 0.005;                 // share of supply an address must hold
-export const HOLD_AMOUNT = SUPPLY * HOLD_TO_CREATE;
-export const SEATS = Math.floor(1 / HOLD_TO_CREATE); // 200 desks, and no more
+export const HOLD_TO_CREATE = 0.001;                 // share of supply an address must hold
+export const HOLD_AMOUNT = SUPPLY * HOLD_TO_CREATE;  // 1,000,000 $925
+// No longer derived from the hold. At 0.5% the two multiplied out to the entire supply, which made
+// the seat cap a number that could never bind; at 0.1% a full floor is 20% of supply, which can.
+export const SEATS = 200;
 
-// --- the desk ---------------------------------------------------------------
+// --- the level: what a desk may be paid in ----------------------------------
+// A level buys breadth, never power. It is the tier StockDrop filters its assets by, so levelling
+// up changes which tickers can drop on this desk and nothing else about what it earns. Each tier is
+// cumulative: a trading desk can still be paid in everything a hot desk can.
 export const LEVEL_CAP = 5;
 export const DESK_NAMES = ['Hot desk', 'Single screen', 'Dual screen', 'Trading desk', 'Corner office'];
-export const LEVEL_POWER = [1000, 1600, 2560, 4100, 6550];
-const UPGRADE_COST = [5000, 12000, 28000, 65000];
+export const TIER_ASSETS = [
+  ['WETH', 'USDG'],
+  ['SPYx'],
+  ['AAPLx', 'MSFTx'],
+  ['NVDAx', 'TSLAx'],
+  ['the whole catalogue'],
+];
+/// Everything a desk at this level can be paid in, tiers below it included.
+export const tierAssets = (level) => TIER_ASSETS.slice(0, level).flat();
+const UPGRADE_COST = [120, 120, 120, 120];   // flat: every step buys one more row of assets
 
 // A desk wears out, which is what keeps the sink alive after everyone reaches the cap: output falls
 // until it is refurbished, and refurbishing costs $925 again.
 export const WEAR_PER_EPOCH = 0.02;
 export const CONDITION_FLOOR = 0.35;
-export const REFURB_RATE = 1.4;                      // $925 per point of mining power restored
+export const REFURB_RATE = 0.18;                     // $925 per point of mining power restored
+
+// --- the card: how fast a desk mines ----------------------------------------
+// The card is the only thing that decides mining power. Mining power here is virtual (see hashrate
+// below), so the clocks and the bus width are the fiction that explains the number - but the
+// tradeoff is real: a faster card earns more, wears the desk out quicker and costs more to keep in
+// condition, so the top card is not simply the answer.
+//
+// These figures mirror Nine2Five.sol's cardPower / cardCost / cardWear exactly. Change them in both
+// or the office will quote numbers the chain will not pay.
+export const CARDS = [
+  {
+    id: 'ledger4', name: 'Ledger 4', tier: 'Issued with the desk',
+    power: 1000, cost: 0, clock: 1410, memory: '4 GB GDDR5', bandwidth: 112, fans: 1, draw: 75,
+    wear: WEAR_PER_EPOCH, motion: 'stutter', fanSpeed: 7,
+    shroud: 0x3a3f47, metalness: 0.15, roughness: 0.85, led: null,
+    note: 'Whatever was in the supply cupboard. It runs cool, it never surprises you, and the bearing has started to catch.',
+  },
+  {
+    id: 'quant8x', name: 'Quant 8X', tier: 'The floor standard',
+    power: 1450, cost: 240, clock: 1980, memory: '8 GB GDDR6', bandwidth: 288, fans: 2, draw: 170,
+    wear: 0.024, motion: 'steady', fanSpeed: 15,
+    shroud: 0x22262e, metalness: 0.45, roughness: 0.55, led: 0x4ef0a0,
+    note: 'Twin fans that never change their mind. Most desks on this floor are running one.',
+  },
+  {
+    id: 'arbiter16', name: 'Arbiter 16 Pro', tier: 'Requisition required',
+    power: 2100, cost: 240, clock: 2520, memory: '16 GB GDDR6X', bandwidth: 576, fans: 3, draw: 320,
+    wear: 0.0394, motion: 'surge', fanSpeed: 27,
+    shroud: 0x15181d, metalness: 0.72, roughness: 0.3, led: 0x7ad6ff,
+    note: 'Triple fans, vapour chamber, and a draw the building notices. Fastest on the floor, and hardest on the desk.',
+  },
+];
+
+export const card = (p) => CARDS[p?.gpu ?? 0] ?? CARDS[0];
+/// Power a desk would mine at full condition, card included.
+export const ratedPower = (p) => card(p).power;
 
 export const upgradeCost = (level) => UPGRADE_COST[level - 1] ?? null;
-export const refurbishCost = (p) => Math.max(0, Math.round(LEVEL_POWER[p.level - 1] * REFURB_RATE * (1 - p.condition)));
-export const power = (p) => LEVEL_POWER[p.level - 1] * p.condition;
+// Priced per point of power restored, so a faster card is dearer to keep in condition as well.
+export const refurbishCost = (p) => Math.max(0, Math.round(ratedPower(p) * REFURB_RATE * (1 - p.condition)));
+export const power = (p) => ratedPower(p) * p.condition;
 export const networkPower = (profiles) => profiles.reduce((sum, p) => sum + power(p), 0);
 
-// --- emission ---------------------------------------------------------------
+// --- the reward -------------------------------------------------------------
+// There is no emission. The office mints nothing and pays nothing: agents are paid in real assets
+// out of a pool topped up in USDG, and a desk's mining power is only ever its share of that.
+//
+// The pool is funded by hand, from the dev and from the creator fee the token earns on Pons. It is
+// not funded by what players spend - every $925 a fee takes is destroyed outright.
 export const EPOCH_SECONDS = 86400;
-export const MINING_ALLOCATION = 250_000_000;        // $925 set aside for mining, funded up front
-export const BASE_EMISSION = 100_000;                // per epoch before any halving
-export const HALVING_EPOCHS = 1000;
-
-// Half of everything spent on desks is destroyed; the other half buys the stock that drops each epoch.
-export const BURN_SHARE = 0.5;
+export const POOL_PER_WEEK = 200;                    // USD into StockDrop, topped up by hand
+export const POOL_PER_EPOCH = POOL_PER_WEEK / 7;
+/// StockDrop releases at most 5% of a bucket's free balance per day, so a pool that is topped up at
+/// a steady rate settles at twenty days of its own income. See contracts/NOTES-reward-math.md.
+export const RELEASE_PER_DAY = 0.05;
+export const POOL_STEADY_STATE = POOL_PER_EPOCH / RELEASE_PER_DAY;
 
 // Live protocol state. The sinks move it, so the loop is visible rather than asserted.
+//
+// `spent` is the protocol's volume: every $925 that has passed through a sink, split by which one.
+// It is kept per sink rather than as one total because the three say different things - upgrades
+// are a one-off per desk, cards are a one-off per choice, and refurbishment is the only one that
+// recurs. A floor whose volume is all upgrades has stopped playing.
 export const protocol = {
   live: false,              // flipped once chain.js is pointed at a deployed office
   epoch: 1241,
-  vault: 182_451_400,       // $925 still to be emitted
-  stockPool: 48_900,        // USD on hand to buy tokenised stock
-  burned: 41_320_600,
+  stockPool: 571,           // USD on hand in StockDrop
+  burned: 82_641_200,       // $925 destroyed, which is every fee ever paid
+  stockPaid: 11_400,        // USD of assets already dropped
+  spent: { upgrade: 24_100_000, card: 15_400_000, refurbish: 43_141_200 },
   seatsTaken: 0,
 };
+export const SINK_NAMES = { upgrade: 'Desk upgrades', card: 'Graphics cards', refurbish: 'Refurbishment' };
+export const totalSpent = () => Object.values(protocol.spent).reduce((a, b) => a + b, 0);
 
-export const emission = (epoch = protocol.epoch) =>
-  Math.min(protocol.vault, BASE_EMISSION / 2 ** Math.floor(epoch / HALVING_EPOCHS));
+/// USD the whole floor shares this epoch, capped by what the pool actually holds.
+export const dropUsd = () => Math.min(protocol.stockPool * RELEASE_PER_DAY, protocol.stockPool);
 
-// The protocol may never owe more stock than it holds, so a drop is capped by the pool.
-export const stockDropUsd = () => Math.min(protocol.stockPool * 0.04, protocol.stockPool);
-
-export function spend(amount) {
-  const burn = amount * BURN_SHARE;
-  protocol.burned += burn;
-  protocol.stockPool += (amount - burn) * TOKEN_USD;
-  return { burned: burn, toPool: amount - burn };
+/// Every fee is burned whole. Nothing is kept, nothing is routed: the only effect a sink has on
+/// supply is downward, which is the contract's `_burn` exactly.
+export function spend(amount, kind = 'refurbish') {
+  protocol.burned += amount;
+  protocol.spent[kind] = (protocol.spent[kind] ?? 0) + amount;
+  return { burned: amount };
 }
 
 // Wear is what the clock does to every desk on the floor.
 export function advance(profiles, dtSeconds) {
   const epochs = dtSeconds / EPOCH_SECONDS;
   if (!epochs) return;
-  for (const p of profiles) p.condition = Math.max(CONDITION_FLOOR, p.condition - epochs * WEAR_PER_EPOCH);
+  // Each desk wears at its own card's rate, so the fast cards are visibly the dirty ones.
+  for (const p of profiles) p.condition = Math.max(CONDITION_FLOOR, p.condition - epochs * card(p).wear);
   protocol.epoch += epochs;
 }
 
@@ -110,21 +172,36 @@ export function profile(seed) {
   const held = Math.round((HOLD_AMOUNT * (1 + r() * 2.5)) / 1000) * 1000;
   const shifts = 12 + Math.floor(r() * 160);            // epochs this agent has already worked
   const condition = CONDITION_FLOOR + r() * (1 - CONDITION_FLOOR);
-  return { seed, name, wallet, level, held, shifts, condition, sinceClaim: Math.floor(r() * EPOCH_SECONDS * 0.8), claimed: 0 };
+  // Most of the floor runs the standard card, a third never upgraded, and a handful requisitioned
+  // the top one - so the office reads as a mix rather than a uniform fleet.
+  const roll = r();
+  const gpu = roll < 0.34 ? 0 : roll < 0.86 ? 1 : 2;
+  // Lifetime earnings in USD, approximated once as this desk's share of a floor of twenty average
+  // desks. Sample data, like everything else here: the real figure is the assets in their wallet.
+  const share = CARDS[gpu].power / (20 * 1300);
+  const claimed = shifts * POOL_PER_EPOCH * share * (0.75 + r() * 0.5);
+  return { seed, name, wallet, level, gpu, held, shifts, condition, sinceClaim: Math.floor(r() * EPOCH_SECONDS * 0.8), claimed };
 }
 
 // --- earnings ---------------------------------------------------------------
 // Rewards accrue continuously inside an epoch, so what is owed is just the share times elapsed time.
 export function pending(p, network, elapsedSeconds) {
   const share = network > 0 ? power(p) / network : 0;
-  return share * (emission() / EPOCH_SECONDS) * (p.sinceClaim + elapsedSeconds);
+  return share * (dropUsd() / EPOCH_SECONDS) * (p.sinceClaim + elapsedSeconds);
 }
+
+// What a desk earns in a day at the share it holds right now: the closed form of the hourly draws
+// below, whose jitter averages out to exactly this. The tag over an agent's head reads this rather
+// than the realised 24h figure in the panel - it has to be cheap enough for every agent on the floor
+// and steady enough not to flicker while you watch it.
+export const dailyUsd = (p, network) =>
+  (network > 0 ? power(p) / network : 0) * dropUsd();
 
 // Earnings are tracked by the hour, not the epoch, so a single day still has a shape to it: an agent
 // away from its desk earns less that hour. The mean works out to the epoch reward.
 const HOURS = 24;
 const hourUsd = (p, share, h) =>
-  share * ((BASE_EMISSION * TOKEN_USD + stockDropUsd()) / HOURS) * (0.45 + draw(p.seed, h) * 1.1);
+  share * (dropUsd() / HOURS) * (0.45 + draw(p.seed, h) * 1.1);
 
 // Cumulative profit is asked for on every frame, so each agent's career is summed once and kept.
 function career(p, share) {
@@ -165,8 +242,8 @@ export function profitSeries(p, share, frameKey, elapsed) {
 // --- what the mining turned into -------------------------------------------
 // One stock drops per epoch, so the spread of tickers widens the longer an agent has been working.
 export function stocks(p, share) {
-  const drop = stockDropUsd();
-  const usd = profitAt(p, share, p.shifts) * (drop / (BASE_EMISSION * TOKEN_USD + drop || 1));
+  // Everything an agent is paid is an asset now, so the whole career is the portfolio.
+  const usd = profitAt(p, share, p.shifts);
   const r = rng(p.seed * 40503 + 7);
   const count = Math.min(6, Math.max(2, 2 + Math.floor(p.shifts / 40)));
   const pool = STOCKS.slice().sort(() => r() - 0.5).slice(0, count);
@@ -176,6 +253,57 @@ export function stocks(p, share) {
     const value = usd * (weights[i] / total);
     return { ...s, value, shares: value / s.price, change: (r() * 2 - 1) * 4.5 };
   }).sort((a, b) => b.value - a.value);
+}
+
+// --- when refurbishing is worth it -------------------------------------------
+/// Epochs for a refurbishment to pay for itself, at the floor as it stands right now.
+///
+/// This is the one decision on the desk that has no fixed answer. The cost per point of power is
+/// constant, so it is never about timing - it is about the floor: when the office is quiet your
+/// share is large and the bill is nothing, and when every seat is taken the same bill is most of
+/// what you earn. Returns null when there is nothing to restore, Infinity when it never pays.
+export function refurbishPayback(p, network) {
+  const cost = refurbishCost(p);
+  if (!cost) return null;
+  const restored = ratedPower(p) - power(p);          // power the refurbishment buys back
+  const after = network + restored;                   // and the floor it has to share with
+  // The bill is in $925 and the reward is in dollars, so the cost crosses over at the token price.
+  const gain = dropUsd() * (ratedPower(p) / after - power(p) / network);
+  return gain > 0 ? (cost * TOKEN_USD) / gain : Infinity;
+}
+
+// --- the floor, in aggregate -------------------------------------------------
+/// Everything the statistics panel reads, in one walk of the roster. Called several times a second,
+/// so it deliberately avoids profitAt and stocks: both build per-agent career arrays and summing
+/// them across the floor every tick would cost more than drawing the office does.
+export function stats(profiles, elapsed = 0) {
+  const network = networkPower(profiles);
+  const byCard = CARDS.map((c) => ({ name: c.name, cost: c.cost, count: 0, power: 0 }));
+  const byTier = DESK_NAMES.map((name, i) => ({ level: i + 1, name, count: 0 }));
+  let condition = 0;
+  let claimed = 0;
+  let unclaimed = 0;
+
+  for (const p of profiles) {
+    const slot = byCard[p.gpu ?? 0];
+    slot.count += 1;
+    slot.power += power(p);
+    byTier[p.level - 1].count += 1;
+    condition += p.condition;
+    claimed += p.claimed;
+    unclaimed += pending(p, network, elapsed);
+  }
+
+  return {
+    agents: profiles.length,
+    seats: SEATS,
+    network,
+    condition: profiles.length ? condition / profiles.length : 0,
+    byCard,
+    byTier,
+    claimed,
+    unclaimed,
+  };
 }
 
 // --- formatting -------------------------------------------------------------
@@ -189,6 +317,9 @@ export function hashrate(mp) {
 export const money = (n) => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
 export const token = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const usd = (n) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/// What a desk is owed right now, which at these amounts moves in the fourth decimal. Rounding it
+/// to cents would leave a figure that is supposed to be ticking up sitting still for half an hour.
+export const usdFine = (n) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`;
 export const usdShort = (n) => (n >= 1000 ? `$${(n / 1000).toFixed(1)}K` : `$${n.toFixed(0)}`);
 export const compact = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(0)}K` : `${Math.round(n)}`);
 export const percent = (n) => `${(n * 100).toFixed(n < 0.001 ? 4 : 2)}%`;

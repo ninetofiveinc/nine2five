@@ -9,6 +9,10 @@ import { configured, readProtocol, tokens } from './chain.js';
 import { createUI } from './ui.js';
 import { createHUD } from './hud.js';
 import { createMyAgent } from './myagent.js';
+import { createTags } from './tags.js';
+import { createMusic } from './music.js';
+import { createStats } from './stats.js';
+import { setSfx } from './sfx.js';
 
 const params = new URLSearchParams(location.search);
 // Unity is left-handed, Three.js right-handed. mirror=x|z|0 picks the axis flipped on conversion.
@@ -28,7 +32,11 @@ renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0a0c0f);   // near black, so the glass panels read as lit
+// Nothing behind the office: the canvas stays transparent and the page's own sheet shows through, so
+// the ruled background is genuinely behind the assets rather than laid over them. The floor then
+// reads as a model on paper rather than a room in the dark, and the dark glass panels read as cards
+// on it - the same contrast the landing page gets from its bands.
+scene.background = null;
 
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -40,8 +48,10 @@ controls.maxPolarAngle = Math.PI / 2 - 0.05;
 controls.minZoom = 0.3;
 controls.maxZoom = 8;
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.6));
-const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+// Lit for the same hour the landing page is set at: a low warm sun, and bounce off a floor that is
+// carpet rather than snow. White light here is what made the office read as a different product.
+scene.add(new THREE.HemisphereLight(0xfff0dc, 0x3b2a1c, 1.6));
+const sun = new THREE.DirectionalLight(0xffd6a2, 2.2);
 sun.position.set(30, 60, 20);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -150,6 +160,7 @@ async function build() {
   player = agents.list[0];
   if (player && session) player.address = session.address;
   refreshPanels();
+  tags.update(agents.list);     // profiles only exist once the panels have been handed the roster
   agents.list.forEach((a) => byRoot.set(a.root, a));
   for (let t = +(params.get('t') ?? 0); t > 0; t -= 0.05) agents.update(0.05); // debug: fast-forward simulation
   bootDone();
@@ -158,6 +169,7 @@ async function build() {
 }
 let agents = null;
 let player = null;
+const tags = createTags();
 
 // A character is chosen before the office is entered, and remembered for next time.
 const castName = params.get('chars') ?? 'chibi';
@@ -177,6 +189,7 @@ function refreshPanels() {
   ui.setAgents(agents.list);
   hud.setAgents(agents.list, player);
   mine.setAgents(agents.list, player);
+  floorStats.setAgents(agents.list);
 }
 
 function frame(bounds) {
@@ -274,10 +287,22 @@ const mine = createMyAgent({
     focusOn(who);
   },
 });
+const music = createMusic();
+const floorStats = createStats();
 const hud = createHUD({
   onPick: (agent) => { if (!agent) return; select(agent); focusOn(agent); },
   onMe: () => mine.open(),
+  onSound: () => music.toggle(),
+  onStats: () => { mine.close(); floorStats.toggle(); },
 });
+hud.setSound(music.on);
+// Armed here rather than once the floor is built, because by then the only gesture a visitor has
+// made is the one that got them through the gate - and they may not touch anything again for a
+// while. A browser will not make a sound until it has been clicked, so this catches the click
+// they were always going to make.
+music.arm();
+setSfx(music.ui);
+window.musicDebug = music.debug;   // headless checks only; see tools/check-app.mjs
 
 // Once the office contract is live the network figures come from it rather than from the sample
 // state. The epoch in particular has to: a countdown measured from page load reads differently for
@@ -287,7 +312,6 @@ async function syncProtocol() {
   try {
     const p = await readProtocol();
     protocol.epoch = Number(p.epoch);
-    protocol.vault = tokens(p.vault);
     protocol.burned = tokens(p.burned);
     protocol.seatsTaken = Number(p.seatsTaken);
     protocol.live = true;
@@ -318,7 +342,8 @@ renderer.setAnimationLoop(() => {
   sinceRefresh += dt;
   if (sinceRefresh > 0.1) {
     if (agents) advance(agents.list.map((a) => a.profile).filter(Boolean), sinceRefresh);  // desks wear
-    ui.tick(elapsed); hud.tick(elapsed); mine.tick(elapsed);
+    if (agents) tags.update(agents.list);
+    ui.tick(elapsed); hud.tick(elapsed); mine.tick(elapsed); floorStats.tick(elapsed);
     sinceRefresh = 0;   // no need for 60 DOM writes a second
   }
   controls.update();

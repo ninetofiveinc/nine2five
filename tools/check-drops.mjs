@@ -1,0 +1,224 @@
+// The publisher's money maths, checked against synthetic desks. This is the only place in the
+// system where a share is decided off chain, so it is the only place where a quiet mistake would
+// pay the wrong people and nothing would revert.
+//
+//   node tools/check-drops.mjs
+import { conversionPlan, drawAssignments, splitBudget } from './publish-drops.mjs';
+
+const problems = [];
+const ok = (cond, msg) => { if (!cond) problems.push(msg); };
+// The assignments carry BigInt powers, which JSON refuses outright.
+const sig = (drawn) => drawn.map((d) => `${d.account}:${d.asset}:${d.power}`).join('|');
+
+const ETH = '0x0000000000000000000000000000000000000000';
+const SPY = '0x1111111111111111111111111111111111111111';
+const NVDA = '0x2222222222222222222222222222222222222222';
+const STOCKS = [ETH, SPY, NVDA];
+const TIER = { [ETH]: 1, [SPY]: 2, [NVDA]: 4 };
+const CARD_POWER = [1000n, 1450n, 2100n];
+const BLOCK = '0x00000000000000000000000000000000000000000000000000000000000000ab';
+
+/// level, card, and how worn it is in hundredths. power is what the office would report.
+const desk = (n, level = 1, card = 0, condition = 100) => ({
+  account: `0x${String(n).padStart(40, '0')}`,
+  level,
+  card,
+  power: CARD_POWER[card] * BigInt(condition) / 100n,
+});
+
+// --- the tier gate -----------------------------------------------------------
+
+{
+  const desks = [1, 2, 3, 4, 5].map((lv) => desk(lv, lv, 0));
+  const { drawn, ineligible } = drawAssignments({ desks, stocks: STOCKS, tier: TIER, cardPower: CARD_POWER, blockHash: BLOCK, epoch: 7 });
+  ok(!ineligible.length, `${ineligible.length} desks drew nothing, expected none`);
+  for (const d of drawn) {
+    const level = Number(d.account.slice(-1));
+    ok(TIER[d.asset] <= level, `a level ${level} desk drew ${d.asset}, which is tier ${TIER[d.asset]}`);
+  }
+  // A level 1 desk can only ever be paid in the one tier-1 asset.
+  const low = drawAssignments({ desks: [desk(9, 1, 0)], stocks: STOCKS, tier: TIER, cardPower: CARD_POWER, blockHash: BLOCK, epoch: 7 });
+  ok(low.drawn[0].asset === ETH, `a level 1 desk drew ${low.drawn[0].asset}, expected only ETH`);
+
+  // Nothing open to this level at all: it draws nothing rather than being slipped into a tier.
+  const none = drawAssignments({ desks: [desk(8, 0, 0)], stocks: [NVDA], tier: TIER, cardPower: CARD_POWER, blockHash: BLOCK, epoch: 7 });
+  ok(!none.drawn.length && none.ineligible.length === 1, 'a desk with no open asset was still drawn into one');
+}
+
+// --- replayability -----------------------------------------------------------
+
+{
+  const desks = [1, 2, 3].map((n) => desk(n, 5, n % 3));
+  const a = drawAssignments({ desks, stocks: STOCKS, tier: TIER, cardPower: CARD_POWER, blockHash: BLOCK, epoch: 11 });
+  const b = drawAssignments({ desks, stocks: STOCKS, tier: TIER, cardPower: CARD_POWER, blockHash: BLOCK, epoch: 11 });
+  ok(sig(a.drawn) === sig(b.drawn), 'the same block and epoch drew a different assignment');
+
+  const c = drawAssignments({ desks, stocks: STOCKS, tier: TIER, cardPower: CARD_POWER, blockHash: BLOCK, epoch: 12 });
+  ok(sig(a.drawn) !== sig(c.drawn), 'a new epoch drew the identical assignment');
+}
+
+// --- the split ---------------------------------------------------------------
+
+const BUDGET = { [ETH]: 1_000_000n, [SPY]: 1_000_000n, [NVDA]: 1_000_000n };
+
+{
+  // Every desk fresh and on the same card: the budget splits evenly and closes.
+  const desks = [1, 2, 3, 4].map((n) => desk(n, 1, 0));
+  const forced = desks.map((d) => ({ account: d.account, power: d.power, rated: CARD_POWER[0], asset: ETH }));
+  const { added, paid } = splitBudget({ drawn: forced, stocks: STOCKS, budget: BUDGET });
+  ok(paid.length === 4, `${paid.length} desks were paid, expected 4`);
+  ok(added[ETH] === BUDGET[ETH], `a fresh group was paid ${added[ETH]} of ${BUDGET[ETH]}`);
+  ok(new Set(paid.map((p) => p.amount)).size === 1, 'identical desks were paid different amounts');
+}
+
+{
+  // A faster card earns proportionally more, at the same condition.
+  const forced = [
+    { account: desk(1).account, power: CARD_POWER[0], rated: CARD_POWER[0], asset: ETH },
+    { account: desk(2).account, power: CARD_POWER[2], rated: CARD_POWER[2], asset: ETH },
+  ];
+  const { paid } = splitBudget({ drawn: forced, stocks: STOCKS, budget: BUDGET });
+  const ratio = Number(paid[1].amount) / Number(paid[0].amount);
+  ok(Math.abs(ratio - 2.1) < 0.01, `an Arbiter earned ${ratio.toFixed(3)}x a Ledger, expected 2.1x`);
+}
+
+{
+  // The property the whole design rests on: wear is a cost the worn desk pays, never a transfer.
+  // The fresh desk is paid exactly the same whether its neighbour is worn or not.
+  const fresh = { account: desk(1).account, power: CARD_POWER[0], rated: CARD_POWER[0], asset: ETH };
+  const both = (neighbourCondition) => splitBudget({
+    stocks: STOCKS,
+    budget: BUDGET,
+    drawn: [fresh, {
+      account: desk(2).account,
+      power: CARD_POWER[0] * BigInt(neighbourCondition) / 100n,
+      rated: CARD_POWER[0],
+      asset: ETH,
+    }],
+  });
+
+  const whole = both(100);
+  const worn = both(35);
+  ok(whole.paid[0].amount === worn.paid[0].amount,
+    `a fresh desk was paid ${worn.paid[0].amount} beside a worn one and ${whole.paid[0].amount} beside a fresh one`);
+  ok(worn.paid[1].amount * 100n / worn.paid[0].amount === 35n,
+    'a desk at 35% condition was not paid 35% of a fresh one');
+  ok(worn.added[ETH] < BUDGET[ETH],
+    'the whole budget went out even though a desk was worn, so wear was redistributed');
+  const kept = BUDGET[ETH] - worn.added[ETH];
+  ok(kept === BUDGET[ETH] * 65n / 100n / 2n,
+    `${kept} stayed in the bucket, expected the worn desk's missing 65% of its half`);
+}
+
+{
+  // An empty bucket pays nobody rather than throwing or paying zero-value leaves.
+  const forced = [{ account: desk(1).account, power: CARD_POWER[0], rated: CARD_POWER[0], asset: SPY }];
+  const { paid } = splitBudget({ drawn: forced, stocks: STOCKS, budget: { ...BUDGET, [SPY]: 0n } });
+  ok(!paid.length, 'an empty bucket still produced a payment');
+}
+
+// --- what to convert the next top-up into ------------------------------------
+
+{
+  // A floor of nothing but level 1 desks can only ever be paid in tier 1, so nothing should be
+  // bought for the tiers above it.
+  const low = conversionPlan({ desks: [1, 2, 3].map((n) => desk(n, 1, 0)), stocks: STOCKS, tier: TIER, cardPower: CARD_POWER });
+  ok(low[ETH] === 1, `a level 1 floor wanted ${low[ETH]} of tier 1, expected all of it`);
+  ok(!low[SPY] && !low[NVDA], 'a level 1 floor asked for assets it can never be paid');
+
+  // Raise the floor and the higher tiers start drawing budget.
+  const mixed = conversionPlan({
+    desks: [desk(1, 1, 0), desk(2, 2, 0), desk(3, 4, 0)], stocks: STOCKS, tier: TIER, cardPower: CARD_POWER,
+  });
+  const sum = Object.values(mixed).reduce((a, b) => a + b, 0);
+  ok(Math.abs(sum - 1) < 0.001, `the plan sums to ${sum.toFixed(4)}, expected 1`);
+  ok(mixed[ETH] > mixed[SPY] && mixed[SPY] > mixed[NVDA],
+    'the plan did not fall away with the tier, though fewer desks can reach each one');
+
+  // Power counts, not headcount: one fast desk at the top tier pulls more than a slow one.
+  const slowTop = conversionPlan({ desks: [desk(1, 4, 0)], stocks: STOCKS, tier: TIER, cardPower: CARD_POWER });
+  const fastTop = conversionPlan({ desks: [desk(1, 4, 2)], stocks: STOCKS, tier: TIER, cardPower: CARD_POWER });
+  ok(Math.abs(slowTop[NVDA] - fastTop[NVDA]) < 0.001,
+    'a lone desk changed its own split by swapping cards, which it should not');
+  // A Ledger stuck at level 1 and an Arbiter at level 4. The Arbiter is the only desk that can
+  // reach SPY or NVDA, and it spreads itself evenly over the three assets open to it, so those two
+  // come out equal - while ETH takes the Ledger's whole weight on top of its third of the Arbiter.
+  const two = conversionPlan({ desks: [desk(1, 1, 0), desk(2, 4, 2)], stocks: STOCKS, tier: TIER, cardPower: CARD_POWER });
+  ok(two[SPY] === two[NVDA], `the only desk that can reach both tiers split them ${two[SPY]} / ${two[NVDA]}`);
+  ok(two[ETH] > two[NVDA] * 2, `tier 1 took ${(two[ETH] * 100).toFixed(1)}%, expected it to carry both desks`);
+  const lone = conversionPlan({ desks: [desk(2, 4, 2)], stocks: STOCKS, tier: TIER, cardPower: CARD_POWER });
+  ok(two[NVDA] < lone[NVDA], 'adding a level 1 desk did not pull budget back down to tier 1');
+}
+
+// --- what the panel offers to pull -------------------------------------------
+// The other end of the same ledger: the publisher writes cumulative totals, and the page has to
+// turn them into "what is still owed" without ever offering a button that would revert.
+
+{
+  const { dropRows } = await import('../src/chain.js');
+  // The real catalogue addresses, so the name and decimals lookup is exercised too - the synthetic
+  // ones above would fall through to the unlisted-asset fallback.
+  const USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
+  const NVDAX = '0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC';
+  const proofs = [
+    { asset: USDG, cumulative: '2500000', proof: ['0xaa'] },        // 6 decimals -> 2.5
+    { asset: NVDAX, cumulative: '4000000000000000000', proof: ['0xbb'] },
+  ];
+
+  const fresh = dropRows(proofs, {});
+  ok(fresh.length === 2, `a fresh wallet saw ${fresh.length} rows, expected 2`);
+  ok(fresh[0].symbol === 'USDG' && Math.abs(fresh[0].amount - 2.5) < 1e-9,
+    `USDG came out as ${fresh[0].symbol} ${fresh[0].amount}, expected USDG 2.5 at 6 decimals`);
+  ok(fresh[1].symbol === 'NVDA' && Math.abs(fresh[1].amount - 4) < 1e-9,
+    `NVDA came out as ${fresh[1].symbol} ${fresh[1].amount}, expected NVDA 4 at 18 decimals`);
+  // An address nobody listed still claims; it just shows as itself.
+  const odd = dropRows([{ asset: '0x9999999999999999999999999999999999999999', cumulative: '1000000000000000000' }], {});
+  ok(odd.length === 1 && odd[0].name === 'Unlisted asset', 'an unlisted asset was dropped instead of shown');
+
+  // Cumulative, not incremental: having pulled part of it leaves only the difference.
+  const part = dropRows(proofs, { [USDG.toLowerCase()]: 1000000n });
+  ok(Math.abs(part[0].amount - 1.5) < 1e-9, `after pulling 1.0 the row offered ${part[0].amount}, expected 1.5`);
+
+  // Fully pulled rows disappear rather than offering a button that reverts.
+  const done = dropRows(proofs, { [USDG.toLowerCase()]: 2500000n });
+  ok(done.length === 1 && done[0].symbol === 'NVDA', `a settled asset was still listed (${done.length} rows)`);
+
+  // And a contract that somehow reports more paid than owed does not go negative.
+  const over = dropRows(proofs, { [USDG.toLowerCase()]: 9999999n });
+  ok(over.every((r) => r.outstanding > 0n), 'a row went negative instead of being dropped');
+
+  ok(!dropRows(undefined).length && !dropRows([]).length, 'an empty publish produced rows');
+}
+
+// --- the terminal watcher's key ----------------------------------------------
+// The page encodes it and a standalone script decodes it. Two implementations that never import
+// each other is exactly where a key quietly stops round-tripping, so they are checked against each
+// other here rather than trusted to stay in step.
+
+{
+  const { watchKey } = await import('../src/chain.js');
+  const { decodeKey } = await import('../public/watch.mjs');
+
+  for (const addr of [
+    '0xaf3d76f1834a1d425780943c99ea8a608f8a93f9',
+    '0x0000000000000000000000000000000000000001',   // leading zeros must survive
+    '0xffffffffffffffffffffffffffffffffffffffff',
+  ]) {
+    const key = watchKey(addr);
+    ok(key.startsWith('n25_'), `the key for ${addr} is not prefixed (${key})`);
+    ok(decodeKey(key) === addr, `${addr} came back as ${decodeKey(key)}`);
+  }
+
+  // A plain address is accepted too, so somebody who pastes the wrong thing still gets a desk.
+  ok(decodeKey('0xAF3D76F1834A1D425780943C99EA8A608F8A93F9') === '0xaf3d76f1834a1d425780943c99ea8a608f8a93f9',
+    'a raw address was not accepted');
+  // And nonsense is refused rather than silently watching address zero.
+  for (const bad of [undefined, '', 'n25_', 'hello', '0x1234']) {
+    ok(!decodeKey(bad), `"${bad}" decoded to something instead of being refused`);
+  }
+}
+
+console.log(JSON.stringify({
+  checks: 'tier gate, replay, split, wear, conversion plan, claimable rows, watch key', problems,
+}, null, 1));
+process.exit(problems.length ? 1 : 0);

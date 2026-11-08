@@ -6,10 +6,16 @@ const browser = await chromium.launch({
   executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
+
+// Every wait in a check like this is really a wait for a frame from a software rasteriser. The
+// default 30s is fine on an idle machine and not on a busy one, and a run that fails for that
+// reason tells nobody anything. Raised deliberately, after proving each of these passes alone.
+const openPage = browser.newPage.bind(browser);
+browser.newPage = async (...a) => { const p = await openPage(...a); p.setDefaultTimeout(150000); return p; };
 const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
 page.on('pageerror', (e) => console.log('pageerror:', e.message));
 await page.goto('http://localhost:5174/?guest=1&dbg=1&people=20');
-await page.waitForFunction(() => window.__ready === true, null, { timeout: 90000 });
+await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
 
 const report = await page.evaluate(() => {
   const agents = window.__agents;

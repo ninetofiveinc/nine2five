@@ -2,8 +2,8 @@
 import { portrait } from './portrait.js';
 import {
   profile, power, networkPower, pending, stocks, hashrate, upgradeCost, refurbishCost, profitAt,
-  spend, emission, protocol, LEVEL_CAP, LEVEL_POWER, DESK_NAMES, TOKEN, EPOCH_SECONDS, CONDITION_FLOOR,
-  money, token, usd, percent,
+  spend, dropUsd, protocol, LEVEL_CAP, ratedPower, DESK_NAMES, TOKEN, EPOCH_SECONDS, CONDITION_FLOOR,
+  money, token, usd, usdFine, percent,
 } from './mining.js';
 
 export const SOURCE_NOTE = () =>
@@ -107,7 +107,7 @@ export function createUI() {
     const p = current?.profile;
     const cost = p && upgradeCost(p.level);
     if (!cost) return;
-    spend(cost);
+    spend(cost, 'upgrade');
     p.level += 1;
     network = networkPower(roster.map((a) => a.profile));
     fill(current);
@@ -118,7 +118,7 @@ export function createUI() {
     const p = current?.profile;
     const cost = p && refurbishCost(p);
     if (!cost) return;
-    spend(cost);
+    spend(cost, 'refurbish');
     p.condition = 1;
     network = networkPower(roster.map((a) => a.profile));
     fill(current);
@@ -139,10 +139,10 @@ export function createUI() {
     card.dataset.tag = p.name.split(' ')[0];   // the ghost word behind the header
     parts.photo.src = portrait(agent.root);
     parts.name.textContent = p.name;
-    parts.wallet.textContent = `${p.wallet.slice(0, 6)}…${p.wallet.slice(-4)}`;
+    parts.wallet.textContent = `${p.wallet.slice(0, 6)}â€¦${p.wallet.slice(-4)}`;
     parts['desk-name'].textContent = DESK_NAMES[p.level - 1];
     parts.level.textContent = p.level;
-    parts.boost.textContent = hashrate(LEVEL_POWER[p.level - 1]);
+    parts.boost.textContent = hashrate(ratedPower(p));
     parts.pips.innerHTML = Array.from({ length: LEVEL_CAP }, (_, i) => `<i class="${i < p.level ? 'on' : ''}"></i>`).join('');
     parts.power.textContent = hashrate(power(p));
     parts.share.textContent = percent(power(p) / network);
@@ -168,12 +168,13 @@ export function createUI() {
     card.dataset.status = state[1];
 
     const share = power(p) / network;
-    parts.epochreward.textContent = `${money(share * emission())} $${TOKEN}`;
+    // Paid in assets, not in $925: there is no emission, only this epoch's share of the pool.
+    parts.epochreward.textContent = usd(share * dropUsd());
     parts.profit.textContent = usd(profitAt(p, share, p.shifts + elapsed / EPOCH_SECONDS));
 
     const owed = pending(p, network, elapsed);
-    parts.pending.textContent = `${token(owed)} $${TOKEN}`;
-    parts.rate.textContent = `${token(share * emission() / 24)} $${TOKEN} per hour`;
+    parts.pending.textContent = usdFine(owed);
+    parts.rate.textContent = `${usd(share * dropUsd() / 24)} per hour`;
     parts.claim.disabled = owed < 0.01;
 
     const book = stocks(p, share);

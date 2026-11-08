@@ -5,12 +5,19 @@ import { createTurntable } from './turntable.js';
 import { createChart } from './chart.js';
 import {
   power, pending, networkPower, stocks, hashrate, upgradeCost, refurbishCost, profitAt, profitSeries,
-  spend, emission, protocol, LEVEL_CAP, LEVEL_POWER, DESK_NAMES, TOKEN, EPOCH_SECONDS, FRAMES,
-  BURN_SHARE, CONDITION_FLOOR, SEATS, money, token, usd, usdShort, compact, percent,
+  spend, dropUsd, protocol, LEVEL_CAP, tierAssets, DESK_NAMES, TOKEN, EPOCH_SECONDS, FRAMES,
+  POOL_PER_WEEK, CONDITION_FLOOR, SEATS, CARDS, card, ratedPower, refurbishPayback,
+  money, token, usd, usdFine, usdShort, compact, percent,
 } from './mining.js';
+import { buildCard } from './gpu.js';
+import { sfx } from './sfx.js';
 import { SKIN_TONES, setSkin } from './skin.js';
 import { SOURCE_NOTE } from './ui.js';
 import { short } from './wallet.js';
+import {
+  configured, approveIfNeeded, readAgent, readDrops, claimDrop, watchCommand,
+  upgrade as chainUpgrade, fitCard as chainFitCard, refurbish as chainRefurbish,
+} from './chain.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
@@ -45,8 +52,22 @@ const MARKUP = `
         <section>
           <div class="row"><span>Desk</span><b class="me__desk"></b></div>
           <div class="pips me__pips"></div>
+          <div class="row muted"><span>Paid in</span><b class="me__paidIn"></b></div>
           <div class="row muted"><span>Next level</span><b class="me__next"></b></div>
           <button class="btn btn--primary me__upgrade" type="button"></button>
+        </section>
+
+        <section>
+          <div class="row"><span>Graphics card</span><b class="me__cardName"></b></div>
+          <p class="gpu__tier me__cardTier"></p>
+          <div class="gpu__stage">
+            <canvas class="me__cardCanvas"></canvas>
+            <span class="sheet__hint">Drag to turn</span>
+          </div>
+          <nav class="gpu__picks me__cardPicks"></nav>
+          <dl class="gpu__spec me__cardSpec"></dl>
+          <p class="gpu__note me__cardNote"></p>
+          <button class="btn btn--primary me__cardFit" type="button"></button>
         </section>
 
         <section>
@@ -54,6 +75,7 @@ const MARKUP = `
           <div class="bar"><i class="me__wear"></i></div>
           <p class="me__wearNote"></p>
           <button class="btn me__refurb" type="button"></button>
+          <p class="card__note me__payback"></p>
         </section>
 
         <section class="me__grid">
@@ -72,17 +94,28 @@ const MARKUP = `
         <section>
           <div class="row"><span>Stocks mined</span><b class="me__stockTotal"></b></div>
           <ul class="holdings me__holdings"></ul>
+          <div class="drops" hidden>
+            <div class="row"><span>Waiting to be pulled</span><b class="me__dropTotal"></b></div>
+            <ul class="holdings me__drops"></ul>
+            <p class="card__note me__dropNote"></p>
+          </div>
         </section>
 
         <section>
           <div class="row"><span>Protocol</span><b class="me__epoch"></b></div>
           <div class="me__grid me__pools">
-            <div><span>Emission now</span><b class="me__emission"></b></div>
-            <div><span>Mining vault left</span><b class="me__vault"></b></div>
+            <div><span>Pool this epoch</span><b class="me__emission"></b></div>
+            <div><span>Pool on hand</span><b class="me__vault"></b></div>
             <div><span>Stock pool</span><b class="me__pool"></b></div>
             <div><span>Burned to date</span><b class="me__burned"></b></div>
           </div>
           <p class="me__sink"></p>
+        </section>
+
+        <section>
+          <div class="row"><span>Watch from a terminal</span><button class="btn me__watchCopy" type="button">Copy</button></div>
+          <pre class="watch"><code class="me__watchCmd"></code></pre>
+          <p class="card__note">Reads only. The key is your public address &mdash; nothing here can sign, and nothing in Nine2Five will ever ask you to paste a private key.</p>
         </section>
 
         <section>
@@ -103,7 +136,9 @@ export function createMyAgent({ onEdit, onFind } = {}) {
   const parts = Object.fromEntries(['name', 'wallet', 'rank', 'desk', 'pips', 'next', 'upgrade', 'power',
     'share', 'epochreward', 'held', 'pending', 'claim', 'holdings', 'stockTotal', 'total', 'window',
     'frames', 'chart', 'canvas', 'skinName', 'swatches', 'edit', 'find', 'condition', 'wear', 'wearNote',
-    'refurb', 'epoch', 'emission', 'vault', 'pool', 'burned', 'sink', 'note']
+    'refurb', 'epoch', 'emission', 'vault', 'pool', 'burned', 'sink', 'note',
+    'paidIn', 'cardName', 'cardTier', 'cardCanvas', 'cardPicks', 'cardSpec', 'cardNote', 'cardFit',
+    'drops', 'dropTotal', 'dropNote', 'payback', 'watchCmd', 'watchCopy']
     .map((k) => [k, $(`.me__${k}`)]));
 
   let roster = [];
@@ -118,12 +153,46 @@ export function createMyAgent({ onEdit, onFind } = {}) {
 
   const chart = createChart(parts.chart, { format: usdShort, label: 'Profit' });
 
+  // The card picker gets its own small stage. A card is drawn from code rather than loaded, so it
+  // animates from a per-frame callback instead of a clip. `viewing` is whatever the spec sheet is
+  // describing, which is not always what is fitted: comparing before spending is the point.
+  const cardStage = createTurntable(parts.cardCanvas);
+  let cardModel = null;
+  let viewing = 0;
+
+  function showCard(i) {
+    const old = cardModel;
+    cardModel = buildCard(CARDS[i]);
+    // Looked down on, because the fans are on top and they are the whole tell.
+    cardStage.show(cardModel.group, null, { onTick: (dt) => cardModel.update(dt), elevate: 0.46 });
+    old?.dispose();
+  }
+
+  parts.cardPicks.innerHTML = CARDS.map((c, i) => `
+    <button class="pick" type="button" data-i="${i}"><b>${c.name}</b><small>${hashrate(c.power)}</small></button>`).join('');
+  parts.cardPicks.querySelectorAll('.pick').forEach((b) => b.addEventListener('click', () => {
+    viewing = +b.dataset.i;
+    sfx('tick');
+    showCard(viewing);
+    draw();
+  }));
+
   parts.frames.innerHTML = Object.keys(FRAMES).map((k) => `<button class="chip${k === frame ? ' is-on' : ''}" type="button" data-frame="${k}">${k}</button>`).join('');
   parts.frames.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
     frame = b.dataset.frame;
     parts.frames.querySelectorAll('.chip').forEach((c) => c.classList.toggle('is-on', c === b));
     draw(true);
   }));
+
+  parts.watchCopy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(parts.watchCmd.textContent);
+      parts.watchCopy.textContent = 'Copied';
+    } catch {
+      parts.watchCopy.textContent = 'Select it and copy';   // no clipboard on http, or refused
+    }
+    setTimeout(() => { parts.watchCopy.textContent = 'Copy'; }, 2000);
+  });
 
   parts.edit.addEventListener('click', () => { close(); onEdit?.(); });
   parts.find.addEventListener('click', () => { close(); onFind?.(me); });
@@ -139,32 +208,140 @@ export function createMyAgent({ onEdit, onFind } = {}) {
     draw();
   }));
 
-  // The two levers. Both spend $925, and the spend is what refills the pools everyone is paid from.
+  // --- the levers ----------------------------------------------------------
+  // Each one is a transaction once the office is on chain, and a move of the sample figures before
+  // it. The local branch is not a stand-in for the chain: it is how the loop can be judged at all
+  // while $925 does not exist yet.
+  const REASONS = {
+    HoldTooLow: 'Your wallet no longer holds enough $925.',
+    AtLevelCap: 'This desk is already on the top tier.',
+    NoSeat: 'That wallet has no desk on the floor.',
+    NothingToClaim: 'There is nothing to claim yet.',
+
+    BadInput: 'The office turned that down.',
+  };
+  const reason = (err) => {
+    const hit = Object.keys(REASONS).find((k) => String(err?.message ?? '').includes(k));
+    if (hit) return REASONS[hit];
+    return /user rejected|denied/i.test(err?.message ?? '') ? 'You turned that signature down.' : 'That transaction did not go through.';
+  };
+
+  /// Run a lever. `onChain` signs; `local` moves the sample state. `cost` in whole $925 is approved
+  /// first, because every sink pulls the fee rather than being sent it.
+  async function lever(btn, { onChain, local, cost = 0 }) {
+    const p = me?.profile;
+    if (!p) return;
+    if (!configured() || !me.address) { sfx('spend'); local(); draw(true); return; }
+
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Confirm in your wallet...';
+    try {
+      sfx('spend');
+    if (cost > 0) await approveIfNeeded(me.address, BigInt(Math.ceil(cost)) * 10n ** 18n);
+      await onChain();
+      // The chain is the truth once it exists, so the desk is re-read rather than guessed at.
+      const a = await readAgent(me.address);
+      p.level = a.level;
+      p.gpu = a.card;
+      p.condition = Number(a.condition) / 1e18;
+      p.claimed = Number(a.claimed) / 1e18;
+      parts.note.textContent = SOURCE_NOTE();
+    } catch (err) {
+      parts.note.textContent = reason(err);
+    } finally {
+      btn.textContent = label;
+      btn.disabled = false;
+      draw(true);
+    }
+  }
+
   parts.upgrade.addEventListener('click', () => {
     const p = me?.profile;
     const cost = p && upgradeCost(p.level);
     if (!cost) return;
-    spend(cost);
-    p.level += 1;
-    draw(true);
+    lever(parts.upgrade, {
+      cost,
+      onChain: () => chainUpgrade(me.address),
+      local: () => { spend(cost, 'upgrade'); p.level += 1; },
+    });
   });
+
+  parts.cardFit.addEventListener('click', () => {
+    const p = me?.profile;
+    if (!p || viewing === (p.gpu ?? 0)) return;
+    const cost = CARDS[viewing].cost;
+    lever(parts.cardFit, {
+      cost,
+      onChain: () => chainFitCard(me.address, viewing),
+      local: () => { spend(cost, 'card'); p.gpu = viewing; },
+    });
+  });
+
   parts.refurb.addEventListener('click', () => {
     const p = me?.profile;
     const cost = p && refurbishCost(p);
     if (!cost) return;
-    spend(cost);
-    p.condition = 1;
+    lever(parts.refurb, {
+      cost,
+      onChain: () => chainRefurbish(me.address),
+      local: () => { spend(cost, 'refurbish'); p.condition = 1; },
+    });
+  });
+
+  // --- stock drops ---------------------------------------------------------
+  // What the publisher has committed to this address and nobody has pulled yet. The proofs come
+  // from a static file; the contract checks each one against the live root. Only shown once the
+  // drops contract exists - before that the list above is sample data and there is nothing to pull.
+  let pulling = false;
+
+  async function refreshDrops() {
+    if (!configured() || !me?.address) { parts.drops.hidden = true; return; }
+    let rows = [];
+    try { rows = await readDrops(me.address); } catch { rows = []; }
+    parts.drops.hidden = !rows.length;
+    if (!rows.length) return;
+
+    parts.dropTotal.textContent = `${rows.length} asset${rows.length === 1 ? '' : 's'}`;
+    parts.drops.querySelector('.me__drops').innerHTML = rows.map((r, i) => `
+      <li>
+        <span class="tick">${r.symbol}</span>
+        <div class="hname"><b>${r.name}</b><small>earned, not yet pulled</small></div>
+        <button class="btn btn--primary drops__pull" type="button" data-i="${i}">Pull ${r.amount.toFixed(4)}</button>
+      </li>`).join('');
+
+    parts.drops.querySelectorAll('.drops__pull').forEach((b) => b.addEventListener('click', async () => {
+      if (pulling) return;
+      pulling = true;
+      const row = rows[+b.dataset.i];
+      const label = b.textContent;
+      b.disabled = true;
+      b.textContent = 'Confirm...';
+      try {
+        await claimDrop(me.address, row);
+        parts.dropNote.textContent = `Pulled ${row.amount.toFixed(4)} ${row.symbol}.`;
+      } catch (err) {
+        parts.dropNote.textContent = reason(err);
+        b.textContent = label;
+        b.disabled = false;
+      } finally {
+        pulling = false;
+      }
+      refreshDrops();
+    }));
+  }
+
+  // The office has nothing to pay out, so there is no transaction behind this button: it settles
+  // the sample figure so the loop can be felt before the chain exists. What an agent is really owed
+  // arrives as assets in StockDrop, and is pulled from the section below.
+  parts.claim.addEventListener('click', () => {
+    if (!me || configured()) return;
+    me.profile.claimed += pending(me.profile, network, elapsed);
+    me.profile.sinceClaim = -elapsed;
     draw(true);
   });
 
-  parts.claim.addEventListener('click', () => {
-    if (!me) return;
-    me.profile.claimed += pending(me.profile, network, elapsed);
-    me.profile.sinceClaim = -elapsed;
-    draw();
-  });
-
-  const close = () => { wrap.hidden = true; stage.stop(); };
+  const close = () => { wrap.hidden = true; stage.stop(); cardStage.stop(); sfx('close'); };
   $('.sheet__close').addEventListener('click', close);
   wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });   // click the backdrop
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wrap.hidden) close(); });
@@ -199,26 +376,63 @@ export function createMyAgent({ onEdit, onFind } = {}) {
     parts.desk.textContent = `${DESK_NAMES[p.level - 1]}, level ${p.level}`;
     parts.pips.innerHTML = Array.from({ length: LEVEL_CAP }, (_, i) => `<i class="${i < p.level ? 'on' : ''}"></i>`).join('');
     const cost = upgradeCost(p.level);
-    parts.next.textContent = cost === null ? 'At the cap' : `${DESK_NAMES[p.level]}, ${hashrate(LEVEL_POWER[p.level])}`;
+    const fitted = card(p);
+    // A level is a licence, not a speed, so what it buys is a list of tickers rather than a figure.
+    parts.paidIn.textContent = tierAssets(p.level).join(', ');
+    parts.next.textContent = cost === null
+      ? 'At the cap'
+      : `${DESK_NAMES[p.level]}, adds ${tierAssets(p.level + 1).slice(tierAssets(p.level).length).join(', ')}`;
     parts.upgrade.textContent = cost === null ? 'Max level reached' : `Upgrade for ${money(cost)} $${TOKEN}`;
     parts.upgrade.disabled = cost === null;
+
+    // The card: what is fitted up top, what the sheet below is describing, and the gap between them.
+    const shown = CARDS[viewing];
+    parts.cardName.textContent = fitted.name;
+    parts.cardTier.textContent = fitted.tier;
+    parts.cardPicks.querySelectorAll('.pick').forEach((b, i) => {
+      b.classList.toggle('is-on', i === viewing);
+      b.classList.toggle('is-fitted', i === (p.gpu ?? 0));
+    });
+    // Speed is quoted at this desk's own level, because that is the figure the player actually gets.
+    parts.cardSpec.innerHTML = [
+      ['Rated speed', hashrate(shown.power)],
+      ['Against fitted', `${(shown.power / fitted.power).toFixed(2)}Ã—`],
+      ['Core clock', `${money(shown.clock)} MHz`],
+      ['Memory', shown.memory],
+      ['Bandwidth', `${shown.bandwidth} GB/s`],
+      ['Fans', `${shown.fans}`],
+      ['Power draw', `${shown.draw} W`],
+      ['Desk wear', `${(shown.wear * 100).toFixed(1)}% an epoch`],
+    ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+    parts.cardNote.textContent = shown.note;
+    const alreadyFitted = viewing === (p.gpu ?? 0);
+    parts.cardFit.textContent = alreadyFitted ? `${shown.name} is fitted`
+      : shown.cost ? `Fit ${shown.name} for ${money(shown.cost)} $${TOKEN}` : `Fit ${shown.name}`;
+    parts.cardFit.disabled = alreadyFitted;
 
     const refurb = refurbishCost(p);
     parts.condition.textContent = `${Math.round(p.condition * 100)}%`;
     parts.wear.style.width = `${((p.condition - CONDITION_FLOOR) / (1 - CONDITION_FLOOR)) * 100}%`;
     parts.wearNote.textContent = p.condition >= 0.999
-      ? 'As good as new. Condition falls 2% an epoch from here.'
-      : `A worn desk mines less: ${hashrate(mine)} instead of ${hashrate(LEVEL_POWER[p.level - 1])}.`;
+      ? `As good as new. The ${fitted.name} wears it ${(fitted.wear * 100).toFixed(1)}% an epoch from here.`
+      : `A worn desk mines less: ${hashrate(mine)} instead of ${hashrate(ratedPower(p))}.`;
     parts.refurb.textContent = refurb ? `Refurbish for ${money(refurb)} $${TOKEN}` : 'Nothing to refurbish';
     parts.refurb.disabled = !refurb;
+    // What the bill actually buys, at the floor as it stands. The answer moves every time somebody
+    // else fits a card or leaves, which is the reason to come back and look.
+    const back = refurbishPayback(p, network);
+    parts.payback.textContent = back === null ? ''
+      : back === Infinity ? 'At this floor it would not earn the cost back.'
+        : `Pays for itself in ${back < 1 ? 'under an epoch' : `${back.toFixed(1)} epochs`} at the floor's current power.`;
 
     parts.power.textContent = hashrate(mine);
     parts.share.textContent = percent(share);
-    parts.epochreward.textContent = `${money(share * emission())} $${TOKEN}`;
+    // Paid in assets, not in $925: there is no emission, only this epoch's share of the pool.
+    parts.epochreward.textContent = usd(share * dropUsd());
     parts.held.textContent = money(p.held);
 
     const owed = pending(p, network, elapsed);
-    parts.pending.textContent = `${token(owed)} $${TOKEN}`;
+    parts.pending.textContent = usdFine(owed);
     parts.claim.disabled = owed < 0.01;
 
     const book = stocks(p, share);
@@ -231,11 +445,15 @@ export function createMyAgent({ onEdit, onFind } = {}) {
       </li>`).join('');
 
     parts.epoch.textContent = `Epoch ${money(Math.floor(protocol.epoch))}`;
-    parts.emission.textContent = `${money(emission())} $${TOKEN}`;
-    parts.vault.textContent = `${compact(protocol.vault)} $${TOKEN}`;
+    parts.emission.textContent = usd(dropUsd());
+    parts.vault.textContent = usd(protocol.stockPool);
     parts.pool.textContent = usd(protocol.stockPool);
     parts.burned.textContent = `${compact(protocol.burned)} $${TOKEN}`;
-    parts.sink.textContent = `${SEATS} seats on the floor, ${protocol.seatsTaken} taken. Every $${TOKEN} spent on a desk is ${Math.round(BURN_SHARE * 100)}% burned and ${Math.round((1 - BURN_SHARE) * 100)}% into the stock pool that pays the drops.`;
+    parts.sink.textContent = `${SEATS} seats on the floor, ${protocol.seatsTaken} taken. Every $${TOKEN} spent on a desk is burned outright: the office holds nothing and pays nothing. Agents are paid in real assets, out of a pool topped up with ${usd(POOL_PER_WEEK)} a week.`;
+
+    // The watcher runs against a wallet. On the headless ?guest=1 route there is no connected
+    // address, so the generated one stands in and the command still reads as it will in the wild.
+    parts.watchCmd.textContent = watchCommand(me.address ?? p.wallet);
 
     const tone = SKIN_TONES.find((t) => t.hex === me.skin) ?? SKIN_TONES.at(-1);
     parts.skinName.textContent = tone.name;
@@ -247,9 +465,16 @@ export function createMyAgent({ onEdit, onFind } = {}) {
     open() {
       if (!me) return;
       wrap.hidden = false;
+      sfx('open');
+      // The sheet opens on whatever is fitted, so the first thing it describes is what you own.
+      viewing = me.profile.gpu ?? 0;
       draw(true);      // fill the body first so the preview column has its final height
       mount(me);
+      showCard(viewing);
       stage.start();
+      cardStage.start();
+      parts.dropNote.textContent = '';
+      refreshDrops();      // a chain read, so it fills in after the panel is already up
     },
     close,
     tick(seconds) { elapsed = seconds; if (!wrap.hidden) draw(); },

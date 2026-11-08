@@ -16,7 +16,7 @@ export function createTurntable(canvas) {
   const FOV = 32;
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 80);
   const clock = new THREE.Clock();
-  let model = null, mixer = null, spin = 0, dragging = null, auto = true, raf = 0;
+  let model = null, mixer = null, spin = 0, dragging = null, auto = true, raf = 0, tick = null;
 
   function resize() {
     const box = canvas.parentElement.getBoundingClientRect();
@@ -41,15 +41,19 @@ export function createTurntable(canvas) {
     raf = requestAnimationFrame(loop);
     const dt = clock.getDelta();
     mixer?.update(dt);
+    tick?.(dt);              // for models that animate from code rather than from a clip
     if (model) { if (auto && !dragging) spin += dt * 0.35; model.rotation.y = spin; }
     renderer.render(scene, camera);
   }
 
   return {
     // object3d is yours to keep; the stage only positions and frames it.
-    show(object3d, clip, { keepAngle = false } = {}) {
+    // elevate lifts the camera as a fraction of its distance, for anything that is read from above
+    // rather than head on. A figure wants 0; a card lying flat on its fans wants a good deal more.
+    show(object3d, clip, { keepAngle = false, onTick = null, elevate = 0 } = {}) {
       if (model) scene.remove(model);
       model = object3d;
+      tick = onTick;
       model.position.set(0, 0, 0);
       model.rotation.set(0, 0, 0);
       scene.add(model);
@@ -58,14 +62,20 @@ export function createTurntable(canvas) {
       if (clip) { mixer = new THREE.AnimationMixer(model); mixer.clipAction(clip).play(); mixer.update(0.6); }
       model.updateMatrixWorld(true);
 
+      resize();      // the framing below needs this canvas's aspect, not the last model's
       const box = new THREE.Box3().setFromObject(model);
       const height = box.max.y - box.min.y;
       const midY = (box.max.y + box.min.y) / 2;
-      const dist = (height / 2) / Math.tan(THREE.MathUtils.degToRad(FOV) / 2) * 1.32;
-      camera.position.set(0, midY + height * 0.04, dist);
+      // Framed on both axes rather than on height alone: a card is long and flat, and height alone
+      // puts the camera inside it. The model turns on Y, so the worst width it ever presents is the
+      // larger of its own width and depth.
+      const vFov = THREE.MathUtils.degToRad(FOV);
+      const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+      const across = Math.max(box.max.x - box.min.x, box.max.z - box.min.z);
+      const dist = Math.max((height / 2) / Math.tan(vFov / 2), (across / 2) / Math.tan(hFov / 2)) * 1.32;
+      camera.position.set(0, midY + height * 0.04 + dist * elevate, dist);
       camera.lookAt(0, midY, 0);
       if (!keepAngle) { spin = 0; auto = true; }
-      resize();
     },
     start() { if (!raf) { clock.getDelta(); loop(); } },
     stop() { cancelAnimationFrame(raf); raf = 0; },

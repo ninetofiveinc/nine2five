@@ -17,6 +17,14 @@ import {ReentrancyGuard} from "openzeppelin-contracts/contracts/utils/Reentrancy
 /// A root waits CHALLENGE_DELAY (guardian may veto) before claims use it, and each
 /// root may commit at most RELEASE_BPS_PER_DAY of an asset's unallocated balance
 /// per day elapsed since the previous root.
+///
+/// `tierOf` records the desk level an asset is reserved for - level 1 draws WETH and USDG, level 5
+/// draws the whole catalogue. Deliberately, nothing in `claim` reads it. A drop is *earned* across
+/// an epoch at the level the desk held during that epoch, so a check at claim time gets both ends
+/// wrong: an address that levels up afterwards would collect an asset it never earned, and one that
+/// leaves its seat or is evicted falls to level 0 and would lose a drop it did earn, with no way to
+/// ever collect it. The rule belongs where the share is already computed - in the publisher, off
+/// chain - and `tierOf` is what lets anyone check a published tree against it.
 contract StockDrop is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -45,6 +53,7 @@ contract StockDrop is ReentrancyGuard {
     address public guardian;
 
     mapping(address asset => bool) public allowed;
+    mapping(address asset => uint8) public tierOf; // desk level required; 0 = any seat
     mapping(address asset => uint256) public committed;
     mapping(address asset => uint256) public claimed;
     mapping(address account => mapping(address asset => uint256)) public claimedBy;
@@ -59,7 +68,7 @@ contract StockDrop is ReentrancyGuard {
     event Promoted(bytes32 indexed root);
     event Vetoed(bytes32 indexed root);
     event Claimed(address indexed account, address indexed asset, uint256 amount);
-    event AssetSet(address indexed asset, bool allowed);
+    event AssetSet(address indexed asset, bool allowed, uint8 tier);
     event RolesSet(address owner, address publisher, address guardian);
     event WithdrawProposed(uint256 indexed id, address indexed asset, uint256 amount, address to, uint64 readyAt);
     event WithdrawCancelled(uint256 indexed id);
@@ -83,14 +92,16 @@ contract StockDrop is ReentrancyGuard {
         _;
     }
 
-    constructor(address owner_, address publisher_, address guardian_, address[] memory assets) {
+    constructor(address owner_, address publisher_, address guardian_, address[] memory assets, uint8[] memory tiers) {
         require(owner_ != address(0) && publisher_ != address(0) && guardian_ != address(0), BadInput());
+        require(assets.length == tiers.length, BadInput());
         owner = owner_;
         publisher = publisher_;
         guardian = guardian_;
         for (uint256 i; i < assets.length; i++) {
             allowed[assets[i]] = true;
-            emit AssetSet(assets[i], true);
+            tierOf[assets[i]] = tiers[i];
+            emit AssetSet(assets[i], true, tiers[i]);
         }
         lastPublishAt = block.timestamp;
         emit RolesSet(owner_, publisher_, guardian_);
@@ -135,9 +146,7 @@ contract StockDrop is ReentrancyGuard {
 
     function veto() external {
         require(msg.sender == guardian, Unauthorized());
-        require(
-            pending.root != bytes32(0) && block.timestamp < pending.publishedAt + CHALLENGE_DELAY, NothingToVeto()
-        );
+        require(pending.root != bytes32(0) && block.timestamp < pending.publishedAt + CHALLENGE_DELAY, NothingToVeto());
         lastPublishAt = pending.prevPublishAt;
         emit Vetoed(pending.root);
         delete pending;
@@ -163,9 +172,12 @@ contract StockDrop is ReentrancyGuard {
 
     // --- admin ---------------------------------------------------------------
 
-    function setAsset(address asset, bool isAllowed) external onlyOwner {
+    /// Unlike anything in Nine2Five, the tier table stays editable: which ticker belongs in which
+    /// tier is a catalogue decision, not an economic one, and the catalogue outlives any one guess.
+    function setAsset(address asset, bool isAllowed, uint8 tier) external onlyOwner {
         allowed[asset] = isAllowed;
-        emit AssetSet(asset, isAllowed);
+        tierOf[asset] = tier;
+        emit AssetSet(asset, isAllowed, tier);
     }
 
     function setRoles(address owner_, address publisher_, address guardian_) external onlyOwner {

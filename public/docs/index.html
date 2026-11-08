@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Nine2Five — how it works</title>
+<meta name="description" content="The complete specification: the two levers, the maths, the reward pool, and every number behind them." />
+<link rel="icon" href="/mark.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper: #ece4d6; --paper-lit: #f4ecdc; --ink: #141414;
+    --dim: rgba(20,20,20,.56); --line: rgba(20,20,20,.12);
+    --gold: #ffc96b; --amber: #ff9a3d; --ember: #e0531f; --signal: #2fbd77;
+    --sans: 'Schibsted Grotesk', system-ui, sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(78% 52% at 88% -8%, rgba(255,184,92,.5), rgba(255,184,92,0) 72%),
+      radial-gradient(64% 40% at 2% 106%, rgba(196,92,36,.18), rgba(196,92,36,0) 72%),
+      var(--paper);
+    background-attachment: fixed;
+  }
+  a { color: inherit; text-decoration: none; border-bottom: 1px solid rgba(224,83,31,.4); }
+  a:hover { border-bottom-color: var(--ember); }
+
+  .nav {
+    position: sticky; top: 0; z-index: 9; display: flex; align-items: center; gap: 14px;
+    height: 56px; padding: 0 20px; border-bottom: 1px solid var(--line);
+    background: rgba(236,228,214,.88); backdrop-filter: blur(8px);
+  }
+  .nav img { display: block; width: 30px; height: auto; }
+  .nav b { font-size: 17px; font-weight: 500; letter-spacing: -.01em; }
+  .nav .sp { margin-left: auto; }
+  .nav a { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; border: 0; opacity: .75; }
+  .nav a:hover { opacity: 1; }
+
+  .wrap { display: grid; gap: 40px; max-width: 1180px; margin: 0 auto; padding: 44px 20px 90px; }
+  @media (min-width: 940px) { .wrap { grid-template-columns: 210px minmax(0,1fr); } }
+
+  .toc { align-self: start; position: sticky; top: 86px; font-family: var(--mono); font-size: 11px; line-height: 2; }
+  .toc a { display: block; border: 0; color: var(--dim); }
+  .toc a:hover { color: var(--ink); }
+  @media (max-width: 939px) { .toc { position: static; } }
+
+  main { min-width: 0; font-size: 15px; line-height: 1.72; }
+  h1 { margin: 0 0 6px; font-size: clamp(30px, 4vw, 42px); font-weight: 600; letter-spacing: -.02em; }
+  h2 { margin: 56px 0 14px; font-size: 23px; font-weight: 600; letter-spacing: -.01em; padding-top: 22px; border-top: 1px solid var(--line); }
+  h3 { margin: 32px 0 10px; font-size: 16px; font-weight: 600; }
+  h4 { margin: 24px 0 8px; font-size: 13px; font-weight: 600; }
+  p { margin: 0 0 15px; max-width: 74ch; }
+  hr { height: 0; margin: 34px 0; border: 0; border-top: 1px solid var(--line); }
+
+  code { font-family: var(--mono); font-size: .89em; background: rgba(20,20,20,.06); padding: 1px 5px; border-radius: 3px; }
+  pre {
+    margin: 0 0 18px; padding: 14px 16px; border-radius: 5px; overflow-x: auto;
+    background: rgba(20,20,20,.05); border: 1px solid var(--line);
+  }
+  pre code { background: 0; padding: 0; font-size: 12.5px; line-height: 1.7; }
+
+  .scroll { overflow-x: auto; margin: 0 0 20px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 10px; letter-spacing: .07em; text-transform: uppercase; color: var(--dim); font-weight: 500; }
+  td code { white-space: nowrap; }
+
+  ul { margin: 0 0 16px; padding-left: 20px; max-width: 74ch; }
+  li { margin-bottom: 5px; }
+  li.task { list-style: none; margin-left: -20px; padding-left: 26px; position: relative; }
+  li.task::before {
+    content: ''; position: absolute; left: 0; top: .45em; width: 12px; height: 12px;
+    border: 1px solid rgba(20,20,20,.3); border-radius: 3px;
+  }
+  li.task.is-done::before { content: '\2713'; display: grid; place-items: center; font-size: 10px; border-color: var(--signal); color: var(--signal); }
+
+  .foot { padding: 26px 20px 40px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .foot a { border: 0; }
+  .foot a:hover { color: var(--ink); }
+</style>
+</head>
+<body>
+<nav class="nav">
+  <a href="/"><img src="/mark.png" alt="" /></a>
+  <b>NINE2FIVE</b>
+  <span class="sp"></span>
+  <a href="/">Home</a>
+  <a href="https://app.nine2five.studio/">Open the app &#8599;</a>
+</nav>
+
+<div class="wrap">
+  <nav class="toc">
+    <a href="#1-the-one-paragraph-version">1. The one-paragraph version</a>
+    <a href="#2-the-two-levers-and-why-they-are-separate">2. The two levers, and why they are separate</a>
+    <a href="#3-the-numbers">3. The numbers</a>
+    <a href="#4-the-maths">4. The maths</a>
+    <a href="#5-the-reward-pool">5. The reward pool</a>
+    <a href="#6-worked-example-a-floor-of-20">6. Worked example — a floor of 20</a>
+    <a href="#7-why-the-arbiter-wears-at-3-94">7. Why the Arbiter wears at 3.94%</a>
+    <a href="#8-supply">8. Supply</a>
+    <a href="#9-the-contracts">9. The contracts</a>
+    <a href="#10-running-it">10. Running it</a>
+    <a href="#11-still-open">11. Still open</a>
+  </nav>
+  <main>
+<h1 id="nine2five-how-it-works">Nine2Five — how it works</h1>
+<p>An office on Robinhood Chain. Hold $925, take one of 200 desks, and your agent works the shift whether or not you are watching. It is paid in real assets — USDG and tokenised stock — out of a pool that is topped up by hand.</p>
+<p>The protocol mints nothing. Every $925 that passes through it is destroyed.</p>
+<hr />
+<h2 id="1-the-one-paragraph-version">1. The one-paragraph version</h2>
+<p>Holding 1,000,000 $925 qualifies an address for a desk. A desk has a <strong>graphics card</strong>, which decides how fast it mines, and a <strong>level</strong>, which decides which assets it may be paid in. Each epoch — one day — the whole floor shares a pool of real assets, split by mining power. Desks wear out and have to be refurbished. Upgrading, fitting a card and refurbishing all cost $925, and all of it is burned.</p>
+<hr />
+<h2 id="2-the-two-levers-and-why-they-are-separate">2. The two levers, and why they are separate</h2>
+<div class="scroll"><table><thead><tr><th>Lever</th><th>Decides</th><th>Costs</th></tr></thead><tbody><tr><td><strong>Card</strong></td><td>how much you are paid</td><td>240 $925 (~$20)</td></tr><tr><td><strong>Level</strong></td><td>what you are paid *in*</td><td>120 $925 (~$10) per step</td></tr></tbody></table></div>
+<p>This split is the core design decision and it is worth stating why.</p>
+<p><strong>Mining power is zero-sum.</strong> Your share is your power divided by the floor's power. When everybody</p>
+<p>upgrades, every share returns to where it started — so a lever that only sells power is a treadmill that extracts tokens and gives nothing back.</p>
+<p><strong>Breadth is not zero-sum.</strong> A level-4 desk being paid in NVDAx takes nothing from the desk beside</p>
+<p>it. Levelling up buys a *different* reward, not a bigger slice of the same one.</p>
+<p>So a level-1 desk with the top card out-earns a level-5 desk with the stock card. That is not a bug; it is the whole point. <code>test_level_buys_breadth_not_power</code> pins it.</p>
+<hr />
+<h2 id="3-the-numbers">3. The numbers</h2>
+<h3 id="cards">Cards</h3>
+<div class="scroll"><table><thead><tr><th>Card</th><th>Power</th><th>Wear / epoch</th><th>Cost</th><th>Upkeep</th></tr></thead><tbody><tr><td>Ledger 4</td><td>1,000</td><td>2.0%</td><td>issued with the desk</td><td>117 $925 every 33 days (~$9.95)</td></tr><tr><td>Quant 8X</td><td>1,450</td><td>2.4%</td><td>240 $925 (~$20)</td><td>170 $925 every 27 days (~$14.42)</td></tr><tr><td>Arbiter 16 Pro</td><td>2,100</td><td>3.94%</td><td>240 $925 (~$20)</td><td>246 $925 every 16 days (~$20.88)</td></tr></tbody></table></div>
+<p>Both paid cards cost the same deliberately: what separates them is upkeep, not price. The Arbiter's wear is set so that its *net* lands on the Quant's — see section 7.</p>
+<h3 id="levels">Levels</h3>
+<div class="scroll"><table><thead><tr><th>Level</th><th>Desk</th><th>Unlocks</th><th>Cumulative menu</th></tr></thead><tbody><tr><td>1</td><td>Hot desk</td><td>USDG, ETH</td><td>2 assets</td></tr><tr><td>2</td><td>Single screen</td><td>+ SPYx</td><td>3</td></tr><tr><td>3</td><td>Dual screen</td><td>+ AAPLx, MSFTx</td><td>5</td></tr><tr><td>4</td><td>Trading desk</td><td>+ NVDAx, TSLAx</td><td>7</td></tr><tr><td>5</td><td>Corner office</td><td>+ the rest of the catalogue</td><td>all</td></tr></tbody></table></div>
+<p>Each tier is cumulative. Which ticker sits in which tier is set on <code>StockDrop</code> and can be changed later — unlike everything in <code>Nine2Five</code>, which has no admin key at all.</p>
+<h3 id="constants">Constants</h3>
+<pre><code>EPOCH             1 day
+SEATS             200
+HOLD              1,000,000 $925     0.1% of a 1,000,000,000 supply
+CONDITION_FLOOR   35%
+REFURB_RATE       0.18 $925 per point of power restored</code></pre>
+<hr />
+<h2 id="4-the-maths">4. The maths</h2>
+<h3 id="mining-power">Mining power</h3>
+<pre><code>condition(t) = max(0.35, 1 − wear_card × (t − refurbishedAt) / EPOCH)
+power        = cardPower(card) × condition</code></pre>
+<p>Condition falls continuously from the moment a desk is refurbished, and stops at 35%. A desk left at the floor still mines — at just over a third of what it could.</p>
+<h3 id="what-a-refurbishment-costs">What a refurbishment costs</h3>
+<pre><code>refurbishCost = cardPower × REFURB_RATE × (1 − condition)</code></pre>
+<p>Priced per point of power restored, so there is no clever moment to do it: the cost per point never changes. What changes is whether it is worth it, which depends entirely on the floor.</p>
+<p>A tidy consequence: the recurring upkeep of a desk per day is</p>
+<pre><code>cardPower × REFURB_RATE × wear</code></pre>
+<p>The <code>(1 − condition)</code> and the cycle length cancel out. That is where the upkeep column above comes from.</p>
+<h3 id="your-share-of-a-drop">Your share of a drop</h3>
+<pre><code>share_i  = cardPower_i × condition_i / Σ cardPower_j
+payout_i = pot × share_i</code></pre>
+<p><strong>Note the denominator: rated power, with no condition in it.</strong> This is not a typo and it is not the</p>
+<p>obvious formula.</p>
+<p>The obvious formula — dividing by condition-weighted power so shares always sum to 100% — turns wear into a <strong>transfer</strong> from worn desks to fresh ones. Here, wear is a cost the desk pays and nobody else collects: when desks are worn, the shares sum to *less* than the pot and the remainder is simply not committed. It stays in the pool and lengthens the runway.</p>
+<p><code>tools/check-drops.mjs</code> pins this: a fresh desk is paid exactly the same whether its neighbour is</p>
+<p>worn or not.</p>
+<hr />
+<h2 id="5-the-reward-pool">5. The reward pool</h2>
+<p>The protocol pays in assets it does not create. The pool lives in <code>StockDrop</code>, is funded in USDG by hand, and is drawn down by the publisher once per epoch.</p>
+<h3 id="funding">Funding</h3>
+<p><strong>$200 a week, from two sources.</strong> The dev, and the creator fee that $925 earns on Pons. Neither is</p>
+<p>enforced on chain; both are manual transfers.</p>
+<p>Player fees do <strong>not</strong> fund the pool. Every $925 spent on a desk is burned outright, so the money that leaves a player's wallet leaves the supply — it does not come back as a reward.</p>
+<h3 id="why-it-does-not-run-out">Why it does not run out</h3>
+<p><code>StockDrop</code> releases at most <strong>5% of a bucket's free balance per day</strong>. Funded once, that decays;</p>
+<p>topped up at a steady rate <code>X</code>, it settles where inflow equals outflow:</p>
+<pre><code>0.05 × P = X   →   P = 20X</code></pre>
+<p><strong>A pool holds twenty days of its own income.</strong> At $28.57/day in, it settles around <strong>$571</strong> and pays</p>
+<p><strong>$28.57/day forever</strong>.</p>
+<div class="scroll"><table><thead><tr><th>Week</th><th>Pool</th><th>Paid that week</th></tr></thead><tbody><tr><td>1</td><td>$163.76</td><td>$36.24 (18%)</td></tr><tr><td>2</td><td>$278.12</td><td>$85.64 (43%)</td></tr><tr><td>4</td><td>$413.75</td><td>$144.23 (72%)</td></tr><tr><td>8</td><td>$512.15</td><td>$186.74 (93%)</td></tr></tbody></table></div>
+<p>Two months to within 10% of the ceiling. Week one pays a third of what month three pays, and that is the mechanism working, not a shortfall. Seed the pool with $571 up front if you want it full on day one.</p>
+<h3 id="what-to-convert-the-usdg-into">What to convert the USDG into</h3>
+<p>Not everything, and not on arrival. <code>conversionPlan()</code> in <code>tools/publish-drops.mjs</code> reads the levels actually sitting at the desks and prints the split every run. A desk contributes its rated power evenly across every asset its level opens, which is the *expected* demand rather than one epoch's draw — stable enough to buy against.</p>
+<p>A floor of level-1 desks asks for nothing but tier 1. Higher tiers only start drawing budget once somebody has levelled into them, so no money is parked in a token nobody can receive.</p>
+<hr />
+<h2 id="6-worked-example-a-floor-of-20">6. Worked example — a floor of 20</h2>
+<p>7 × L1 Ledger, 3 × L1 Quant, 4 × L2 Ledger, 2 × L3 Quant, 2 × L4 Quant, 1 × L4 Arbiter, 1 × L5 Arbiter. Total rated power <strong>25,350</strong>. Pool at steady state, paying $28.57/day.</p>
+<div class="scroll"><table><thead><tr><th>Desk</th><th>Share</th><th>Per day</th><th>Per month</th></tr></thead><tbody><tr><td>Ledger 4</td><td>3.945%</td><td>$1.13</td><td>$33.81</td></tr><tr><td>Quant 8X</td><td>5.720%</td><td>$1.63</td><td>$49.03</td></tr><tr><td>Arbiter 16 Pro</td><td>8.284%</td><td>$2.37</td><td>$71.01</td></tr></tbody></table></div>
+<p>Note that <strong>level does not appear</strong>. The L1 Quant and the L4 Quant earn exactly the same amount — they differ only in which tickers that amount can arrive as.</p>
+<h3 id="net-of-upkeep">Net of upkeep</h3>
+<div class="scroll"><table><thead><tr><th>Card</th><th>Income</th><th>Upkeep</th><th>Net</th></tr></thead><tbody><tr><td>Ledger 4</td><td>$1.13</td><td>$0.31</td><td><strong>$0.82</strong></td></tr><tr><td>Quant 8X</td><td>$1.63</td><td>$0.53</td><td><strong>$1.10</strong></td></tr><tr><td>Arbiter 16 Pro</td><td>$2.37</td><td>$1.26</td><td><strong>$1.11</strong></td></tr></tbody></table></div>
+<h3 id="payback-on-a-card">Payback on a card</h3>
+<p>Measured on <strong>net</strong>, not on income. Gross, the Arbiter looks like it pays for itself in sixteen days — which is exactly the number that hid the problem in section 7, because it bills none of the refurbishments that earning it requires.</p>
+<div class="scroll"><table><thead><tr><th>Card</th><th>Extra net per day vs Ledger</th><th>Pays back in</th></tr></thead><tbody><tr><td>Quant 8X</td><td>$0.28</td><td>73 days</td></tr><tr><td>Arbiter 16 Pro</td><td>$0.29</td><td>70 days</td></tr></tbody></table></div>
+<hr />
+<h2 id="7-why-the-arbiter-wears-at-3-94">7. Why the Arbiter wears at 3.94%</h2>
+<p>It did not. At 3.1% the Arbiter beat the Quant on <strong>every</strong> axis at the same price — higher income, higher net, faster payback — so the middle card was dead and the choice the table exists to create never happened.</p>
+<p>Two fixes were on the table. Pricing them apart (Arbiter at 480 $925) leaves the Arbiter strictly better per day and turns the decision into one about capital, which only separates players by how much they brought. Running the Arbiter hotter separates them by what they are willing to maintain, which is a decision anyone can make at any size. That is the one that was taken.</p>
+<p>At <strong>3.94%</strong> an epoch the two paid cards land level on net, $1.10 against $1.11, from opposite directions:</p>
+<div class="scroll"><table><thead><tr><th>Card</th><th>Income</th><th>Upkeep</th><th>Net</th><th>Refurbish every</th></tr></thead><tbody><tr><td>Quant 8X</td><td>$1.63</td><td>$0.53</td><td>$1.10</td><td>27 days</td></tr><tr><td>Arbiter 16 Pro</td><td>$2.37</td><td>$1.26</td><td>$1.11</td><td>16 days</td></tr></tbody></table></div>
+<p>The Arbiter earns twice the Quant's gross and spends it back on upkeep. So it is the better card for a desk that is watched — a neglected Arbiter falls to the 35% floor in sixteen days and then mines at a third of its rating while still having cost twice as much to feed. The Quant forgives three more weeks of not looking.</p>
+<p>It also makes the Arbiter the card that is sensitive to the pool: upkeep is paid in $925 whatever the pool pays, so if the floor fills and each share shrinks, the high-upkeep card is the first to stop being worth running. That is a real decision, and it is the one the table was always meant to pose.</p>
+<hr />
+<h2 id="8-supply">8. Supply</h2>
+<p>$925 is a fixed-supply token launched on Pons. Nine2Five <strong>cannot mint</strong>, has no mint function, and holds no balance of it.</p>
+<p>What the protocol does to supply:</p>
+<ul><li><strong>Destroys.</strong> Every upgrade, card and refurbishment is burned whole, straight to the dead address.</li></ul>
+<p>  It never touches the contract's balance, so there is nothing to withdraw and no function to   withdraw with.</p>
+<ul><li><strong>Locks up nothing.</strong> Qualifying for a desk is a balance check — <code>balanceOf(msg.sender) &gt;= hold</code>.</li></ul>
+<p>  No transfer, no deposit, no lock. A holder keeps every token and can sell at any moment; they lose   the seat, not the money.</p>
+<p>A full floor of 200 desks represents 200,000,000 $925 held in private wallets — 20% of supply, none of it in a contract.</p>
+<hr />
+<h2 id="9-the-contracts">9. The contracts</h2>
+<h3 id="nine2five-sol"><code>Nine2Five.sol</code></h3>
+<p>Decides who has a desk, how fast it runs, and what it may be paid in. Burns fees. <strong>Pays nothing.</strong></p>
+<p>No owner, no admin key, no upgrade path, no withdraw. Everything in it is fixed at deploy except the desks themselves.</p>
+<div class="scroll"><table><thead><tr><th>Function</th><th>Who</th><th>Does</th></tr></thead><tbody><tr><td><code>claimSeat</code></td><td>anyone holding</td><td>takes a free desk</td></tr><tr><td><code>upgrade</code></td><td>seated</td><td>+1 level, burns 120 $925</td></tr><tr><td><code>fitCard</code></td><td>seated</td><td>swaps the card, burns 240 $925, carries condition across</td></tr><tr><td><code>refurbish</code></td><td>seated</td><td>condition back to 100%, burns the cost</td></tr><tr><td><code>setLook</code></td><td>seated</td><td>character, skin, nickname</td></tr><tr><td><code>leaveSeat</code></td><td>seated</td><td>gives the desk up</td></tr><tr><td><code>evict</code></td><td><strong>anyone</strong></td><td>frees a desk whose holder has sold below the threshold</td></tr><tr><td><code>floor</code> / <code>agent</code></td><td>view</td><td>the whole office, for drawing it and for splitting a drop</td></tr></tbody></table></div>
+<h3 id="stockdrop-sol"><code>StockDrop.sol</code></h3>
+<p>Holds the pool and pays it out against cumulative merkle roots.</p>
+<p>Has roles: an owner (manages the catalogue and can withdraw unallocated balance after 48 hours), a publisher (commits roots), and a guardian (can veto a root within 30 minutes).</p>
+<p><code>tierOf</code> records which desk level each asset is reserved for. <strong>Nothing in <code>claim</code> reads it</strong> — and</p>
+<p>that is deliberate. A drop is earned across an epoch at the level the desk held *then*, so a check at claim time would get both ends wrong: an address that levels up afterwards would collect an asset it never earned, and one that leaves its seat falls to level 0 and would lose a drop it did earn. The rule belongs in the publisher, and <code>tierOf</code> is what lets anyone audit a published tree against it. <code>test_claim_does_not_read_the_tier</code> exists to stop someone "fixing" this.</p>
+<hr />
+<h2 id="10-running-it">10. Running it</h2>
+<h3 id="deploy">Deploy</h3>
+<pre><code>TOKEN_925=0x…  OWNER_ADDRESS=0x…  PUBLISHER_ADDRESS=0x…  GUARDIAN_ADDRESS=0x…
+forge script script/Deploy.s.sol --rpc-url rh --broadcast</code></pre>
+<p>Optional: <code>SEATS</code> (200), <code>HOLD_AMOUNT</code> (1,000,000e18).</p>
+<p>The office needs no funding. <code>StockDrop</code> does: send it USDG, and the stock tokens for whichever tiers the floor has reached.</p>
+<h3 id="publish-a-drop">Publish a drop</h3>
+<pre><code>OFFICE=0x… DROPS=0x… node tools/publish-drops.mjs              # dry run
+OFFICE=0x… DROPS=0x… PUBLISHER_KEY=0x… node tools/publish-drops.mjs --publish</code></pre>
+<p>Writes <code>public/drops.json</code> (the proofs the page fetches) and <code>tools/.drops/ledger.json</code>.</p>
+<p><strong>The ledger must survive between runs.</strong> Roots are cumulative; if it is lost, the next tree promises</p>
+<p>less than the last one did, <code>publish()</code> refuses the lower total, and anyone mid-claim is stranded.</p>
+<p><code>.github/workflows/drops.yml</code> runs this daily and commits the ledger back for exactly that reason —</p>
+<p>do not swap it for a cache that can be evicted.</p>
+<h3 id="watching-a-desk-from-a-terminal">Watching a desk from a terminal</h3>
+<p>A holder does not have to open the app to see their agent. The panel gives them one line to paste:</p>
+<pre><code>curl -fsSL https://nine2five-sigma.vercel.app/watch.mjs -o watch.mjs &amp;&amp; node watch.mjs n25_&lt;key&gt;</code></pre>
+<p>It prints the desk, its energy, mining power, share of the floor, what it earns a day, what is waiting to be pulled, and the state of the floor — refreshing on a timer until stopped.</p>
+<p><strong>The key is the holder's public address</strong>, base64url'd so it is short enough to paste. It is not a</p>
+<p>secret and it cannot sign: <code>watch.mjs</code> makes <code>eth_call</code> reads and nothing else, has no wallet code in it at all, and never prompts for anything. Nothing in Nine2Five will ever ask a holder to paste a private key, and the script says so in its own header.</p>
+<p>The script has <strong>no dependencies</strong>. It speaks JSON-RPC over <code>fetch</code> and decodes the handful of return values by hand, so it runs on a bare Node install with nothing to audit but the one file. Function selectors are hard-coded because that is cheaper than shipping a keccak implementation to compute four constants.</p>
+<p><code>tools/check-drops.mjs</code> checks the key against both implementations — the encoder in the page and</p>
+<p>the decoder in the script never import each other, which is exactly where a format quietly drifts.</p>
+<h3 id="checks">Checks</h3>
+<pre><code>npm run check        # 11 browser and logic checks
+npm run check:drops  # the publisher's money maths, no browser
+cd contracts &amp;&amp; forge test</code></pre>
+<hr />
+<h2 id="11-still-open">11. Still open</h2>
+<p>Split by whether deploying settles it forever. <code>Nine2Five.sol</code> has no owner, no admin key and no upgrade path, so the first list is the only one that has to be right before the transaction is signed.</p>
+<p><strong>Permanent at deploy</strong></p>
+<ul><li class="task is-done">~~The card table~~ — settled: the Arbiter wears at 3.94%. See section 7.</li><li class="task is-done">~~Wear per desk or per card?~~ <strong>Per card</strong>, as shipped: <code>cardWear</code> is indexed by card, which</li></ul>
+<p>      is what makes the fast card the dirty one and leaves a cooling upgrade something to do.</p>
+<ul><li class="task is-done">~~A bounty for calling <code>evict</code>?~~ <strong>No.</strong> <code>evict</code> stays unpaid. A bounty would have to be minted</li></ul>
+<p>      or taken out of the pool, and the contract mints nothing and the pool belongs to the floor;       paying it would mean the desks fund the eviction of their neighbours. Anyone can still call it       for free, and the seat is worth more to the caller who wants to sit in it than any bounty.</p>
+<ul><li class="task">Owner address for <code>StockDrop</code> — custodian of the pool. <strong>Blocking.</strong></li><li class="task">Guardian address for <code>StockDrop</code> — the root veto. <strong>Blocking.</strong> Cannot be the publisher.</li></ul>
+<p><strong>Changeable afterwards</strong></p>
+<ul><li class="task">Which tickers sit in which tier. <code>setAsset</code> is <code>onlyOwner</code>, so this is a guess that can be</li></ul>
+<p>      re-cut; the deploy script ships ETH and USDG at tier 1, MSFT and AAPL at 3, NVDA at 4.</p>
+<ul><li class="task">Whether the pool is seeded to $571 on day one or allowed to ramp over two months. Funding, not</li></ul>
+<p>      code: it is whatever is sitting in <code>StockDrop</code> when the publisher runs.</p>
+  </main>
+</div>
+
+<footer class="foot">
+  <a href="/">Nine2Five</a> &middot; 2026 &middot; no owner, no admin key &middot; the office mints nothing and pays nothing
+</footer>
+</body>
+</html>

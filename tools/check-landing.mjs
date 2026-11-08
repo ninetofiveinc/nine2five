@@ -120,10 +120,15 @@ if (built.tones !== 6) problems.push(`the skin strip has ${built.tones} swatches
 if (built.atlas < 10) problems.push(`the atlas figure built ${built.atlas} solids`);
 if (built.foot < 15) problems.push(`the footer has ${built.foot} rows in it`);
 
-// Every image here is a 2D game asset; a 404 would leave silent gaps rather than an error.
-const broken = await page.evaluate(() => [...document.querySelectorAll('#deck img, #planStage img, .atlas img')]
-  .filter((i) => i.complete && i.naturalWidth === 0).length);
-if (broken) problems.push(`${broken} game-asset images failed to load`);
+// Every image here is a 2D game asset or the logo; a 404 would leave silent gaps rather than an
+// error. The brand marks are in the list because the standalone build inlines them as base64 and
+// the served page does not - two paths, and only one of them is exercised per run.
+const broken = await page.evaluate(() =>
+  [...document.querySelectorAll('#deck img, #planStage img, .atlas img, .brand img, .foot__mark img')]
+    .filter((i) => i.complete && i.naturalWidth === 0).length);
+if (broken) problems.push(`${broken} images failed to load`);
+const marks = await page.evaluate(() => document.querySelectorAll('.brand img, .foot__mark img').length);
+if (marks !== 2) problems.push(`found ${marks} brand marks, expected 2`);
 
 for (const name of ['floor', 'loop', 'cast']) {
   await page.evaluate((id) => document.getElementById(id).scrollIntoView({ behavior: 'instant', block: 'center' }), name);

@@ -7,8 +7,9 @@ import {IERC20} from "openzeppelin-contracts/contracts/token/ERC20/IERC20.sol";
 import {Nine2Five} from "../src/Nine2Five.sol";
 
 contract Nine2FiveTest is Test {
-    uint256 constant HOLD = 5_000_000e18; // 0.5% of a 1B supply
+    uint256 constant HOLD = 1_000_000e18; // 0.1% of a 1B supply
     uint256 constant SEATS = 200;
+    uint256 constant FLOAT = 400_000e18; // spending money, on top of the hold
 
     ERC20Mock token;
     Nine2Five office;
@@ -20,12 +21,11 @@ contract Nine2FiveTest is Test {
     function setUp() public {
         token = new ERC20Mock();
         office = new Nine2Five(IERC20(address(token)), SEATS, HOLD);
-        token.mint(address(office), 200_000_000e18); // the whole lifetime emission
 
         address[3] memory cast = [makeAddr("ava"), makeAddr("noah"), makeAddr("mia")];
         (ava, noah, mia) = (cast[0], cast[1], cast[2]);
         for (uint256 i; i < cast.length; i++) {
-            token.mint(cast[i], HOLD + 200_000e18);
+            token.mint(cast[i], HOLD + FLOAT);
             vm.prank(cast[i]);
             token.approve(address(office), type(uint256).max);
         }
@@ -34,6 +34,18 @@ contract Nine2FiveTest is Test {
     function seat(address who) internal {
         vm.prank(who);
         office.claimSeat(1, 2, "Ava Marlow");
+    }
+
+    function fit(address who, uint8 card) internal {
+        vm.prank(who);
+        office.fitCard(card);
+    }
+
+    function levelUpTo(address who, uint8 level) internal {
+        while (office.agent(who).level < level) {
+            vm.prank(who);
+            office.upgrade();
+        }
     }
 
     // --- seats ---------------------------------------------------------------
@@ -46,17 +58,27 @@ contract Nine2FiveTest is Test {
         office.claimSeat(1, 1, "Broke");
     }
 
+    /// Qualifying is a balance check and nothing more. Nothing is transferred, so the holder keeps
+    /// every token - that is the whole promise, and it is one line of the contract.
+    function test_a_seat_moves_no_tokens() public {
+        uint256 before = token.balanceOf(ava);
+        seat(ava);
+        assertEq(token.balanceOf(ava), before);
+        assertEq(token.balanceOf(address(office)), 0);
+    }
+
     function test_seat_sets_the_desk_and_the_look() public {
         seat(ava);
         Nine2Five.Agent memory a = office.agent(ava);
         assertEq(a.level, 1);
+        assertEq(a.card, 0);
         assertEq(a.character, 1);
         assertEq(a.skin, 2);
         assertEq(a.nickname, "Ava Marlow");
         assertEq(a.condition, office.ONE());
         assertEq(a.power, 1000);
         assertEq(office.seatsTaken(), 1);
-        assertEq(office.totalLevelPower(), 1000);
+        assertEq(office.totalCardPower(), 1000);
     }
 
     function test_seat_is_taken_only_once() public {
@@ -77,90 +99,35 @@ contract Nine2FiveTest is Test {
         small.claimSeat(0, 0, "b");
     }
 
-    // --- accrual -------------------------------------------------------------
+    // --- the split: the card decides the share, the level decides its shape ---
 
-    function test_one_desk_earns_the_whole_epoch() public {
+    /// The whole point of the design. A desk on the bottom tier with the top card out-mines a desk
+    /// on the top tier with the card it was issued with.
+    function test_level_buys_breadth_not_power() public {
         seat(ava);
-        skip(1 days);
-        // One day at full emission, averaged over a condition that fell from 1.00 to 0.98.
-        assertApproxEqRel(office.pendingOf(ava), 100_000e18 * 99 / 100, 0.001e18);
+        fit(ava, 2); // level 1, best card
+        seat(noah);
+        levelUpTo(noah, 5); // level 5, stock card
+
+        assertEq(office.agent(ava).level, 1);
+        assertEq(office.agent(noah).level, 5);
+        assertGt(office.power(ava), office.power(noah) * 2);
     }
 
-    function test_two_desks_split_by_level_power() public {
+    function test_upgrade_changes_no_power() public {
         seat(ava);
         seat(noah);
-        vm.prank(noah);
-        office.upgrade(); // level 2: 1600 against 1000
         skip(1 days);
+        uint256 powerBefore = office.power(ava);
+        uint256 totalBefore = office.totalCardPower();
 
-        uint256 a = office.pendingOf(ava);
-        uint256 n = office.pendingOf(noah);
-        assertApproxEqRel(n * 1000, a * 1600, 0.001e18);
-        assertApproxEqRel(a + n, 100_000e18 * 99 / 100, 0.001e18);
-    }
-
-    function test_a_late_desk_earns_nothing_retroactively() public {
-        seat(ava);
-        skip(10 days);
-        seat(noah);
-        assertEq(office.pendingOf(noah), 0);
-        assertGt(office.pendingOf(ava), 0);
-    }
-
-    function test_an_empty_floor_emits_to_nobody() public {
-        skip(30 days);
-        seat(ava);
-        skip(1 days);
-        assertApproxEqRel(office.pendingOf(ava), 100_000e18 * 99 / 100, 0.001e18);
-    }
-
-    // --- wear and refurbish --------------------------------------------------
-
-    function test_condition_decays_and_floors() public {
-        seat(ava);
-        skip(10 days);
-        assertEq(office.condition(ava), 0.80e18);
-        assertEq(office.power(ava), 800);
-        skip(100 days);
-        assertEq(office.condition(ava), office.CONDITION_FLOOR());
-    }
-
-    function test_refurbish_costs_the_power_it_restores_and_burns_half() public {
-        seat(ava);
-        skip(10 days); // condition 0.80, so 200 power missing
-        uint256 cost = office.refurbishCost(ava);
-        assertEq(cost, 1000 * 14 * 20 / 1000 * 1e18); // 1000 * 1.4 * 0.20 = 280
-
-        uint256 before = token.balanceOf(ava);
-        uint256 dead = token.balanceOf(office.DEAD());
         vm.prank(ava);
-        office.refurbish();
+        office.upgrade();
 
-        assertEq(token.balanceOf(ava), before - cost);
-        assertEq(token.balanceOf(office.DEAD()) - dead, cost / 2);
-        assertEq(office.burned(), cost / 2);
-        assertEq(office.condition(ava), office.ONE());
+        assertEq(office.agent(ava).level, 2);
+        assertEq(office.power(ava), powerBefore);
+        assertEq(office.totalCardPower(), totalBefore);
     }
-
-    /// Refurbishing must not re-price rewards that were already earned on a worn desk.
-    function test_refurbish_cannot_backdate_earnings() public {
-        seat(ava);
-        skip(40 days); // long past the condition floor
-        uint256 earnedWorn = office.pendingOf(ava);
-        vm.prank(ava);
-        office.refurbish();
-        assertEq(office.pendingOf(ava), earnedWorn);
-    }
-
-    function test_a_fresh_desk_cannot_be_refurbished() public {
-        seat(ava);
-        assertEq(office.refurbishCost(ava), 0);
-        vm.prank(ava);
-        vm.expectRevert(Nine2Five.BadInput.selector);
-        office.refurbish();
-    }
-
-    // --- upgrade -------------------------------------------------------------
 
     function test_upgrade_walks_to_the_cap_then_stops() public {
         seat(ava);
@@ -171,84 +138,163 @@ contract Nine2FiveTest is Test {
             office.upgrade();
         }
         assertEq(office.agent(ava).level, 5);
-        assertEq(office.totalLevelPower(), 6550);
-        assertEq(office.burned(), spent / 2);
+        assertEq(office.totalCardPower(), 1000); // untouched by every one of them
+        assertEq(office.burned(), spent);
 
         vm.prank(ava);
         vm.expectRevert(Nine2Five.AtLevelCap.selector);
         office.upgrade();
     }
 
-    function test_upgrade_does_not_backdate_earnings() public {
-        seat(ava);
-        seat(noah);
-        skip(1 days);
-        uint256 before = office.pendingOf(ava);
-        vm.prank(ava);
-        office.upgrade();
-        assertApproxEqRel(office.pendingOf(ava), before, 0.0001e18);
+    // --- cards ---------------------------------------------------------------
+
+    function test_card_table() public view {
+        assertEq(office.cardPower(0), 1000);
+        assertEq(office.cardPower(1), 1450);
+        assertEq(office.cardPower(2), 2100);
+        assertEq(office.cardCost(0), 0);
+        assertEq(office.cardCost(2), 240e18);
+        assertEq(office.cardWear(0), 0.02e18);
+        assertEq(office.cardWear(2), 0.0394e18);
     }
 
-    // --- payout --------------------------------------------------------------
-
-    function test_claim_pays_and_clears() public {
+    function test_fitting_a_card_moves_power() public {
         seat(ava);
-        skip(1 days);
-        uint256 owed = office.pendingOf(ava);
+        uint256 cost = office.cardCost(1);
         uint256 before = token.balanceOf(ava);
 
-        vm.prank(ava);
-        uint256 paid = office.claim();
+        fit(ava, 1);
 
-        assertApproxEqRel(paid, owed, 0.0001e18);
-        assertEq(token.balanceOf(ava), before + paid);
-        assertEq(office.pendingOf(ava), 0);
-        assertEq(office.reserved(), 0);
-
-        vm.prank(ava);
-        vm.expectRevert(Nine2Five.NothingToClaim.selector);
-        office.claim();
+        assertEq(office.agent(ava).card, 1);
+        assertEq(office.power(ava), 1450);
+        assertEq(office.totalCardPower(), 1450);
+        assertEq(token.balanceOf(ava), before - cost);
+        assertEq(office.burned(), cost);
     }
 
-    function test_claim_needs_the_hold() public {
+    /// A card changes the slope of the wear line, never where the desk currently sits on it.
+    function test_fitting_a_card_carries_the_condition_across() public {
         seat(ava);
-        skip(1 days);
-        vm.prank(ava);
-        token.transfer(noah, HOLD);
-        vm.prank(ava);
-        vm.expectRevert(Nine2Five.HoldTooLow.selector);
-        office.claim();
+        skip(10 days); // 2.0%/epoch -> 0.80
+        assertEq(office.condition(ava), 0.8e18);
+
+        fit(ava, 2); // 3.94%/epoch from here
+        assertApproxEqAbs(office.condition(ava), 0.8e18, 1e12);
+
+        skip(10 days);
+        assertApproxEqAbs(office.condition(ava), 0.406e18, 1e12);
     }
 
-    function test_vault_tracks_what_is_still_free() public {
+    function test_a_faster_card_costs_more_to_keep() public {
         seat(ava);
-        uint256 funded = office.vault();
-        skip(1 days);
+        seat(noah);
+        fit(noah, 2);
+        skip(10 days);
+        // Same elapsed time, but the fast card is both worn further and dearer per point.
+        assertGt(office.refurbishCost(noah), office.refurbishCost(ava) * 3);
+    }
+
+    function test_a_card_cannot_be_refitted_or_invented() public {
+        seat(ava);
         vm.prank(ava);
-        office.claim();
-        assertApproxEqAbs(office.vault(), funded - 99_000e18, 100e18);
+        vm.expectRevert(Nine2Five.BadInput.selector);
+        office.fitCard(0); // already has it
+
+        vm.prank(ava);
+        vm.expectRevert(Nine2Five.BadInput.selector);
+        office.fitCard(3); // past the cap
+    }
+
+    function test_a_card_needs_a_seat() public {
+        vm.prank(ava);
+        vm.expectRevert(Nine2Five.NoSeat.selector);
+        office.fitCard(1);
+    }
+
+    // --- wear and refurbish --------------------------------------------------
+
+    function test_condition_decays_and_floors() public {
+        seat(ava);
+        skip(10 days);
+        assertEq(office.condition(ava), 0.8e18);
+        assertEq(office.power(ava), 800);
+        skip(100 days);
+        assertEq(office.condition(ava), office.CONDITION_FLOOR());
+    }
+
+    function test_refurbish_costs_the_power_it_restores() public {
+        seat(ava);
+        skip(10 days); // condition 0.80, so 200 power missing
+        uint256 cost = office.refurbishCost(ava);
+        assertEq(cost, 36e18); // 1000 * 0.18 * 0.20
+
+        uint256 before = token.balanceOf(ava);
+        vm.prank(ava);
+        office.refurbish();
+
+        assertEq(token.balanceOf(ava), before - cost);
+        assertEq(office.burned(), cost);
+        assertEq(office.condition(ava), office.ONE());
+        assertEq(office.power(ava), 1000);
+    }
+
+    function test_a_fresh_desk_cannot_be_refurbished() public {
+        seat(ava);
+        assertEq(office.refurbishCost(ava), 0);
+        vm.prank(ava);
+        vm.expectRevert(Nine2Five.BadInput.selector);
+        office.refurbish();
+    }
+
+    // --- the burn ------------------------------------------------------------
+
+    /// Every fee is destroyed outright and the office never holds any of it. There is no balance
+    /// here to withdraw, which is the reason there is no function to withdraw with.
+    function test_every_fee_is_burned_whole() public {
+        seat(ava);
+        uint256 dead = token.balanceOf(office.DEAD());
+
+        uint256 up = office.upgradeCost(1);
+        vm.prank(ava);
+        office.upgrade();
+
+        uint256 cardFee = office.cardCost(2);
+        fit(ava, 2);
+
+        skip(10 days);
+        uint256 refurb = office.refurbishCost(ava);
+        vm.prank(ava);
+        office.refurbish();
+
+        uint256 total = up + cardFee + refurb;
+        assertEq(office.burned(), total);
+        assertEq(token.balanceOf(office.DEAD()) - dead, total);
+        assertEq(token.balanceOf(address(office)), 0, "the office held part of a fee");
     }
 
     // --- leaving -------------------------------------------------------------
 
-    function test_leaving_frees_the_seat_and_keeps_the_balance() public {
+    function test_leaving_frees_the_seat() public {
         seat(ava);
         seat(noah);
-        skip(1 days);
-        uint256 owed = office.pendingOf(ava);
 
         vm.prank(ava);
         office.leaveSeat();
         assertEq(office.seatsTaken(), 1);
         assertEq(office.agent(ava).level, 0);
-        assertEq(office.totalLevelPower(), 1000);
-        assertApproxEqRel(office.pendingOf(ava), owed, 0.0001e18);
+        assertEq(office.power(ava), 0);
+        assertEq(office.totalCardPower(), 1000);
+    }
 
-        skip(1 days);
-        assertApproxEqRel(office.pendingOf(ava), owed, 0.0001e18); // stops earning
-
+    /// Leaving must give back exactly the power the desk was holding, whatever card it was on.
+    function test_leaving_returns_the_right_power() public {
+        seat(ava);
+        fit(ava, 2);
+        seat(noah);
+        assertEq(office.totalCardPower(), 2100 + 1000);
         vm.prank(ava);
-        assertGt(office.claim(), 0);
+        office.leaveSeat();
+        assertEq(office.totalCardPower(), 1000);
     }
 
     function test_eviction_only_below_the_hold() public {
@@ -282,33 +328,14 @@ contract Nine2FiveTest is Test {
         assertEq(office.seatsTaken(), 0);
     }
 
-    // --- emission schedule ---------------------------------------------------
+    // --- epochs --------------------------------------------------------------
 
-    function test_emission_halves_on_schedule() public {
-        assertEq(office.emissionPerEpoch(), 100_000e18);
-        skip(1000 days);
-        assertEq(office.epoch(), 1000);
-        assertEq(office.emissionPerEpoch(), 50_000e18);
-        skip(1000 days);
-        assertEq(office.emissionPerEpoch(), 25_000e18);
-    }
-
-    /// The schedule is a hard ceiling: nothing the floor does can draw more than the sum of all
-    /// halvings, which is what the vault has to be funded with.
-    function test_lifetime_emission_is_bounded() public {
-        seat(ava);
-        vm.warp(block.timestamp + 4000 days);
-        assertLe(office.pendingOf(ava), office.LIFETIME_EMISSION());
-        vm.prank(ava);
-        office.claim();
-        assertLe(token.balanceOf(ava) - HOLD - 200_000e18, office.LIFETIME_EMISSION());
-    }
-
-    function test_funding_is_one_way() public {
-        uint256 before = office.vault();
-        vm.prank(ava);
-        office.fund(1_000e18);
-        assertEq(office.vault(), before + 1_000e18);
+    function test_the_epoch_counts_days() public {
+        assertEq(office.epoch(), 0);
+        skip(1 days);
+        assertEq(office.epoch(), 1);
+        skip(29 days);
+        assertEq(office.epoch(), 30);
     }
 
     // --- looks ---------------------------------------------------------------
@@ -316,7 +343,6 @@ contract Nine2FiveTest is Test {
     function test_look_can_change_without_touching_the_desk() public {
         seat(ava);
         skip(1 days);
-        uint256 owed = office.pendingOf(ava);
         vm.prank(ava);
         office.setLook(7, 3, "Ava II");
 
@@ -325,7 +351,6 @@ contract Nine2FiveTest is Test {
         assertEq(a.skin, 3);
         assertEq(a.nickname, "Ava II");
         assertEq(a.level, 1);
-        assertEq(office.pendingOf(ava), owed);
     }
 
     function test_look_needs_a_seat() public {
@@ -334,38 +359,26 @@ contract Nine2FiveTest is Test {
         office.setLook(1, 1, "nobody");
     }
 
-    // --- the loop holds ------------------------------------------------------
+    // --- the floor as the publisher reads it ---------------------------------
 
-    /// Every fee either burns or stays here, and every payout comes out of here. Nothing leaks.
-    function test_fees_split_in_half_and_the_rest_stays() public {
-        seat(ava);
-        uint256 held = token.balanceOf(address(office));
-        uint256 cost = office.upgradeCost(1);
-        vm.prank(ava);
-        office.upgrade();
-        assertEq(token.balanceOf(address(office)), held + cost / 2);
-        assertEq(token.balanceOf(office.DEAD()), cost / 2);
-    }
-
-    function testFuzz_shares_never_exceed_the_emission(uint8 levelA, uint8 levelB, uint32 secs) public {
+    /// Mining power is the only thing a drop is split by, so the figures the publisher pulls have
+    /// to be the ones the contract itself would compute, whatever each desk has been through.
+    function testFuzz_the_floor_reports_what_it_computes(uint8 cardA, uint8 levelA, uint32 secs) public {
+        cardA = uint8(bound(cardA, 0, 2));
         levelA = uint8(bound(levelA, 1, 5));
-        levelB = uint8(bound(levelB, 1, 5));
         secs = uint32(bound(secs, 1, 365 days));
 
         seat(ava);
-        seat(noah);
-        for (uint8 i = 1; i < levelA; i++) {
-            vm.prank(ava);
-            office.upgrade();
-        }
-        for (uint8 i = 1; i < levelB; i++) {
-            vm.prank(noah);
-            office.upgrade();
-        }
+        if (cardA != 0) fit(ava, cardA);
+        levelUpTo(ava, levelA);
         skip(secs);
 
-        uint256 paid = office.pendingOf(ava) + office.pendingOf(noah);
-        uint256 scheduled = 100_000e18 * uint256(secs) / 1 days;
-        assertLe(paid, scheduled + 1e12); // condition only ever shaves the payout down
+        Nine2Five.Agent[] memory rows = office.floor(0, 10);
+        assertEq(rows[0].power, office.power(ava));
+        assertEq(rows[0].condition, office.condition(ava));
+        assertLe(rows[0].power, office.cardPower(cardA)); // condition only shaves down
+        // Truncated the same way the contract truncates it: 1450 * 0.35 is 507.5, and a desk at the
+        // floor reports 507. Comparing the scaled-up forms would fail on that half a point alone.
+        assertGe(rows[0].power, office.cardPower(cardA) * 35 / 100); // and never past the floor
     }
 }

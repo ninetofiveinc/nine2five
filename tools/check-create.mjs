@@ -9,9 +9,46 @@ const browser = await chromium.launch({
 const problems = [];
 const out = {};
 
+// There is no guest route any more: a wallet is the only way past the gate, so a headless browser
+// needs one. The smallest thing that satisfies connect() is an object answering two methods -
+// anything more would be testing a mock rather than the page.
+const WALLET = '0x9250000000000000000000000000000000000925';
+const fakeWallet = `window.ethereum = {
+  request: async ({ method }) => {
+    if (method === 'eth_requestAccounts' || method === 'eth_accounts') return ['${WALLET}'];
+    if (method === 'eth_chainId') return '0x1237';            // 4663, Robinhood Chain
+    return null;
+  },
+  on: () => {},
+};`;
+
+// --- no wallet at all -------------------------------------------------------
+// Its own context, deliberately without the stub: the one thing that must still work for a visitor
+// with no wallet is being told so, rather than a button that does nothing.
+{
+  const bare = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  bare.setDefaultTimeout(150000);
+  const p = await bare.newPage();
+  await p.goto('http://localhost:5174/?fresh=1&people=12&dbg=1');
+  await p.waitForSelector('.gate:not([hidden])', { timeout: 30000 });
+  await p.click('.gate__connectBtn');
+  await p.waitForTimeout(500);
+  if (await p.locator('.gate__err').isHidden()) problems.push('no message when there is no wallet to connect');
+  if (await p.locator('.gate__cols').isVisible()) problems.push('character step opened without a wallet');
+  out.noWallet = (await p.textContent('.gate__err')).trim();
+  await bare.close();
+}
+
 // One context throughout: a new page per context would start with empty storage, and the point of the
 // second visit is that the character saved on the first one is still there.
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+await context.addInitScript(fakeWallet);
+
+// Real pointer clicks are kept here on purpose - this check is about whether a person can reach
+// these controls, so hit-testing is half the point. But a click waits for a stable frame, and the
+// gate is rendering a 3D preview on a software rasteriser: on a loaded machine the default 30s is
+// not enough and the run fails for no reason anyone can act on.
+context.setDefaultTimeout(150000);
 
 const open = async (width, height, query) => {
   const page = await context.newPage();
@@ -29,16 +66,12 @@ await page.waitForTimeout(1200);
 
 if (await page.locator('.hud').isVisible()) problems.push('office chrome showed before the character was made');
 
-// Step one is the wallet. Headless Chrome has no wallet, so connecting must say so rather than hang,
-// and the guest route must still let someone in.
+// Step one is the wallet, and it is the only way in.
 if (await page.locator('.gate__connect').isHidden()) problems.push('connect step did not show first');
 if (await page.locator('.gate__cols').isVisible()) problems.push('character step showed before connecting');
 await page.click('.gate__connectBtn');
-await page.waitForTimeout(500);
-if (await page.locator('.gate__err').isHidden()) problems.push('no message when there is no wallet to connect');
-out.noWallet = (await page.textContent('.gate__err')).trim();
-await page.click('.gate__guestBtn');
 await page.waitForSelector('.gate__cols:not([hidden])', { timeout: 15000 });
+out.connected = (await page.textContent('.gate__who')).trim();
 await page.waitForTimeout(900);
 const first = await page.textContent('.gate__charName');
 await page.click('.gate__next');
@@ -60,7 +93,7 @@ await page.waitForTimeout(500);
 out.tone = (await page.textContent('.gate__skinName')).trim();
 await page.fill('.gate__nick', 'Galih');
 await page.click('.gate__go');
-await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
+await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
 await page.waitForTimeout(800);
 
 if (await page.locator('.gate').isVisible()) problems.push('gate stayed up after entering');
@@ -83,7 +116,7 @@ await page.close();
 
 // --- returning visit --------------------------------------------------------
 page = await open(1440, 900, '?people=12&dbg=1');
-await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
+await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
 await page.waitForTimeout(500);
 if (await page.locator('.gate').isVisible()) problems.push('gate shown again on a return visit');
 const back = await page.evaluate(() => window.__agents[0].nickname);
@@ -111,12 +144,14 @@ await page.close();
 // --- phone ------------------------------------------------------------------
 // Its own context, because this is a brand new visitor: the one above already has an agent saved.
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+phone.setDefaultTimeout(150000);   // a second context does not inherit the first one's timeout
+await phone.addInitScript(fakeWallet);
 page = await phone.newPage();
 page.on('pageerror', (e) => problems.push(`phone pageerror: ${e.message}`));
 await page.goto('http://localhost:5174/?people=12&dbg=1');
 await page.waitForSelector('.gate:not([hidden])', { timeout: 30000 });
 await page.waitForTimeout(800);
-await page.click('.gate__guestBtn');                       // the preview only exists past the connect step
+await page.click('.gate__connectBtn');                     // the preview only exists past the connect step
 await page.waitForSelector('.gate__cols:not([hidden])', { timeout: 15000 });
 await page.waitForTimeout(1200);
 const fits = await page.evaluate(() => {
