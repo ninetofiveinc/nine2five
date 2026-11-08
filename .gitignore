@@ -8,8 +8,14 @@ assets-src/
 # Rendered screenshots and test output.
 shots/
 
-# Cumulative stock-drop ledger: deployment state, not source.
-tools/.drops/
+# Stock-drop working files, except the ledger itself. The ledger MUST stay tracked: roots are
+# cumulative, and .github/workflows/drops.yml commits it back after every run because that commit is
+# the only backup. Lose it and the next tree promises less than the last, publish() rejects the lower
+# total, and anyone mid-claim is stranded.
+# The pattern has to be `*` and not `.drops/` - git cannot re-include a file inside an excluded
+# directory, so a trailing-slash ignore here would make the workflow's `git add` fail.
+tools/.drops/*
+!tools/.drops/ledger.json
 
 # Foundry build output.
 contracts/out/
@@ -18,3 +24,7 @@ contracts/broadcast/
 
 .env
 .env.local
+
+# Deploy inputs and the publisher key. Never commit either.
+.env.deploy
+secrets/

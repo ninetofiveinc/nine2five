@@ -1,0 +1,225 @@
+# Launch
+
+Everything is prepared. This is the order to run it in, and nothing here needs a decision made
+mid-flight — the decisions are in `docs/PROTOCOL.md` §11 and the only two still open are the owner
+and guardian addresses, which step 1 asks for.
+
+Read step 0 once. After that each step is one command.
+
+---
+
+## 0. Before anything
+
+Two things decide whether the rest can be undone.
+
+**`Nine2Five.sol` has no owner, no admin key and no upgrade path.** Every value the constructor is
+given is given once. A wrong `$925` address or a wrong seat count means deploying again from zero and
+abandoning the first contract. Step 2 simulates first for this reason; do not skip it.
+
+**The `$925` token must already exist on Robinhood Chain.** Nothing below works without its address.
+If Pons has not created it yet, that is the first job and this file waits.
+
+Tools this runbook uses:
+
+```powershell
+winget install --id GitHub.cli --source winget   # step 4, if you want it automated
+npm i -g vercel                                  # step 7
+```
+
+Foundry is installed at `%USERPROFILE%\.foundry\bin` and is not on PATH; `tools/deploy.ps1` adds it
+for itself, so nothing here needs it. Note that **`cast.exe` is blocked by Application Control on
+this machine** while `forge.exe` runs fine. Every chain read and write in this runbook therefore goes
+through node and viem instead, which needs no install and nothing unblocked. If you copy a `cast`
+command from somewhere else, expect it to fail.
+
+This machine has Windows PowerShell 5.1 and no `pwsh`, so the scripts below are run as
+`.\tools\<name>.ps1`. If the execution policy refuses one:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1
+```
+
+---
+
+## 1. Fill in four values
+
+`.env.deploy` already exists, gitignored, with everything else filled in. Open it and paste:
+
+| Value | What it is |
+| --- | --- |
+| `TOKEN_925` | the `$925` contract address from Pons |
+| `DEPLOYER_KEY` | a key with ETH on Robinhood Chain for gas. Gets no role afterwards |
+| `OWNER_ADDRESS` | your wallet. Custodian of the pool |
+| `GUARDIAN_ADDRESS` | your wallet. Can veto a bad root within 30 minutes |
+
+The publisher is already there — `0x1A52A746af4837D9741cf86B753245228F31e581`, key in
+`secrets/publisher.json`. Both files are gitignored; confirm with `git status` if you want to see
+that they do not appear.
+
+Paste the deployer key into the file, not into a terminal or a chat window. Both keep a log.
+
+---
+
+## 2. Deploy
+
+```powershell
+.\tools\deploy.ps1              # simulates, signs nothing
+.\tools\deploy.ps1 -Broadcast   # for real
+```
+
+The simulation prints the four addresses and the gas, checks that `TOKEN_925` has bytecode on chain
+4663, and refuses if the publisher and guardian are the same address. Read the four addresses back
+before you add `-Broadcast`.
+
+Two contracts are created: `Nine2Five` (the office) and `StockDrop` (the pool). A dry run against
+chain 4663 estimated **4,858,758 gas, about 0.0002 ETH** at 0.04 gwei, so the deployer needs very
+little — but it does need some.
+
+---
+
+## 3. Record the addresses
+
+```powershell
+node tools/record-deploy.mjs
+```
+
+`contracts/broadcast/` is gitignored, so the `DEPLOYED` block in `src/chain.js` is the only record
+that survives a clean checkout. This reads the two addresses out of the broadcast log and the token
+out of `.env.deploy` and writes all three in, so they agree with what was actually signed.
+
+That block is also what flips the interface from sample data to chain state. Commit it:
+
+```powershell
+git add src/chain.js; git commit -m "Point the office at its deployment"
+```
+
+---
+
+## 4. GitHub — without this there is no reward pool
+
+`.github/workflows/drops.yml` is what actually pays the floor: once a day it draws the epoch, signs
+one `publish()` and commits the cumulative ledger back. It only runs on GitHub. Until this step is
+done, nothing is paid no matter what is deployed.
+
+```powershell
+.\tools\setup-github.ps1
+```
+
+Creates a private repo, pushes, and sets `PUBLISHER_KEY`, `OFFICE`, `DROPS` and `RH_RPC`.
+`PUBLISHER_KEY` is piped from `secrets/publisher.json` into `gh` — it is never printed and never
+becomes a shell argument.
+
+Then send the publisher a little ETH for gas — **0.01 ETH** covers months at the gas price the dry
+run saw. It is a plain transfer to an ordinary address, so do it from your wallet:
+
+```
+to      0x1A52A746af4837D9741cf86B753245228F31e581
+amount  0.01 ETH
+chain   Robinhood Chain (4663)
+```
+
+### By hand, without `gh`
+
+1. Create a private repo on GitHub, then `git remote add origin <url>; git push -u origin HEAD`
+2. Settings → Secrets and variables → Actions → New repository secret, four times:
+   - `PUBLISHER_KEY` — the `privateKey` field in `secrets/publisher.json`
+   - `OFFICE` and `DROPS` — the addresses step 3 wrote into `src/chain.js`
+   - `RH_RPC` — `https://robinhood-rpc.publicnode.com`
+
+---
+
+## 5. Fund the pool
+
+`StockDrop` creates nothing. It divides what is inside it, and the publisher hands out only what is
+actually there. At steady state the design is $200/week in, paying $28.57/day across the floor — see
+`contracts/NOTES-reward-math.md`.
+
+USDG is the intended top-up, and it is tier 1, so the lowest desk on the floor can be paid the day it
+lands.
+
+**Do not transfer tokens straight to the contract address.** `StockDrop` has no `receive()`, and the
+ERC20 path is `safeTransferFrom`, so funding is `approve` then `fund()` — a bare transfer emits no
+`Funded` event and is not what the contract expects. The script does both calls in the right order
+and reads the decimals off chain rather than assuming them:
+
+```powershell
+node tools/fund-pool.mjs usdg 200    # 200 USDG, the weekly top-up
+node tools/fund-pool.mjs eth 0.05    # also tier 1, if you want drops payable in gas
+```
+
+It refuses an asset that is not in the catalogue, an amount finer than the token's decimals, and a
+balance that will not cover it. It pays with `FUNDER_KEY` from `.env.deploy`, falling back to
+`DEPLOYER_KEY` so the first week needs nothing extra filled in.
+
+---
+
+## 6. Run the first epoch by hand
+
+Do not let the schedule do it first. The cron runs at 01:20 UTC daily; trigger one now and watch it.
+
+```powershell
+gh workflow run "Stock drops"
+gh run watch
+```
+
+Without `gh`: the repo's Actions tab → **Stock drops** → *Run workflow*. The schedule and the manual
+trigger run the same job, so this is also how you catch up a day the cron missed.
+
+The job runs `tools/check-drops.mjs` before anything is signed, so bad maths fails the run rather
+than landing a bad root. A successful run commits `tools/.drops/ledger.json` and
+`public/drops.json`. Pull them back down:
+
+```powershell
+git pull
+```
+
+The ledger is the only backup of what each address has been owed. If it is ever lost, the next tree
+promises less than the last, `publish()` refuses the lower total, and anyone mid-claim is stranded.
+It is tracked on purpose — do not add it to `.gitignore`.
+
+If a root looks wrong, the guardian has 30 minutes to veto it.
+
+---
+
+## 7. Deploy the site
+
+Production is still serving the old page: the wrong economics, and the guest button that no longer
+exists in the code.
+
+```powershell
+npm run check          # 11 browser and logic checks
+npm run build          # docs, vite, then arrange-dist
+vercel --prod
+```
+
+`vercel.json` routes `app.nine2five.studio` to `/app/`, and `tools/arrange-dist.mjs` moves the
+landing to the root — Vercel checks the filesystem before rewrites, so the move has to happen on
+disk. Both are already wired; `npm run build` does it.
+
+After it is up, check that the office reads chain state rather than sample data, which is what
+step 3's commit switches on.
+
+---
+
+## 8. Then, separately
+
+- **Revoke the Vercel token** `vcp_1FRy8…` and issue a new one. It was pasted into a chat in
+  plaintext, which means it should be treated as public.
+- Decide which tickers sit in which tier. Changeable any time through `setAsset` — see
+  `docs/PROTOCOL.md` §11.
+
+---
+
+## If something goes wrong
+
+| Symptom | Cause |
+| --- | --- |
+| `deploy.ps1` names missing variables | step 1 is incomplete; it refuses to deploy half-configured |
+| `TOKEN_925 has no code` | wrong address, or the token is on a different chain |
+| `publisher cannot veto itself` | publisher and guardian are the same address |
+| `No broadcast log` from `record-deploy.mjs` | the deploy was a simulation; a simulation writes nothing |
+| workflow fails at `git add` | `tools/.drops/ledger.json` got re-ignored; it must stay tracked |
+| the office shows sample data | `src/chain.js` still has `zeroAddress`, or the build predates step 3 |
+| `cast.exe ... blocked by Application Control` | expected on this machine; use the node scripts here |
+| funding "worked" but the pool shows nothing | tokens were transferred directly instead of through `fund()` |
+| `is not in the catalogue` | the owner has to `setAsset` that asset before it can be funded |
