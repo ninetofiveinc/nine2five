@@ -6,6 +6,17 @@ and guardian addresses, which step 1 asks for.
 
 Read step 0 once. After that each step is one command.
 
+| Step | State |
+| --- | --- |
+| 1 Fill in four values | waiting on you |
+| 2 Deploy the contracts | ready; simulated clean against chain 4663 |
+| 3 Record the addresses | ready; tested against the simulation's log |
+| 4 GitHub | needs `gh` installed and your account |
+| 5 Fund the pool | ready |
+| 6 First epoch | after 4 and 5 |
+| 7 Deploy the site | **done** — re-run after step 3 |
+| 8 Revoke the Vercel token | waiting on you |
+
 ---
 
 ## 0. Before anything
@@ -189,14 +200,21 @@ If a root looks wrong, the guardian has 30 minutes to veto it.
 
 ## 7. Deploy the site
 
-Production is still serving the old page: the wrong economics, and the guest button that no longer
-exists in the code.
+**Already done once.** `nine2five.studio` and `app.nine2five.studio` are serving the current build:
+the pool section, the corrected economics, the fixed tier ladder, and no guest button. The project is
+linked locally, so this is the command for every deploy after a change:
 
 ```powershell
 npm run check          # 11 browser and logic checks
 npm run build          # docs, vite, then arrange-dist
 vercel --prod
 ```
+
+Run it again after step 3, so the office picks up the deployed addresses from `src/chain.js`. Until
+then the app reads sample data, which is correct behaviour for an undeployed protocol rather than a
+bug.
+
+`vercel` needs a token or a login. The one used so far should be treated as public — see step 8.
 
 `vercel.json` routes `app.nine2five.studio` to `/app/`, and `tools/arrange-dist.mjs` moves the
 landing to the root — Vercel checks the filesystem before rewrites, so the move has to happen on
