@@ -128,8 +128,10 @@
 <div class="scroll"><table><thead><tr><th>Card</th><th>Power</th><th>Wear / epoch</th><th>Cost</th><th>Upkeep</th></tr></thead><tbody><tr><td>Ledger 4</td><td>1,000</td><td>2.0%</td><td>issued with the desk</td><td>117 $925 every 33 days (~$9.95)</td></tr><tr><td>Quant 8X</td><td>1,450</td><td>2.4%</td><td>240 $925 (~$20)</td><td>170 $925 every 27 days (~$14.42)</td></tr><tr><td>Arbiter 16 Pro</td><td>2,100</td><td>3.94%</td><td>240 $925 (~$20)</td><td>246 $925 every 16 days (~$20.88)</td></tr></tbody></table></div>
 <p>Both paid cards cost the same deliberately: what separates them is upkeep, not price. The Arbiter's wear is set so that its *net* lands on the Quant's — see section 7.</p>
 <h3 id="levels">Levels</h3>
-<div class="scroll"><table><thead><tr><th>Level</th><th>Desk</th><th>Unlocks</th><th>Cumulative menu</th></tr></thead><tbody><tr><td>1</td><td>Hot desk</td><td>USDG, ETH</td><td>2 assets</td></tr><tr><td>2</td><td>Single screen</td><td>+ SPYx</td><td>3</td></tr><tr><td>3</td><td>Dual screen</td><td>+ AAPLx, MSFTx</td><td>5</td></tr><tr><td>4</td><td>Trading desk</td><td>+ NVDAx, TSLAx</td><td>7</td></tr><tr><td>5</td><td>Corner office</td><td>+ the rest of the catalogue</td><td>all</td></tr></tbody></table></div>
-<p>Each tier is cumulative. Which ticker sits in which tier is set on <code>StockDrop</code> and can be changed later — unlike everything in <code>Nine2Five</code>, which has no admin key at all.</p>
+<div class="scroll"><table><thead><tr><th>Level</th><th>Desk</th><th>Unlocks</th><th>Cumulative menu</th></tr></thead><tbody><tr><td>1</td><td>Hot desk</td><td>USDG, ETH</td><td>2 assets</td></tr><tr><td>2</td><td>Single screen</td><td>+ MSFTx</td><td>3</td></tr><tr><td>3</td><td>Dual screen</td><td>+ AAPLx</td><td>4</td></tr><tr><td>4</td><td>Trading desk</td><td>+ NVDAx</td><td>5</td></tr><tr><td>5</td><td>Corner office</td><td>new listings, first</td><td>5 at launch</td></tr></tbody></table></div>
+<p>Each tier is cumulative, and every level above the first unlocks exactly one asset. That is the point of the table: an upgrade costs a flat 120 $925 and buys breadth rather than power, so a level that unlocked nothing would be a purchase with no product — which is what the first cut of this table had at levels 2 and 5.</p>
+<p>Tier 5 holds nothing at launch, deliberately. It is where assets added after launch are registered, so the corner office is the first desk that can be paid in a new listing. Which ticker sits in which tier is set on <code>StockDrop</code> and can be changed later through <code>setAsset</code> — unlike everything in</p>
+<p><code>Nine2Five</code>, which has no admin key at all.</p>
 <h3 id="constants">Constants</h3>
 <pre><code>EPOCH             1 day
 SEATS             200
@@ -250,10 +252,10 @@ cd contracts &amp;&amp; forge test</code></pre>
 <p>      or taken out of the pool, and the contract mints nothing and the pool belongs to the floor;       paying it would mean the desks fund the eviction of their neighbours. Anyone can still call it       for free, and the seat is worth more to the caller who wants to sit in it than any bounty.</p>
 <ul><li class="task">Owner address for <code>StockDrop</code> — custodian of the pool. <strong>Blocking.</strong></li><li class="task">Guardian address for <code>StockDrop</code> — the root veto. <strong>Blocking.</strong> Cannot be the publisher.</li></ul>
 <p><strong>Changeable afterwards</strong></p>
-<ul><li class="task">Which tickers sit in which tier. <code>setAsset</code> is <code>onlyOwner</code>, so this is a guess that can be</li></ul>
-<p>      re-cut; the deploy script ships ETH and USDG at tier 1, MSFT and AAPL at 3, NVDA at 4.</p>
-<ul><li class="task">Whether the pool is seeded to $571 on day one or allowed to ramp over two months. Funding, not</li></ul>
-<p>      code: it is whatever is sitting in <code>StockDrop</code> when the publisher runs.</p>
+<ul><li class="task is-done">~~Which tickers sit in which tier.~~ Shipped as the table in section 3: ETH and USDG at tier 1,</li></ul>
+<p>      then MSFTx, AAPLx and NVDAx one per level, and tier 5 left empty for new listings. <code>setAsset</code>       is <code>onlyOwner</code>, so this is the one launch guess that can be re-cut.</p>
+<ul><li class="task is-done">~~Whether the pool is seeded to $571 on day one or allowed to ramp over two months.~~</li></ul>
+<p>      <strong>Seed it to $571.</strong> <code>RELEASE_BPS_PER_DAY</code> is 500, so the pool pays 5% of its balance a day:       $571 inside is exactly what makes the $28.57/day on the page true from the first epoch. Start       at one week's $200 instead and the floor earns $10/day during the week most people look at it,       which is a credibility problem the economics do not need. The cheaper path is defensible if the       floor is thin at launch — a half-full floor splitting $28.57 is already generous per desk — but       then the page should not quote the steady-state number.</p>
   </main>
 </div>
 

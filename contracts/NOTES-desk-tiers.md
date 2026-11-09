@@ -37,10 +37,15 @@ level-4 desk can still be paid in everything a level-1 desk can.
 | Level | Desk | Unlocks | Reads as |
 | --- | --- | --- | --- |
 | 1 | Hot desk | WETH, USDG | the two things everyone on this chain already holds |
-| 2 | Single screen | + a broad index (SPYx) | your first position that is not crypto |
-| 3 | Dual screen | + large-cap tech (AAPLx, MSFTx) | the names people recognise |
-| 4 | Trading desk | + high beta (NVDAx, TSLAx) | the names people argue about |
-| 5 | Corner office | + the rest of the catalogue | the whole desk |
+| 2 | Single screen | + MSFTx | your first position that is not crypto |
+| 3 | Dual screen | + AAPLx | the names people recognise |
+| 4 | Trading desk | + NVDAx | the name people argue about |
+| 5 | Corner office | new listings, first | first look at anything added later |
+
+One asset per level, not a basket: an upgrade is a flat 120 $925, so every step has to unlock
+something or it is a dead purchase. The first cut of this table promised SPYx at level 2 and TSLAx at
+level 4, neither of which the deploy script registers, which left levels 2 and 5 buying nothing at
+all.
 
 The exact tickers are a launch decision, not a contract constant — see **Where the gate lives**.
 

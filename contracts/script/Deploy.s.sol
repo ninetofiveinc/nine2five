@@ -27,15 +27,20 @@ contract Deploy is Script {
         uint256 seats = vm.envOr("SEATS", uint256(200));
         uint256 hold = vm.envOr("HOLD_AMOUNT", uint256(1_000_000e18)); // 0.1% of a 1B supply
 
-        // Asset, and the desk level it is reserved for. USDG and native ETH sit at tier 1, so the
+        // Asset, and the desk level it is reserved for. USDG and native ETH sit at tier 1 so the
         // lowest desk on the floor always has something to be paid in and the weekly top-up can be
-        // handed out the day it lands; the recognisable names are what a level buys. Editable
-        // afterwards through setAsset - the catalogue outlives this guess.
+        // handed out the day it lands. Above that, exactly one asset per level: an upgrade costs 120
+        // $925 and buys breadth, so a level that unlocks nothing is a dead purchase, and the app
+        // tells the holder what the next level adds.
+        //
+        // Nothing is registered at tier 5. That is deliberate rather than a gap: the corner office
+        // is where new listings land, so anything added after launch goes in through setAsset at
+        // tier 5 and the top desk is the first that can be paid in it.
         address[] memory stocks = new address[](5);
         uint8[] memory tiers = new uint8[](5);
         (stocks[0], tiers[0]) = (address(0), 1); // native ETH, so a drop can also be paid in gas
         (stocks[1], tiers[1]) = (USDG, 1);
-        (stocks[2], tiers[2]) = (MSFT, 3);
+        (stocks[2], tiers[2]) = (MSFT, 2);
         (stocks[3], tiers[3]) = (AAPL, 3);
         (stocks[4], tiers[4]) = (NVDA, 4);
 

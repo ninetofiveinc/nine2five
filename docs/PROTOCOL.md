@@ -56,13 +56,20 @@ wear is set so that its *net* lands on the Quant's — see section 7.
 | Level | Desk | Unlocks | Cumulative menu |
 | --- | --- | --- | --- |
 | 1 | Hot desk | USDG, ETH | 2 assets |
-| 2 | Single screen | + SPYx | 3 |
-| 3 | Dual screen | + AAPLx, MSFTx | 5 |
-| 4 | Trading desk | + NVDAx, TSLAx | 7 |
-| 5 | Corner office | + the rest of the catalogue | all |
+| 2 | Single screen | + MSFTx | 3 |
+| 3 | Dual screen | + AAPLx | 4 |
+| 4 | Trading desk | + NVDAx | 5 |
+| 5 | Corner office | new listings, first | 5 at launch |
 
-Each tier is cumulative. Which ticker sits in which tier is set on `StockDrop` and can be changed
-later — unlike everything in `Nine2Five`, which has no admin key at all.
+Each tier is cumulative, and every level above the first unlocks exactly one asset. That is the point
+of the table: an upgrade costs a flat 120 $925 and buys breadth rather than power, so a level that
+unlocked nothing would be a purchase with no product — which is what the first cut of this table had
+at levels 2 and 5.
+
+Tier 5 holds nothing at launch, deliberately. It is where assets added after launch are registered,
+so the corner office is the first desk that can be paid in a new listing. Which ticker sits in which
+tier is set on `StockDrop` and can be changed later through `setAsset` — unlike everything in
+`Nine2Five`, which has no admin key at all.
 
 ### Constants
 
@@ -376,7 +383,13 @@ signed.
 
 **Changeable afterwards**
 
-- [ ] Which tickers sit in which tier. `setAsset` is `onlyOwner`, so this is a guess that can be
-      re-cut; the deploy script ships ETH and USDG at tier 1, MSFT and AAPL at 3, NVDA at 4.
-- [ ] Whether the pool is seeded to $571 on day one or allowed to ramp over two months. Funding, not
-      code: it is whatever is sitting in `StockDrop` when the publisher runs.
+- [x] ~~Which tickers sit in which tier.~~ Shipped as the table in section 3: ETH and USDG at tier 1,
+      then MSFTx, AAPLx and NVDAx one per level, and tier 5 left empty for new listings. `setAsset`
+      is `onlyOwner`, so this is the one launch guess that can be re-cut.
+- [x] ~~Whether the pool is seeded to $571 on day one or allowed to ramp over two months.~~
+      **Seed it to $571.** `RELEASE_BPS_PER_DAY` is 500, so the pool pays 5% of its balance a day:
+      $571 inside is exactly what makes the $28.57/day on the page true from the first epoch. Start
+      at one week's $200 instead and the floor earns $10/day during the week most people look at it,
+      which is a credibility problem the economics do not need. The cheaper path is defensible if the
+      floor is thin at launch — a half-full floor splitting $28.57 is already generous per desk — but
+      then the page should not quote the steady-state number.

@@ -37,7 +37,7 @@ const CARDS = [
   { name: 'Arbiter 16 Pro', power: 2100, wear: 0.0394 },
 ];
 const DESKS = ['Hot desk', 'Single screen', 'Dual screen', 'Trading desk', 'Corner office'];
-const TIERS = [['USDG', 'ETH'], ['SPYx'], ['AAPLx', 'MSFTx'], ['NVDAx', 'TSLAx'], ['the rest']];
+const TIERS = [['USDG', 'ETH'], ['MSFTx'], ['AAPLx'], ['NVDAx'], ['new listings first']];
 
 // --- the key -----------------------------------------------------------------
 

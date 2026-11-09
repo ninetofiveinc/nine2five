@@ -28,3 +28,7 @@ contracts/broadcast/
 # Deploy inputs and the publisher key. Never commit either.
 .env.deploy
 secrets/
+
+# Added by `vercel link`. The broad `.env*` it also writes is dropped: the env files worth ignoring
+# are named above, and `.env*` would swallow .env.deploy.example, which is meant to be committed.
+.vercel

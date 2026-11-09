@@ -143,9 +143,15 @@ ERC20 path is `safeTransferFrom`, so funding is `approve` then `fund()` — a ba
 and reads the decimals off chain rather than assuming them:
 
 ```powershell
-node tools/fund-pool.mjs usdg 200    # 200 USDG, the weekly top-up
+node tools/fund-pool.mjs usdg 571    # seeds the pool to steady state - see below
 node tools/fund-pool.mjs eth 0.05    # also tier 1, if you want drops payable in gas
 ```
+
+**571, not 200.** `RELEASE_BPS_PER_DAY` is 500, so the pool pays out 5% of its balance a day. $571
+inside is what makes the $28.57/day the landing page quotes true from the first epoch; one week's
+$200 pays $10/day during the week most people will look. After that it is $200 a week to hold the
+level. If the floor is thin at launch, $200 is defensible — but then take the steady-state figure
+off the page first.
 
 It refuses an asset that is not in the catalogue, an amount finer than the token's decimals, and a
 balance that will not cover it. It pays with `FUNDER_KEY` from `.env.deploy`, falling back to

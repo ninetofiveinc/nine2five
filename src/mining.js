@@ -26,12 +26,16 @@ export const SEATS = 200;
 // cumulative: a trading desk can still be paid in everything a hot desk can.
 export const LEVEL_CAP = 5;
 export const DESK_NAMES = ['Hot desk', 'Single screen', 'Dual screen', 'Trading desk', 'Corner office'];
+// Mirrors what script/Deploy.s.sol registers on StockDrop. One new asset per level above the first,
+// because an upgrade costs 120 $925 and a level that unlocks nothing is a dead purchase. Tier 5 holds
+// no asset at launch on purpose: new listings are added there, so the corner office is the first desk
+// that can be paid in anything added later.
 export const TIER_ASSETS = [
   ['WETH', 'USDG'],
-  ['SPYx'],
-  ['AAPLx', 'MSFTx'],
-  ['NVDAx', 'TSLAx'],
-  ['the whole catalogue'],
+  ['MSFTx'],
+  ['AAPLx'],
+  ['NVDAx'],
+  ['new listings first'],
 ];
 /// Everything a desk at this level can be paid in, tiers below it included.
 export const tierAssets = (level) => TIER_ASSETS.slice(0, level).flat();
