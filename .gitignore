@@ -32,3 +32,7 @@ secrets/
 # Added by `vercel link`. The broad `.env*` it also writes is dropped: the env files worth ignoring
 # are named above, and `.env*` would swallow .env.deploy.example, which is meant to be committed.
 .vercel
+
+# Rendered video: takes, frames and the encode. All of it is reproducible from video/ with
+# video/tts.ps1 and video/render.mjs, and none of it belongs in a git history.
+video/out/

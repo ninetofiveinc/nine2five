@@ -1,0 +1,63 @@
+{
+  "_": "The narration. `say` goes to the voice, `sub` goes on screen - they differ wherever a ticker or an acronym has to be spelled for the ear but written for the eye.",
+  "voice": "Microsoft Zira Desktop",
+  "rate": 0,
+  "target": 60,
+  "intro": {
+    "word": "NINE2FIVE",
+    "ticker": "$925",
+    "kicker": "DESK MINING / ROBINHOOD CHAIN"
+  },
+  "outro": {
+    "word": "NINE2FIVE",
+    "line": "Clock in.",
+    "url": "nine2five.studio"
+  },
+  "lines": [
+    {
+      "scene": "isogrid",
+      "say": "Nine to Five is a hedge fund office that runs on Robinhood Chain.",
+      "sub": "Nine2Five is a hedge fund office that runs on Robinhood Chain."
+    },
+    {
+      "scene": "seats",
+      "say": "Hold the token, and you can claim one of two hundred desks.",
+      "sub": "Hold $925, and you can claim one of 200 desks."
+    },
+    {
+      "scene": "cards",
+      "say": "Your graphics card decides how fast you mine.",
+      "sub": "Your graphics card decides how fast you mine."
+    },
+    {
+      "scene": "ladder",
+      "say": "Your desk level decides what you get paid in.",
+      "sub": "Your desk level decides what you get paid in."
+    },
+    {
+      "scene": "paidin",
+      "say": "And you are never paid in the token itself. Desks earn U S D G, ether, and tokenised stock.",
+      "sub": "And you are never paid in $925. Desks earn USDG, ETH and tokenised stock."
+    },
+    {
+      "scene": "pool",
+      "say": "It comes from a funded pool that releases five percent of its balance every day, split by the power on the floor.",
+      "sub": "It comes from a funded pool that releases 5% of its balance a day, split by the power on the floor."
+    },
+    {
+      "scene": "burn",
+      "say": "The office mints nothing. Every fee it takes is burned.",
+      "sub": "The office mints nothing. Every fee it takes is burned."
+    },
+    {
+      "scene": "wear",
+      "say": "Cards wear out. Neglect one and its output falls to a thirty five percent floor, so a desk needs attention, not just capital.",
+      "sub": "Cards wear out. Neglect one and its output falls to a 35% floor — a desk needs attention, not just capital."
+    },
+    {
+      "scene": "immutable",
+      "say": "No owner. No admin key. No upgrade path. What deploys is what runs.",
+      "sub": "No owner. No admin key. No upgrade path. What deploys is what runs."
+    }
+  ]
+}
