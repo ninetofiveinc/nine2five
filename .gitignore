@@ -36,3 +36,8 @@ secrets/
 # Rendered video: takes, frames and the encode. All of it is reproducible from video/ with
 # video/tts.ps1 and video/render.mjs, and none of it belongs in a git history.
 video/out/
+
+# The Piper neural voice: ~80 MB of binary and model, downloaded once. video/README.md has the two
+# URLs, and tts.ps1 falls back to a Windows SAPI voice when this is not here, so a fresh clone can
+# still render - it just will not sound like a person.
+video/.piper/

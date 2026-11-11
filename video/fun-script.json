@@ -1,0 +1,80 @@
+{
+  "_": "The fun cut: same protocol, game-trailer pacing. `say` goes to the voice, `sub` goes on screen - they differ wherever a ticker has to be spelled for the ear but written for the eye. Keep the lines short; the motion needs room between them or the pops stack up on each other.",
+  "voice": "en_US-amy-medium",
+  "fallbackVoice": "Microsoft Zira Desktop",
+  "rate": 0,
+  "_lengthScale": "Piper's speed: below 1 is quicker. A trailer wants a brisker read than the explainer, and at 1.0 this script leaves only a quarter second between scenes - the pops end up stacked on each other.",
+  "lengthScale": 0.94,
+  "target": 60,
+  "introSeconds": 4.5,
+  "outroSeconds": 4.6,
+  "out": "nine2five-fun",
+
+  "_art": "Inlined as data URIs at render time, so the page still needs no network. office0 is overwritten by video/grab-office.mjs - re-shoot it and the cut picks the new one up.",
+  "art": {
+    "office": "video/out/art/office0.png",
+    "logo": "public/logo.png",
+    "agent1": "public/characters/W_Suit.png",
+    "agent2": "public/characters/M_Casual_Hoodie.png",
+    "agent3": "public/characters/W_Casual.png",
+    "agent4": "public/characters/M_Suit.png"
+  },
+
+  "intro": {
+    "word": "NINE2FIVE",
+    "ticker": "$925",
+    "kicker": "DESK MINING / ROBINHOOD CHAIN"
+  },
+  "outro": {
+    "word": "NINE2FIVE",
+    "line": "Clock in.",
+    "url": "nine2five.studio"
+  },
+  "lines": [
+    {
+      "scene": "floor",
+      "say": "Welcome to Nine to Five. A hedge fund office, running on Robinhood Chain.",
+      "sub": "Welcome to Nine2Five — a hedge fund office running on Robinhood Chain."
+    },
+    {
+      "scene": "agent",
+      "say": "Build your agent. They work the shift.",
+      "sub": "Build your agent. They work the shift."
+    },
+    {
+      "scene": "seats",
+      "say": "Claim one of two hundred desks.",
+      "sub": "Claim one of 200 desks."
+    },
+    {
+      "scene": "cards",
+      "say": "Slot in a graphics card. Better card, more power.",
+      "sub": "Slot in a graphics card. Better card, more power."
+    },
+    {
+      "scene": "ladder",
+      "say": "Upgrade the desk. Five levels, five payouts.",
+      "sub": "Upgrade the desk. Five levels, five payouts."
+    },
+    {
+      "scene": "assets",
+      "say": "Ether, U S D G, and tokenised Microsoft, Apple and Nvidia.",
+      "sub": "ETH, USDG, and tokenised Microsoft, Apple and Nvidia."
+    },
+    {
+      "scene": "pool",
+      "say": "The pool pays out five percent of its balance, every single day.",
+      "sub": "The pool pays out 5% of its balance — every single day."
+    },
+    {
+      "scene": "wear",
+      "say": "But cards wear out. Neglect yours and it sinks to a thirty five percent floor.",
+      "sub": "But cards wear out. Neglect yours and it sinks to a 35% floor."
+    },
+    {
+      "scene": "immutable",
+      "say": "No owner. No admin key. Nobody rewrites the rules once you sit down.",
+      "sub": "No owner. No admin key. Nobody rewrites the rules once you sit down."
+    }
+  ]
+}

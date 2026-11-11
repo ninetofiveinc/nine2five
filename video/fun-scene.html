@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nine2Five fun cut frames</title>
+<!--
+  One frame of the game-style cut, drawn from a time in seconds.
+
+  Same contract as scene.html: fun-render.mjs injects window.TIMELINE, window.ART and the brand
+  @font-face rules, then calls renderFrame(t) once per frame and screenshots. Nothing animates by
+  itself - no CSS transitions, no requestAnimationFrame, no Date.now() - so the capture is
+  reproducible and the motion lands on the narration however slow the machine is.
+
+  This page also owns the sound. Every scene declares its own cues() next to its draw(), because the
+  scene is the only thing that knows when its chip lands or its stamp hits; fun-audio.mjs reads them
+  through window.audioCues(). Move a beat in draw() and the effect moves with it.
+
+  Dark, because this cut is the trailer rather than the explainer. The office art is real: a
+  screenshot of the running app and the actual character renders, both shown on cream panels - the
+  brand's own paper - which is also what keeps the dark-inked logo legible against a dark page.
+-->
+<style>
+  :root {
+    /* the trailer's own dark shell */
+    --bg: #0e0f13;
+    --bg-2: #15171d;
+    --panel: #191c24;
+    --line: rgba(255, 255, 255, .09);
+    --line-2: rgba(255, 255, 255, .17);
+    --text: #f4f1ea;
+    --muted: #949bab;
+    /* the brand, unchanged */
+    --paper: #ece4d6;
+    --paper-lit: #f6efe1;
+    --ink: #141414;
+    --gold: #ffc96b;
+    --amber: #ff9a3d;
+    --ember: #e0531f;
+    --lime: #a6f25d;
+    --red: #ff5f52;
+    --sans: 'Schibsted Grotesk', system-ui, sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Grid, glow and vignette: the arcade-cabinet backdrop everything else sits on. */
+  #bg {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(1100px 680px at 50% -8%, rgba(255, 154, 61, .20), transparent 68%),
+      linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 120px 120px,
+      linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 120px 120px,
+      var(--bg);
+  }
+  #vig {
+    position: absolute; inset: 0;
+    background: radial-gradient(130% 92% at 50% 42%, transparent 52%, rgba(0, 0, 0, .66));
+  }
+
+  /* --- persistent chrome ------------------------------------------------- */
+  .mark {
+    position: absolute; left: 70px; top: 54px;
+    display: flex; align-items: center; gap: 14px;
+    font-family: var(--mono); font-size: 19px; font-weight: 500; letter-spacing: .14em;
+  }
+  .mark i {
+    width: 13px; height: 13px; border-radius: 50%; display: block;
+    background: conic-gradient(from 200deg, var(--gold), var(--amber) 30%, var(--ember) 60%, var(--gold));
+    box-shadow: 0 0 14px rgba(255, 154, 61, .8);
+  }
+  .chip {
+    font-family: var(--mono); font-size: 15px; font-weight: 500; letter-spacing: .1em;
+    padding: 6px 12px; border: 1px solid var(--line-2); border-radius: 999px; color: var(--muted);
+    background: rgba(255, 255, 255, .04);
+  }
+  .meta {
+    position: absolute; right: 70px; top: 56px; text-align: right;
+    font-family: var(--mono); font-size: 15px; letter-spacing: .1em; color: var(--muted); line-height: 1.5;
+  }
+
+  /* --- the stage --------------------------------------------------------- */
+  #stage {
+    position: absolute; left: 0; right: 0; top: 128px; height: 700px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .wrap { width: 1600px; }
+
+  .eyebrow {
+    font-family: var(--mono); font-size: 17px; font-weight: 500;
+    letter-spacing: .24em; color: var(--amber);
+  }
+  .big { font-size: 78px; line-height: 1.04; font-weight: 600; letter-spacing: -.026em; }
+  .mid { font-size: 50px; line-height: 1.1; font-weight: 600; letter-spacing: -.018em; }
+  .num { font-family: var(--mono); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .word { display: inline-block; white-space: pre; }
+  /* Cream card: the brand's paper, used anywhere real app art has to read against the dark. */
+  .card {
+    background: linear-gradient(170deg, var(--paper-lit), var(--paper));
+    border-radius: 22px; color: var(--ink);
+    box-shadow: 0 22px 44px rgba(0, 0, 0, .5), inset 0 -3px 0 rgba(20, 20, 20, .09);
+  }
+
+  /* --- subtitles --------------------------------------------------------- */
+  #subs {
+    position: absolute; left: 0; right: 0; bottom: 58px; height: 140px;
+    display: flex; align-items: flex-start; justify-content: center;
+  }
+  #subtext {
+    max-width: 1500px; text-align: center;
+    padding: 16px 34px; border-radius: 18px;
+    background: rgba(10, 11, 14, .72); border: 1px solid var(--line);
+    font-size: 34px; line-height: 1.3; font-weight: 500; letter-spacing: -.008em;
+  }
+
+  /* --- the progress hairline --------------------------------------------- */
+  #bar { position: absolute; left: 0; bottom: 0; height: 4px;
+         background: linear-gradient(90deg, var(--ember), var(--amber), var(--gold)); }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="vig"></div>
+<div class="mark" id="mark"><i></i><span>NINE2FIVE</span><span class="chip">$925</span></div>
+<div class="meta" id="meta">ROBINHOOD CHAIN<br>CHAIN ID 4663</div>
+<div id="stage"><div class="wrap" id="wrap"></div></div>
+<div id="subs"><div id="subtext"></div></div>
+<div id="bar"></div>
+
+<script>
+// --- maths ------------------------------------------------------------------
+const cl = (x) => Math.min(1, Math.max(0, x));
+const seg = (t, a, b) => cl((t - a) / (b - a));
+const outC = (x) => 1 - Math.pow(1 - x, 3);
+const outQ = (x) => 1 - Math.pow(1 - x, 5);
+const inOut = (x) => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+/// Overshoot. This one easing is most of the difference between "a slide" and "a game".
+const back = (x, s = 1.9) => 1 + (s + 1) * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2);
+/// Progress of item i of n when the whole run takes `span` of the given progress.
+const stag = (p, i, n, span = .55) => {
+  const step = n > 1 ? (1 - span) / (n - 1) : 0;
+  return cl((p - i * step) / span);
+};
+const fmt = (x, d = 0) => x.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+/// Opacity and scale for something that bangs into place. Returns strings, ready for a style.
+const bang = (p) => {
+  const q = cl(p);
+  return { o: cl(q * 3.2).toFixed(3), s: (.55 + back(q) * .45).toFixed(4) };
+};
+/// Words rising into place, one after the next.
+const rise = (text, p, cls = '', span = .6) => {
+  const parts = text.split(' ');
+  return `<span class="${cls}">` + parts.map((w, i) => {
+    const q = outC(stag(p, i, parts.length, span));
+    return `<span class="word" style="opacity:${q.toFixed(3)};transform:translateY(${((1 - q) * 42).toFixed(2)}px)">${w}${i < parts.length - 1 ? ' ' : ''}</span>`;
+  }).join('') + '</span>';
+};
+/// The eyebrow every scene opens with, so there is always type moving before the art lands.
+const brow = (text, p) => `
+  <div class="eyebrow" style="opacity:${outC(cl(p * 1.6)).toFixed(3)};
+       transform:translateX(${((1 - outC(cl(p * 1.6))) * -26).toFixed(1)}px);margin-bottom:22px">${text}</div>`;
+/// Decorative glow. data-bleed keeps probe.mjs from reporting it as an overflow.
+const bloom = (grow, fade, colour = 'rgba(255,154,61,') => `
+  <div data-bleed style="position:absolute;left:50%;top:50%;width:${(300 + grow * 1180).toFixed(0)}px;
+       height:${(300 + grow * 1180).toFixed(0)}px;transform:translate(-50%,-50%);border-radius:50%;
+       background:radial-gradient(circle, ${colour}.42), ${colour}.14) 42%, transparent 70%);
+       opacity:${fade.toFixed(3)};filter:blur(40px)"></div>`;
+
+// --- scenes -----------------------------------------------------------------
+// Each scene is a draw(p) returning the stage HTML and a cues(line) returning its sound, both
+// reading the same constants so a change to the timing moves the picture and the effect together.
+// `at` turns a fraction of a scene into the absolute second the effect has to fire at.
+const at = (line, f) => line.start + f * (line.end - line.start);
+
+const SCENES = {
+  // The real app, shown as a product shot on a lit panel. Cropped to the building: the source is
+  // a 1920x1080 screenshot and this window is 1:1 pixels out of it, so nothing is resampled.
+  floor: {
+    draw(p) {
+      const b = bang(seg(p, .06, .5));
+      const chips = ['200 DESKS', '5 LEVELS', 'NO ADMIN KEY'];
+      const sweep = seg(p, .3, .72);
+      return `
+        <div style="position:relative;text-align:center">
+          ${brow('THE FLOOR / LIVE', p)}
+          <div style="position:relative;width:1240px;height:560px;margin:0 auto;border-radius:26px;
+                      opacity:${b.o};transform:scale(${b.s});
+                      border:1px solid var(--line-2);overflow:hidden;
+                      box-shadow:0 36px 90px rgba(0,0,0,.65), 0 0 0 10px rgba(255,154,61,.07);">
+            <div style="position:absolute;inset:0;background-image:url(${ART.office});
+                        background-size:1920px 1080px;background-position:-330px -265px"></div>
+            <div style="position:absolute;left:0;right:0;top:0;height:${(sweep * 560).toFixed(0)}px;
+                        background:linear-gradient(transparent,rgba(255,201,107,.18));
+                        border-bottom:2px solid rgba(255,201,107,${(.5 * (1 - sweep)).toFixed(3)})"></div>
+            <div style="position:absolute;left:22px;top:20px;display:flex;gap:10px;
+                        opacity:${outC(seg(p, .42, .62)).toFixed(3)}">
+              <span class="chip" style="background:rgba(10,11,14,.8);color:var(--lime);border-color:rgba(166,242,93,.45)">● LIVE</span>
+              <span class="chip" style="background:rgba(10,11,14,.8)">CHAIN 4663</span>
+            </div>
+          </div>
+          <div style="margin-top:26px;display:flex;justify-content:center;gap:14px">
+            ${chips.map((c, i) => {
+              const q = bang(stag(seg(p, .5, 1), i, chips.length, .6));
+              return `<span class="chip" style="font-size:17px;padding:9px 18px;color:var(--text);
+                       opacity:${q.o};transform:scale(${q.s})">${c}</span>`;
+            }).join('')}
+          </div>
+        </div>`;
+    },
+    cues: (l) => [
+      { at: at(l, .04), sfx: 'whoosh' },
+      { at: at(l, .3), sfx: 'click', v: 1.1 },
+      ...[0, 1, 2].map((i) => ({ at: at(l, .52 + i * .09), sfx: 'pop', v: .85 })),
+    ],
+  },
+
+  // Character select. The renders are the app's own, on cream so they read against the dark.
+  agent: {
+    draw(p) {
+      const people = [
+        ['SUIT', ART.agent1], ['HOODIE', ART.agent2], ['CASUAL', ART.agent3], ['FORMAL', ART.agent4],
+      ];
+      const PICK = 2;
+      const picked = seg(p, .62, .82);
+      return `
+        <div style="text-align:center">
+          ${brow('BUILD YOUR AGENT', p)}
+          <!-- Clearance for the picked card, which lifts, scales and grows an outline: without it
+               the card climbs straight through the eyebrow above it. -->
+          <div style="display:flex;justify-content:center;gap:28px;margin-top:34px">
+            ${people.map(([name, src], i) => {
+              const q = bang(stag(seg(p, .05, .68), i, people.length, .62));
+              const on = i === PICK ? outC(picked) : 0;
+              const lift = on * 22;
+              return `
+                <div class="card" style="width:268px;height:414px;position:relative;overflow:hidden;
+                     opacity:${q.o};transform:scale(${(+q.s * (1 + on * .05)).toFixed(4)}) translateY(${-lift}px);
+                     outline:${(3 * on).toFixed(1)}px solid var(--lime);outline-offset:${(3 * on).toFixed(1)}px">
+                  <img src="${src}" style="position:absolute;left:50%;top:22px;height:320px;
+                       transform:translateX(-50%);object-fit:contain">
+                  <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 0 16px;
+                              background:rgba(20,20,20,.07);font-family:var(--mono);font-size:17px;
+                              letter-spacing:.16em">${name}</div>
+                  <div style="position:absolute;left:50%;top:14px;transform:translateX(-50%) scale(${on.toFixed(3)});
+                              background:var(--lime);color:#15200a;font-family:var(--mono);font-size:14px;
+                              font-weight:600;letter-spacing:.14em;padding:6px 14px;border-radius:999px">YOURS</div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+    },
+    cues: (l) => [
+      ...[0, 1, 2, 3].map((i) => ({ at: at(l, .07 + i * .13), sfx: 'click', v: .9 })),
+      { at: at(l, .64), sfx: 'unlock' },
+    ],
+  },
+
+  // Two hundred desks filling up, which is the number itself made watchable.
+  seats: {
+    draw(p) {
+      const N = 200, COLS = 20, MINE = 87;
+      const fill = outQ(seg(p, .1, .82));
+      const taken = Math.round(fill * N);
+      const pips = [];
+      for (let i = 0; i < N; i++) {
+        // Scattered rather than left to right: a floor fills up in no particular order, and the
+        // scatter is a fixed hash so it is the same scatter every render.
+        const order = ((i * 73) % N) / N;
+        const on = order < fill;
+        const mine = i === MINE && p > .6;
+        pips.push(`<div style="width:44px;height:28px;border-radius:6px;
+          background:${mine ? 'var(--lime)' : on ? 'linear-gradient(160deg,var(--amber),var(--ember))' : 'var(--panel)'};
+          border:1px solid ${on || mine ? 'transparent' : 'var(--line)'};
+          transform:scale(${on || mine ? 1 : .82});
+          box-shadow:${mine ? '0 0 0 4px rgba(166,242,93,.3)' : 'none'}"></div>`);
+      }
+      return `
+        <div style="display:flex;align-items:center;gap:60px">
+          <div style="flex:0 0 440px;text-align:left">
+            ${brow('SEATING', p)}
+            <div class="num" style="font-size:132px;line-height:1;color:var(--amber)">${fmt(taken)}</div>
+            <div class="mid" style="margin-top:6px">desks</div>
+            <div style="margin-top:24px;font-family:var(--mono);font-size:18px;letter-spacing:.14em;color:var(--muted);
+                        opacity:${outC(seg(p, .55, .8)).toFixed(3)}">ONE EACH / FIRST COME</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(${COLS},44px);gap:9px">${pips.join('')}</div>
+        </div>`;
+    },
+    cues: (l) => [
+      ...Array.from({ length: 9 }, (_, i) => ({ at: at(l, .12 + i * .072), sfx: 'tick', v: .8 })),
+      { at: at(l, .62), sfx: 'coin' },
+    ],
+  },
+
+  // The real card table from mining.js, which is the table the contract pays against.
+  cards: {
+    draw(p) {
+      const CARDS = [
+        ['Ledger 4', 1000, 'ISSUED WITH THE DESK'],
+        ['Quant 8X', 1450, 'THE FLOOR STANDARD'],
+        ['Arbiter 16 Pro', 2100, 'REQUISITION REQUIRED'],
+      ];
+      const top = 2100;
+      return `
+        <div style="text-align:center">
+          ${brow('FIT A CARD', p)}
+          <div style="display:flex;justify-content:center;gap:34px">
+            ${CARDS.map(([name, power, tier], i) => {
+              const q = bang(stag(seg(p, .04, .62), i, CARDS.length, .6));
+              const grow = outC(stag(seg(p, .34, .96), i, CARDS.length, .62));
+              const best = i === 2;
+              return `
+                <div style="width:342px;padding:26px;border-radius:22px;text-align:left;
+                     background:${best ? 'linear-gradient(165deg,rgba(255,154,61,.16),rgba(224,83,31,.06))' : 'var(--panel)'};
+                     border:1px solid ${best ? 'rgba(255,154,61,.5)' : 'var(--line-2)'};
+                     opacity:${q.o};transform:scale(${q.s})">
+                  <div style="font-family:var(--mono);font-size:13px;letter-spacing:.14em;color:var(--muted)">${tier}</div>
+                  <div style="margin-top:12px;font-size:36px;font-weight:600;letter-spacing:-.02em">${name}</div>
+                  <div class="num" style="margin-top:18px;font-size:46px;color:${best ? 'var(--gold)' : 'var(--text)'}">
+                    ${fmt(Math.round(power * grow))}</div>
+                  <div style="font-family:var(--mono);font-size:14px;letter-spacing:.14em;color:var(--muted);margin-top:4px">POWER</div>
+                  <div style="margin-top:18px;height:12px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden">
+                    <div style="height:100%;width:${(power / top * grow * 100).toFixed(1)}%;border-radius:999px;
+                                background:linear-gradient(90deg,var(--ember),var(--gold))"></div>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+    },
+    cues: (l) => [
+      ...[0, 1, 2].map((i) => ({ at: at(l, .06 + i * .16), sfx: 'click' })),
+      { at: at(l, .56), sfx: 'whoosh', v: .7 },
+      { at: at(l, .74), sfx: 'pop', v: 1.1 },
+    ],
+  },
+
+  // The five desks, and the one asset each one unlocks. DESK_NAMES and TIER_ASSETS, verbatim.
+  ladder: {
+    draw(p) {
+      const ROWS = [
+        ['Hot desk', 'ETH + USDG'],
+        ['Single screen', 'MSFTx'],
+        ['Dual screen', 'AAPLx'],
+        ['Trading desk', 'NVDAx'],
+        ['Corner office', 'new listings first'],
+      ];
+      return `
+        <div style="text-align:center">
+          ${brow('UPGRADE THE DESK', p)}
+          <div style="display:flex;flex-direction:column;gap:14px;width:1240px;margin:0 auto">
+            ${ROWS.map(([name, asset], i) => {
+              const q = stag(seg(p, .04, .98), i, ROWS.length, .46);
+              const open = outC(q);
+              const b = bang(q);
+              return `
+                <div style="display:flex;align-items:center;gap:22px;padding:16px 26px;border-radius:16px;
+                     background:${open > .5 ? 'linear-gradient(90deg,rgba(255,154,61,.16),rgba(255,154,61,.02))' : 'var(--panel)'};
+                     border:1px solid ${open > .5 ? 'rgba(255,154,61,.42)' : 'var(--line)'};
+                     opacity:${b.o};transform:translateX(${((1 - open) * -40).toFixed(1)}px)">
+                  <div class="num" style="width:54px;height:54px;border-radius:12px;flex:0 0 auto;
+                       display:flex;align-items:center;justify-content:center;font-size:26px;
+                       background:${open > .5 ? 'linear-gradient(150deg,var(--amber),var(--ember))' : 'rgba(255,255,255,.06)'};
+                       color:${open > .5 ? '#1a1004' : 'var(--muted)'}">${i + 1}</div>
+                  <div style="flex:1;text-align:left;font-size:30px;font-weight:600;letter-spacing:-.016em">${name}</div>
+                  <div style="font-family:var(--mono);font-size:24px;letter-spacing:.06em;
+                       color:${open > .5 ? 'var(--gold)' : 'var(--muted)'};opacity:${open.toFixed(3)}">${asset}</div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+    },
+    cues: (l) => Array.from({ length: 5 }, (_, i) => ({ at: at(l, .06 + i * .17), sfx: 'unlock', v: .75 })),
+  },
+
+  // What a desk is actually paid in - and the one thing it is never paid in.
+  assets: {
+    draw(p) {
+      const A = [['ETH', 'ether'], ['USDG', 'dollars'], ['MSFTx', 'Microsoft'], ['AAPLx', 'Apple'], ['NVDAx', 'Nvidia']];
+      return `
+        <div style="text-align:center">
+          ${brow('PAID IN', p)}
+          <div style="display:flex;justify-content:center;gap:26px">
+            ${A.map(([t, name], i) => {
+              const q = stag(seg(p, .04, .8), i, A.length, .5);
+              const b = bang(q);
+              // Dropped in from above rather than faded up: things that fall have weight.
+              const drop = (1 - outC(cl(q))) * -90;
+              return `
+                <div style="width:250px;padding:30px 18px;border-radius:20px;background:var(--panel);
+                     border:1px solid var(--line-2);opacity:${b.o};
+                     transform:translateY(${drop.toFixed(1)}px) scale(${b.s})">
+                  <div class="num" style="font-size:40px;color:var(--gold)">${t}</div>
+                  <div style="margin-top:10px;font-size:20px;color:var(--muted)">${name}</div>
+                </div>`;
+            }).join('')}
+          </div>
+          <div style="margin-top:34px;opacity:${outC(seg(p, .72, .94)).toFixed(3)};
+                      font-family:var(--mono);font-size:21px;letter-spacing:.16em;color:var(--muted)">
+            NEVER IN <s style="color:var(--red)">$925</s>
+          </div>
+        </div>`;
+    },
+    cues: (l) => [
+      ...Array.from({ length: 5 }, (_, i) => ({ at: at(l, .07 + i * .13), sfx: 'pop' })),
+      { at: at(l, .76), sfx: 'swipe' },
+    ],
+  },
+
+  // Five percent of the balance, every day, split by the power on the floor.
+  pool: {
+    draw(p) {
+      const cut = seg(p, .3, .72);
+      const coins = 7;
+      const fill = outC(seg(p, .06, .42));
+      const b = bang(seg(p, .02, .34));
+      return `
+        <div style="text-align:center">
+          <!-- The label gets out of the way as the payout leaves, because the payout flies straight
+               through where it sits and it has already said what it had to say. -->
+          <div class="eyebrow" style="margin-bottom:22px;opacity:${(outC(cl(p * 1.6)) * (1 - cut * .95)).toFixed(3)}">THE REWARD POOL</div>
+          <!-- The slice and the coins live OUTSIDE the bar, not in it: the bar has to clip its own
+               fill, and anything that leaves the pool has to be allowed to leave the frame of it. -->
+          <div style="position:relative;width:1300px;height:120px;margin:0 auto;
+                      opacity:${b.o};transform:scale(${b.s})">
+            <div style="position:absolute;inset:0;border-radius:20px;background:var(--panel);
+                        border:1px solid var(--line-2);overflow:hidden">
+              <div style="position:absolute;left:0;top:0;bottom:0;width:${(fill * 100).toFixed(1)}%;
+                          background:linear-gradient(90deg,var(--ember),var(--amber) 55%,var(--gold))"></div>
+            </div>
+            <div style="position:absolute;left:0;top:0;height:100%;width:5%;
+                        background:linear-gradient(160deg,var(--gold),var(--amber));
+                        border-radius:${(8 + cut * 16).toFixed(0)}px;
+                        transform:translate(${(cut * 300).toFixed(0)}px,${(-cut * 126).toFixed(0)}px)
+                                   rotate(${(cut * 14).toFixed(1)}deg) scale(${(1 - cut * .22).toFixed(3)});
+                        box-shadow:0 18px 44px rgba(255,201,107,.5);
+                        opacity:${(fill * (1 - cl(seg(p, .74, .94)) * .85)).toFixed(3)}"></div>
+            ${Array.from({ length: coins }, (_, i) => {
+              const q = outC(stag(seg(p, .42, 1), i, coins, .55));
+              const dx = 150 + i * 92;
+              const dy = -54 - (i % 3) * 38;
+              const arc = Math.sin(cl(q) * Math.PI) * 44;   // thrown, not slid
+              return `<div data-bleed style="position:absolute;left:62px;top:48px;width:24px;height:24px;
+                border-radius:50%;background:radial-gradient(circle at 35% 32%,var(--gold),var(--ember));
+                box-shadow:0 0 16px rgba(255,201,107,.55);
+                transform:translate(${(q * dx).toFixed(0)}px,${(q * dy - arc).toFixed(0)}px) scale(${(.55 + q * .5).toFixed(2)});
+                opacity:${(cl(q * 5) * (1 - cl(seg(q, .72, 1)))).toFixed(3)}"></div>`;
+            }).join('')}
+          </div>
+          <div style="margin-top:52px;display:flex;align-items:center;justify-content:center;gap:28px">
+            <div class="num" style="font-size:118px;line-height:1;color:var(--gold);
+                 opacity:${bang(seg(p, .34, .6)).o};transform:scale(${bang(seg(p, .34, .6)).s})">5%</div>
+            <div style="text-align:left;opacity:${outC(seg(p, .5, .74)).toFixed(3)}">
+              <div class="mid">every day</div>
+              <div style="margin-top:6px;font-family:var(--mono);font-size:18px;letter-spacing:.13em;color:var(--muted)">
+                SPLIT BY POWER ON THE FLOOR</div>
+            </div>
+          </div>
+        </div>`;
+    },
+    cues: (l) => [
+      { at: at(l, .3), sfx: 'whoosh' },
+      ...Array.from({ length: 4 }, (_, i) => ({ at: at(l, .44 + i * .08), sfx: 'coin', v: .55 })),
+      { at: at(l, .8), sfx: 'sparkle', v: .8 },
+    ],
+  },
+
+  // The bad-news beat, and the only one. A bar falling to the floor it cannot fall through.
+  wear: {
+    draw(p) {
+      const fall = inOut(seg(p, .18, .74));
+      const pct = 100 - fall * 65;
+      const warn = seg(p, .3, .5) * (1 - seg(p, .82, 1));
+      const low = fall > .72;
+      const o = outC(cl(p * 1.6));
+      // Label and figure share one row rather than the figure floating over the scene: it has to
+      // read against the bar it describes, and it was colliding with the chrome up there.
+      const b = bang(seg(p, 0, .3));
+      return `
+        <div style="width:1200px;margin:0 auto;opacity:${b.o};transform:scale(${b.s})">
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:20px">
+            <div class="eyebrow" style="opacity:${o.toFixed(3)};transform:translateX(${((1 - o) * -26).toFixed(1)}px)">CONDITION</div>
+            <div class="num" style="font-size:80px;line-height:.86;color:${low ? 'var(--red)' : 'var(--gold)'}">${pct.toFixed(0)}%</div>
+          </div>
+          <div style="position:relative;height:132px;border-radius:20px;background:var(--panel);
+                      border:1px solid var(--line-2);overflow:hidden">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:${pct.toFixed(1)}%;
+                        background:linear-gradient(90deg,${low ? 'var(--red),#ff8a66' : 'var(--ember),var(--gold)'})"></div>
+            <div style="position:absolute;left:35%;top:0;bottom:0;width:3px;background:var(--lime)"></div>
+          </div>
+          <div style="position:relative;height:34px">
+            <div style="position:absolute;left:35%;top:12px;transform:translateX(-50%);
+                        font-family:var(--mono);font-size:19px;letter-spacing:.13em;color:var(--lime);
+                        opacity:${outC(seg(p, .4, .62)).toFixed(3)}">35% FLOOR</div>
+          </div>
+          <div style="margin-top:48px;text-align:center;font-size:34px;font-weight:600;letter-spacing:-.016em;
+                      color:var(--red);opacity:${warn.toFixed(3)}">⚠ Cards wear out. Refurbish them.</div>
+        </div>`;
+    },
+    cues: (l) => [
+      { at: at(l, .2), sfx: 'swipe' },
+      ...Array.from({ length: 5 }, (_, i) => ({ at: at(l, .26 + i * .08), sfx: 'tick', v: .55 })),
+      { at: at(l, .62), sfx: 'alert' },
+    ],
+  },
+
+  // Three stamps, because the point is that none of it can be taken back.
+  immutable: {
+    draw(p) {
+      const S = ['NO OWNER', 'NO ADMIN KEY', 'NO UPGRADE PATH'];
+      return `
+        <div style="text-align:center">
+          ${brow('WHAT DEPLOYS IS WHAT RUNS', p)}
+          <div style="display:flex;justify-content:center;gap:40px;margin-top:10px">
+            ${S.map((s, i) => {
+              const q = cl(stag(seg(p, .05, .9), i, S.length, .4));
+              // Slammed down from above and over-rotated, then settling: a rubber stamp, not a fade.
+              const e = back(q, 2.6);
+              return `
+                <div style="width:420px;padding:44px 16px;border-radius:18px;
+                     border:4px solid var(--ember);color:var(--ember);
+                     font-size:36px;font-weight:700;letter-spacing:-.01em;
+                     opacity:${cl(q * 4).toFixed(3)};
+                     transform:scale(${(2.1 - e * 1.1).toFixed(3)}) rotate(${((1 - e) * -13).toFixed(1)}deg);
+                     box-shadow:0 0 ${(40 * q).toFixed(0)}px rgba(224,83,31,.3)">${s}</div>`;
+            }).join('')}
+          </div>
+        </div>`;
+    },
+    cues: (l) => [0, 1, 2].map((i) => ({ at: at(l, .09 + i * .2), sfx: 'stamp' })),
+  },
+};
+
+// --- the ends ---------------------------------------------------------------
+// The logo on its own cream plate. The mark is dark ink, so on a dark page it needs paper under it
+// rather than a filter over it - and a plate is what a game would put a logo on anyway.
+function intro(p, T) {
+  const plate = bang(seg(p, .04, .46));
+  const word = T.intro.word.split('');
+  const flash = (1 - seg(p, .34, .52)) * seg(p, .3, .36);
+  return `
+    <div style="text-align:center;position:relative">
+      ${bloom(inOut(cl(p * 1.3)), outC(cl(p * 2.6)) * (1 - cl(seg(p, .8, 1)) * .45))}
+      <div class="card" style="position:relative;display:inline-flex;align-items:center;justify-content:center;
+           width:600px;height:396px;border-radius:38px;opacity:${plate.o};
+           transform:scale(${plate.s}) rotate(${((1 - outC(seg(p, .04, .46))) * -5).toFixed(2)}deg)">
+        <!-- 420px is the asset's own width. Upscaling it magnifies the keying halo left over from
+             the JPEG the mark was cut out of, which reads as grain around every edge. -->
+        <img src="${ART.logo}" style="width:420px;height:auto">
+      </div>
+      <div data-bleed style="position:absolute;left:50%;top:50%;width:780px;height:540px;transform:translate(-50%,-50%);
+           background:#fff;border-radius:40px;opacity:${(flash * .5).toFixed(3)};filter:blur(20px)"></div>
+      <div style="position:relative;margin-top:36px;font-size:96px;font-weight:700;letter-spacing:-.04em;line-height:1">
+        ${word.map((ch, i) => {
+          const q = outC(stag(seg(p, .42, .9), i, word.length, .5));
+          return `<span class="word" style="opacity:${q.toFixed(3)};
+                        transform:translateY(${((1 - q) * 54).toFixed(1)}px)">${ch}</span>`;
+        }).join('')}
+      </div>
+      <div style="position:relative;margin-top:24px;display:flex;justify-content:center;gap:16px;align-items:center;
+                  opacity:${outC(seg(p, .72, .96)).toFixed(3)}">
+        <span class="chip" style="font-size:19px;padding:9px 18px;color:var(--gold);border-color:rgba(255,201,107,.5)">${T.intro.ticker}</span>
+        <span style="font-family:var(--mono);font-size:19px;letter-spacing:.22em;color:var(--muted)">${T.intro.kicker}</span>
+      </div>
+    </div>`;
+}
+
+function outro(p, T) {
+  const plate = bang(seg(p, .02, .4));
+  return `
+    <div style="text-align:center;position:relative">
+      ${bloom(inOut(cl(p * .9)), outC(cl(p * 2.2)))}
+      <div class="card" style="position:relative;display:inline-flex;align-items:center;justify-content:center;
+           width:540px;height:356px;border-radius:34px;opacity:${plate.o};transform:scale(${plate.s})">
+        <img src="${ART.logo}" style="width:380px;height:auto">
+      </div>
+      <div style="position:relative;margin-top:34px;font-size:64px;font-weight:700;letter-spacing:-.024em;
+                  opacity:${outC(seg(p, .22, .5)).toFixed(3)};
+                  transform:translateY(${((1 - outC(seg(p, .22, .5))) * 30).toFixed(1)}px)">${T.outro.line}</div>
+      <div style="position:relative;margin-top:28px;font-family:var(--mono);font-size:30px;letter-spacing:.14em;
+                  color:var(--amber);opacity:${outC(seg(p, .42, .7)).toFixed(3)}">${T.outro.url}</div>
+    </div>`;
+}
+
+// --- the sound --------------------------------------------------------------
+// fun-audio.mjs calls this. Scene beats come from each scene's own cues(); the ends are here
+// because the ends are here.
+window.audioCues = function (T) {
+  const out = [
+    { at: .05, sfx: 'whoosh' },
+    { at: T.intro.end * .32, sfx: 'boom' },
+    { at: T.intro.end * .45, sfx: 'sparkle', v: .7 },
+    { at: T.intro.end * .78, sfx: 'coin', v: .7 },
+  ];
+  for (const l of T.lines) {
+    const s = SCENES[l.scene];
+    if (!s) throw new Error(`no scene called ${l.scene}`);
+    out.push(...s.cues(l));
+  }
+  out.push(
+    { at: T.outro.start + .06, sfx: 'boom' },
+    { at: T.outro.start + .5, sfx: 'sparkle' },
+    { at: T.outro.start + 1.25, sfx: 'coin' },
+  );
+  return out.sort((a, b) => a.at - b.at);
+};
+
+// --- the frame --------------------------------------------------------------
+window.renderFrame = function (t) {
+  const T = window.TIMELINE;
+  const wrap = document.getElementById('wrap');
+
+  // Chrome stays out of the way of both logo plates.
+  const chrome = outC(seg(t, T.intro.end - .4, T.intro.end + .6)) * (1 - seg(t, T.outro.start - .3, T.outro.start + .3));
+  document.getElementById('mark').style.opacity = chrome.toFixed(3);
+  document.getElementById('meta').style.opacity = (chrome * .9).toFixed(3);
+
+  if (t < T.intro.end) {
+    wrap.innerHTML = intro(seg(t, 0, T.intro.end), T);
+  } else if (t >= T.outro.start) {
+    wrap.innerHTML = outro(seg(t, T.outro.start, T.total), T);
+  } else {
+    let line = T.lines[0];
+    for (const l of T.lines) if (t >= l.start) line = l;
+    wrap.innerHTML = SCENES[line.scene].draw(seg(t, line.start, line.end), line);
+  }
+
+  // Subtitles follow the voice, not the scene: they appear with the first word and clear in the gap.
+  const live = T.lines.find((l) => t >= l.vo && t <= l.voEnd + .12);
+  const sub = document.getElementById('subtext');
+  if (live) {
+    sub.innerHTML = live.sub;
+    sub.style.opacity = outC(seg(t, live.vo, live.vo + .16)).toFixed(3);
+  } else {
+    sub.style.opacity = '0';
+  }
+
+  document.getElementById('bar').style.width = `${(t / T.total * 1920).toFixed(1)}px`;
+};
+</script>
+</body>
+</html>

@@ -14,7 +14,8 @@ export const FPS = 30;
 export const CHROME = { executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe' };
 
 // Fixed ends, so the derived value is the breath between sentences. If the narration ever grows
-// enough to squeeze it below GAP_MIN the ends give way instead of the pacing.
+// enough to squeeze it below GAP_MIN the ends give way instead of the pacing. A cut whose logo
+// animation needs longer than this overrides them in its own script.json.
 const INTRO = 2.8;
 const OUTRO = 3.6;
 const GAP_MIN = 0.12;
@@ -23,9 +24,12 @@ export const VO_LEAD = 0.35;   // the outro word lands before the voice says it
 /// Tolerates a byte order mark, which is what Windows PowerShell leaves on a file it writes.
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8').replace(/^﻿/, ''));
 
-export function buildTimeline() {
-  const script = readJson(join(ROOT, 'video/script.json'));
-  const durations = readJson(join(OUT, 'durations.json')).map((d) => d.seconds);
+/// `variant` is the filename prefix of a cut: '' is the original, 'fun-' is the game-style one.
+/// Everything a cut owns - script, takes, scene page, encode - is named with it, so two cuts can
+/// live in one video/out without either overwriting the other's takes.
+export function buildTimeline(variant = '') {
+  const script = readJson(join(ROOT, `video/${variant}script.json`));
+  const durations = readJson(join(OUT, `${variant}durations.json`)).map((d) => d.seconds);
 
   if (durations.length !== script.lines.length + 1) {
     throw new Error(`${durations.length} takes for ${script.lines.length} lines plus the outro - re-run video/tts.ps1`);
@@ -37,8 +41,8 @@ export function buildTimeline() {
   const spoken = voice.reduce((a, b) => a + b, 0);
   const gaps = voice.length;   // one after each line, the last leading into the outro
 
-  let intro = INTRO;
-  let outro = OUTRO;
+  let intro = script.introSeconds ?? INTRO;
+  let outro = script.outroSeconds ?? OUTRO;
   let gap = (total - outro - spoken - intro) / gaps;
   if (gap < GAP_MIN) {
     // Give the ends back until the sentences can breathe.
