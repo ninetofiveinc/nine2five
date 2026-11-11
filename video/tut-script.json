@@ -1,0 +1,79 @@
+{
+  "_": "The tutorial cut: how to actually play, in eight steps, each one beside a photograph of the real panel that does it. `say` goes to the voice, `sub` goes on screen - they differ wherever a ticker has to be spelled for the ear but written for the eye. Every `scene` name here is a key in the STEPS table in tut-scene.html.",
+  "voice": "en_US-amy-medium",
+  "fallbackVoice": "Microsoft Zira Desktop",
+  "rate": 0,
+  "_lengthScale": "A touch slower than the trailer: this one is instructions, and a viewer is reading a panel at the same time as listening. Below 1 is still quicker than Piper's default.",
+  "lengthScale": 0.97,
+  "_target": "84, not 80. The narration measures 67.2s, and at 80 that leaves 0.65s between steps - enough for a trailer, not enough to finish reading three bullet points and look at a photograph. 84 buys a full second of hold on every panel.",
+  "target": 84,
+  "introSeconds": 4.5,
+  "outroSeconds": 4.6,
+  "out": "nine2five-tutorial",
+
+  "_art": "All but the logo are photographs of the running app, written by video/grab-ui.mjs and video/grab-office.mjs. Re-shoot them and this cut picks the new ones up with no change here.",
+  "art": {
+    "logo": "public/logo.png",
+    "office": "video/out/art/office0.png",
+    "connect": "video/out/art/ui-connect.png",
+    "build": "video/out/art/ui-build.png",
+    "hud": "video/out/art/ui-hud.png",
+    "desk": "video/out/art/ui-desk.png",
+    "card": "video/out/art/ui-card.png",
+    "wear": "video/out/art/ui-wear.png",
+    "holdings": "video/out/art/ui-holdings.png"
+  },
+
+  "intro": {
+    "word": "NINE2FIVE",
+    "ticker": "$925",
+    "kicker": "HOW TO PLAY / EIGHT STEPS"
+  },
+  "outro": {
+    "word": "NINE2FIVE",
+    "line": "Clock in.",
+    "url": "nine2five.studio"
+  },
+  "lines": [
+    {
+      "scene": "connect",
+      "say": "First, open Nine to Five and connect your wallet. One wallet gets one desk, and holding a million nine two five is what qualifies you.",
+      "sub": "Open Nine2Five and connect your wallet. One wallet, one desk — and 1,000,000 $925 qualifies you."
+    },
+    {
+      "scene": "build",
+      "say": "Pick your character, choose a skin tone, and type the nickname the whole floor will know you by.",
+      "sub": "Pick your character, choose a skin tone, and type the nickname the floor will know you by."
+    },
+    {
+      "scene": "enter",
+      "say": "Hit enter the office. That signature claims your desk, one of only two hundred, and your agent starts its shift.",
+      "sub": "Hit Enter the office. That signature claims your desk — one of only 200 — and your agent starts its shift."
+    },
+    {
+      "scene": "panel",
+      "say": "Everything you own lives behind my agent, in the top right corner. Your desk, your card, your condition, your earnings.",
+      "sub": "Everything you own lives behind My agent, top right. Your desk, your card, your condition, your earnings."
+    },
+    {
+      "scene": "upgrade",
+      "say": "Upgrade the desk when you are ready. There are five levels, and every one of them unlocks another asset you get paid in.",
+      "sub": "Upgrade the desk when you're ready. Five levels, and each one unlocks another asset you get paid in."
+    },
+    {
+      "scene": "card",
+      "say": "Fit a faster graphics card. Power decides your slice of every payout, but the quicker cards wear your desk down harder.",
+      "sub": "Fit a faster graphics card. Power decides your slice of every payout — but quicker cards wear the desk harder."
+    },
+    {
+      "scene": "wear",
+      "say": "Condition drops a little every epoch. Refurbish before it sinks, and the panel tells you how many epochs it takes to pay back.",
+      "sub": "Condition drops every epoch. Refurbish before it sinks — the panel quotes the payback in epochs."
+    },
+    {
+      "scene": "pull",
+      "say": "Then take what you mined. Real stock and real ether, paid into your wallet. Never in nine two five.",
+      "sub": "Then take what you mined. Real stock and real ETH, paid into your wallet — never in $925."
+    }
+  ]
+}

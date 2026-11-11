@@ -1,6 +1,7 @@
-// The music and the sound effects for the fun cut, rendered to one WAV.
+// The music and the sound effects for a cut, rendered to one WAV.
 //
-//   node video/fun-audio.mjs
+//   node video/audio.mjs --variant fun     # the trailer
+//   node video/audio.mjs --variant tut     # the tutorial
 //
 // Synthesised, not sampled: there is no music file to licence, nothing to clear, and the whole bed
 // is reproducible from this file. It is rendered through an OfflineAudioContext inside the same
@@ -11,21 +12,25 @@
 // Offline, not realtime: an OfflineAudioContext computes faster than it plays and, more to the
 // point, computes the *same* thing every run. The noise is seeded for the same reason.
 //
-// The effects are not placed from a list kept here. fun-scene.html owns the beats - it is the thing
-// that knows when a chip lands or a stamp hits - and exports them through window.audioCues(). Audio
-// and picture therefore cannot drift apart: both read the one timeline, and the page that draws the
-// hit is the page that asks for the sound.
+// The effects are not placed from a list kept here. The cut's scene page owns the beats - it is the
+// thing that knows when a chip lands or a stamp hits - and exports them through window.audioCues().
+// Audio and picture therefore cannot drift apart: both read the one timeline, and the page that
+// draws the hit is the page that asks for the sound.
 import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildTimeline, ROOT, OUT, CHROME } from './timeline.mjs';
 
-const { timeline } = buildTimeline('fun-');
+const vi = process.argv.indexOf('--variant');
+if (vi < 0) throw new Error('which cut? node video/audio.mjs --variant fun|tut');
+const V = `${process.argv[vi + 1]}-`;
+
+const { timeline } = buildTimeline(V);
 
 const browser = await chromium.launch(CHROME);
 const page = await browser.newPage();
-await page.goto(pathToFileURL(join(ROOT, 'video/fun-scene.html')).href);
+await page.goto(pathToFileURL(join(ROOT, `video/${V}scene.html`)).href);
 
 const cues = await page.evaluate((t) => window.audioCues(t), timeline);
 console.log(`${cues.length} effect cues from the scene page`);
@@ -33,7 +38,7 @@ console.log(`${cues.length} effect cues from the scene page`);
 const b64 = await page.evaluate(render, { total: timeline.total, cues, timeline });
 await browser.close();
 
-const wav = join(OUT, 'fun-audio.wav');
+const wav = join(OUT, `${V}audio.wav`);
 writeFileSync(wav, Buffer.from(b64, 'base64'));
 console.log(`${wav}  ${(Buffer.from(b64, 'base64').length / 1024 / 1024).toFixed(1)} MB`);
 
@@ -301,7 +306,7 @@ function render({ total, cues, timeline }) {
   let placed = 0;
   for (const { at, sfx, v = 1 } of cues) {
     const f = SFX[sfx];
-    if (!f) throw new Error(`fun-scene.html asked for an effect that does not exist: ${sfx}`);
+    if (!f) throw new Error(`the scene page asked for an effect that does not exist: ${sfx}`);
     if (at < total) { f(at, v); placed++; }
   }
 

@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nine2Five tutorial cut frames</title>
+<!--
+  One frame of the tutorial cut, drawn from a time in seconds.
+
+  Same contract as the other two scene pages: render.mjs injects window.TIMELINE, window.ART and the
+  brand @font-face rules, then calls renderFrame(t) once per frame and screenshots. Nothing animates
+  by itself - no CSS transitions, no requestAnimationFrame, no Date.now() - so the capture is
+  reproducible and the motion lands on the narration however slow the machine is.
+
+  This page also owns its sound, through window.audioCues(), which audio.mjs reads.
+
+  Every step is the same frame: a photograph of the real panel on the left, what it does on the
+  right. They are therefore one draw() over a table rather than eight hand-built scenes - the only
+  things that differ are the picture, the words, and where the ring goes. The shell below is the fun
+  cut's, deliberately: the two are meant to look like one series, and a shared stylesheet would have
+  to be linked, which a file:// page cannot always be trusted to load.
+-->
+<style>
+  :root {
+    --bg: #0e0f13;
+    --panel: #191c24;
+    --line: rgba(255, 255, 255, .09);
+    --line-2: rgba(255, 255, 255, .17);
+    --text: #f4f1ea;
+    --muted: #949bab;
+    --paper: #ece4d6;
+    --paper-lit: #f6efe1;
+    --ink: #141414;
+    --gold: #ffc96b;
+    --amber: #ff9a3d;
+    --ember: #e0531f;
+    --lime: #a6f25d;
+    --sans: 'Schibsted Grotesk', system-ui, sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  #bg {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(1100px 680px at 50% -8%, rgba(255, 154, 61, .20), transparent 68%),
+      linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 120px 120px,
+      linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 120px 120px,
+      var(--bg);
+  }
+  #vig {
+    position: absolute; inset: 0;
+    background: radial-gradient(130% 92% at 50% 42%, transparent 52%, rgba(0, 0, 0, .66));
+  }
+
+  /* --- persistent chrome ------------------------------------------------- */
+  .mark {
+    position: absolute; left: 70px; top: 54px;
+    display: flex; align-items: center; gap: 14px;
+    font-family: var(--mono); font-size: 19px; font-weight: 500; letter-spacing: .14em;
+  }
+  .mark i {
+    width: 13px; height: 13px; border-radius: 50%; display: block;
+    background: conic-gradient(from 200deg, var(--gold), var(--amber) 30%, var(--ember) 60%, var(--gold));
+    box-shadow: 0 0 14px rgba(255, 154, 61, .8);
+  }
+  .chip {
+    font-family: var(--mono); font-size: 15px; font-weight: 500; letter-spacing: .1em;
+    padding: 6px 12px; border: 1px solid var(--line-2); border-radius: 999px; color: var(--muted);
+    background: rgba(255, 255, 255, .04);
+  }
+  .meta {
+    position: absolute; right: 70px; top: 56px; text-align: right;
+    font-family: var(--mono); font-size: 15px; letter-spacing: .1em; color: var(--muted); line-height: 1.5;
+  }
+
+  /* --- the stage --------------------------------------------------------- */
+  #stage {
+    position: absolute; left: 0; right: 0; top: 122px; height: 712px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .wrap { width: 1620px; }
+  .num { font-family: var(--mono); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .word { display: inline-block; white-space: pre; }
+  .card {
+    background: linear-gradient(170deg, var(--paper-lit), var(--paper));
+    border-radius: 22px; color: var(--ink);
+    box-shadow: 0 22px 44px rgba(0, 0, 0, .5), inset 0 -3px 0 rgba(20, 20, 20, .09);
+  }
+
+  /* The photograph sits on its own lit panel, the way a product shot would. Its box is fixed at
+     900x600 for every step so the right-hand column never moves between steps - a tutorial where
+     the text jumps around each time the picture changes shape is unreadable. */
+  .shotbox {
+    flex: 0 0 900px; height: 600px; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 26px; border: 1px solid var(--line-2);
+    background: radial-gradient(120% 120% at 50% 0%, #22262f, #14161c);
+    box-shadow: 0 36px 90px rgba(0, 0, 0, .65), 0 0 0 10px rgba(255, 154, 61, .06);
+  }
+  /* Shrink-wrapped around the picture, and the ring's positioning context. The ring is placed as a
+     percentage of the control it points at, which only means anything against the photograph - put
+     it against the 900x600 panel instead and it lands wherever the letterboxing happens to put it.
+     No overflow:hidden, because the ring's glow and its burst are meant to leave the picture. */
+  .shot { position: relative; display: inline-flex; border-radius: 14px; }
+  .shot img { display: block; border-radius: 14px; }
+
+  /* --- subtitles --------------------------------------------------------- */
+  #subs {
+    position: absolute; left: 0; right: 0; bottom: 58px; height: 140px;
+    display: flex; align-items: flex-start; justify-content: center;
+  }
+  #subtext {
+    max-width: 1500px; text-align: center;
+    padding: 16px 34px; border-radius: 18px;
+    background: rgba(10, 11, 14, .72); border: 1px solid var(--line);
+    font-size: 34px; line-height: 1.3; font-weight: 500; letter-spacing: -.008em;
+  }
+
+  #bar { position: absolute; left: 0; bottom: 0; height: 4px;
+         background: linear-gradient(90deg, var(--ember), var(--amber), var(--gold)); }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="vig"></div>
+<div class="mark" id="mark"><i></i><span>NINE2FIVE</span><span class="chip">HOW TO PLAY</span></div>
+<div class="meta" id="meta">ROBINHOOD CHAIN<br>CHAIN ID 4663</div>
+<div id="stage"><div class="wrap" id="wrap"></div></div>
+<div id="subs"><div id="subtext"></div></div>
+<div id="bar"></div>
+
+<script>
+// --- maths ------------------------------------------------------------------
+const cl = (x) => Math.min(1, Math.max(0, x));
+const seg = (t, a, b) => cl((t - a) / (b - a));
+const outC = (x) => 1 - Math.pow(1 - x, 3);
+const inOut = (x) => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+/// Overshoot. This one easing is most of the difference between "a slide" and "a game".
+const back = (x, s = 1.9) => 1 + (s + 1) * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2);
+const stag = (p, i, n, span = .55) => {
+  const step = n > 1 ? (1 - span) / (n - 1) : 0;
+  return cl((p - i * step) / span);
+};
+const bang = (p) => {
+  const q = cl(p);
+  return { o: cl(q * 3.2).toFixed(3), s: (.55 + back(q) * .45).toFixed(4) };
+};
+const rise = (text, p, span = .6) => {
+  const parts = text.split(' ');
+  return parts.map((w, i) => {
+    const q = outC(stag(p, i, parts.length, span));
+    return `<span class="word" style="opacity:${q.toFixed(3)};transform:translateY(${((1 - q) * 40).toFixed(2)}px)">${w}${i < parts.length - 1 ? ' ' : ''}</span>`;
+  }).join('');
+};
+const bloom = (grow, fade, colour = 'rgba(255,154,61,') => `
+  <div data-bleed style="position:absolute;left:50%;top:50%;width:${(300 + grow * 1180).toFixed(0)}px;
+       height:${(300 + grow * 1180).toFixed(0)}px;transform:translate(-50%,-50%);border-radius:50%;
+       background:radial-gradient(circle, ${colour}.42), ${colour}.14) 42%, transparent 70%);
+       opacity:${fade.toFixed(3)};filter:blur(40px)"></div>`;
+
+// --- the eight steps --------------------------------------------------------
+// art   the key in the script's art map, inlined as a data URI by the renderer
+// w     displayed width in CSS pixels. The grabs are taken at deviceScaleFactor 2, so a shot drawn
+//       at its own pixel width is twice the size it is in the app and comfortably readable here.
+// crop  for the office shot only: a 900x600 window cut out of the 1920x1080 frame at 1:1, which
+//       keeps the model crisp instead of resampling the whole screen down into the panel.
+// hot   [x%, y%] of the picture, where the ring lands - the control this step tells you to press.
+//       Steps that teach a result rather than a click leave it out.
+// sfx   the sound of that press.
+const STEPS = {
+  connect: {
+    title: 'Connect your wallet', art: 'connect', w: 840, hot: [50, 75], sfx: 'click',
+    points: ['One wallet, one desk', 'Hold 1,000,000 $925 to qualify', 'Nothing deposited, nothing locked'],
+  },
+  build: {
+    title: 'Build your agent', art: 'build', w: 880, hot: [81, 91], sfx: 'unlock',
+    points: ['Twelve characters', 'Six skin tones', 'A nickname of 2 to 16 characters'],
+  },
+  enter: {
+    title: 'Claim your desk', art: 'office', crop: [-530, -275], sfx: 'stamp',
+    points: ['200 desks on the floor', 'First come, one each', 'The desk is yours, on chain'],
+  },
+  panel: {
+    title: 'Open My agent', art: 'hud', w: 880, hot: [94, 50], sfx: 'pop',
+    points: ['Desk, card and condition', 'Earnings and the reward pool', 'One panel, every lever'],
+  },
+  upgrade: {
+    title: 'Upgrade the desk', art: 'desk', w: 804, hot: [50, 78], sfx: 'unlock',
+    points: ['Five levels to climb', 'Each one unlocks another asset', 'Paid in $925, burned outright'],
+  },
+  // The only portrait panel, so it is sized by height rather than width: 804x1012 scaled to clear
+  // the 600px box it sits in.
+  card: {
+    title: 'Fit a better card', art: 'card', w: 453, hot: [50, 94], sfx: 'click',
+    points: ['Ledger 4, Quant 8X, Arbiter 16 Pro', 'Up to 2.10 GH/s of power', 'Faster cards wear the desk faster'],
+  },
+  // Named `wear` because audio.mjs looks for that scene to pull the lead out of the music: this is
+  // the one warning in the piece, and it should not play under a cheerful arpeggio.
+  wear: {
+    title: 'Refurbish the desk', art: 'wear', w: 804, hot: [50, 63], sfx: 'alert',
+    points: ['Condition falls every epoch', 'It can never fall below 35%', 'The panel quotes the payback'],
+  },
+  pull: {
+    title: 'Take what you mined', art: 'holdings', w: 804, sfx: 'coin',
+    points: ['ETH, USDG and tokenised stock', 'Claimed to your wallet', 'Never paid in $925'],
+  },
+};
+const ORDER = Object.keys(STEPS);
+
+/// The ring that says "press this". It arrives over-sized and contracts onto the control, throws one
+/// expanding burst at the moment of the press, then breathes - all driven from p, never from a clock.
+function ring([x, y], p) {
+  const land = seg(p, .40, .58);
+  if (land <= 0) return '';
+  const e = outC(land);
+  const size = 108 - e * 42;
+  const breathe = land >= 1 ? Math.sin((p - .58) * 13) * 4 : 0;
+  const burst = seg(p, .56, .86);
+  return `
+    <div data-bleed style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%);
+         width:${(size + breathe).toFixed(1)}px;height:${(size + breathe).toFixed(1)}px;border-radius:50%;
+         border:4px solid var(--lime);opacity:${(e * .95).toFixed(3)};
+         box-shadow:0 0 24px rgba(166,242,93,.55), inset 0 0 20px rgba(166,242,93,.25)"></div>
+    ${burst > 0 && burst < 1 ? `
+    <div data-bleed style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%);
+         width:${(66 + burst * 150).toFixed(0)}px;height:${(66 + burst * 150).toFixed(0)}px;border-radius:50%;
+         border:3px solid var(--lime);opacity:${((1 - burst) * .75).toFixed(3)}"></div>` : ''}`;
+}
+
+/// One step. `n` is its place in the run, which is the only thing the table does not carry.
+function drawStep(p, key, n) {
+  const s = STEPS[key];
+  const b = bang(seg(p, .04, .42));
+  const sweep = seg(p, .12, .52);
+  const hot = s.hot ? ring(s.hot, p) : '';
+  const pic = s.crop
+    ? `<div class="shot" style="width:840px;height:540px;border-radius:20px;background-image:url(${ART[s.art]});
+            background-size:1920px 1080px;background-position:${s.crop[0]}px ${s.crop[1]}px">${hot}</div>`
+    : `<div class="shot"><img src="${ART[s.art]}" style="width:${s.w}px">${hot}</div>`;
+
+  return `
+    <div style="display:flex;align-items:center;gap:60px">
+      <div class="shotbox" style="opacity:${b.o};transform:scale(${b.s})">
+        ${pic}
+        <!-- The sweep rides over the picture rather than under it: it is the frame arriving, and a
+             wipe that the photograph covers up is a wipe nobody sees. -->
+        <div data-bleed style="position:absolute;left:0;right:0;top:0;height:${(sweep * 600).toFixed(0)}px;
+             border-radius:26px 26px 0 0;
+             background:linear-gradient(transparent,rgba(255,201,107,.16));
+             border-bottom:2px solid rgba(255,201,107,${(.55 * (1 - sweep)).toFixed(3)})"></div>
+      </div>
+
+      <div style="flex:1;text-align:left">
+        <div style="display:flex;align-items:center;gap:20px;margin-bottom:26px">
+          <div class="num" style="width:96px;height:96px;border-radius:24px;flex:0 0 auto;
+               display:flex;align-items:center;justify-content:center;font-size:46px;color:#1a1004;
+               background:linear-gradient(150deg,var(--amber),var(--ember));
+               box-shadow:0 14px 30px rgba(224,83,31,.4);
+               opacity:${bang(seg(p, 0, .24)).o};transform:scale(${bang(seg(p, 0, .24)).s})">
+            ${String(n).padStart(2, '0')}</div>
+          <span class="chip" style="font-size:17px;padding:9px 18px;color:var(--amber);
+                border-color:rgba(255,154,61,.45);
+                opacity:${outC(seg(p, .1, .3)).toFixed(3)}">STEP ${n} / ${ORDER.length}</span>
+        </div>
+
+        <div style="font-size:62px;line-height:1.06;font-weight:600;letter-spacing:-.024em">
+          ${rise(s.title, seg(p, .1, .62))}</div>
+
+        <div style="margin-top:34px;display:flex;flex-direction:column;gap:18px">
+          ${s.points.map((t, i) => {
+            const q = stag(seg(p, .3, 1), i, s.points.length, .5);
+            const e = outC(q);
+            return `
+              <div style="display:flex;align-items:center;gap:16px;font-size:28px;color:var(--text);
+                   opacity:${cl(q * 3).toFixed(3)};transform:translateX(${((1 - e) * -32).toFixed(1)}px)">
+                <i style="width:14px;height:14px;flex:0 0 auto;border-radius:4px;background:var(--lime);
+                     transform:scale(${bang(q).s});box-shadow:0 0 14px rgba(166,242,93,.5)"></i>
+                <span>${t}</span>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>
+    </div>`;
+}
+
+/// Each step's sound, derived from the same fractions its draw() uses, so moving a beat in the
+/// picture moves the effect with it. `at` turns a fraction of a scene into an absolute second.
+const at = (line, f) => line.start + f * (line.end - line.start);
+const stepCues = (l) => {
+  const s = STEPS[l.scene];
+  return [
+    { at: at(l, .05), sfx: 'whoosh' },
+    { at: at(l, .08), sfx: 'tick', v: .8 },
+    ...s.points.map((_, i) => ({ at: at(l, .33 + i * .14), sfx: 'pop', v: .8 })),
+    // The press lands on the burst in ring(), or - for a step that teaches a result - where the
+    // press would have been, so every step still has a beat at the same place.
+    { at: at(l, .56), sfx: s.sfx },
+  ];
+};
+
+// --- the ends ---------------------------------------------------------------
+// The logo on its own cream plate. The mark is dark ink, so on a dark page it needs paper under it
+// rather than a filter over it - and a plate is what a game would put a logo on anyway.
+function intro(p, T) {
+  const plate = bang(seg(p, .04, .46));
+  const word = T.intro.word.split('');
+  const flash = (1 - seg(p, .34, .52)) * seg(p, .3, .36);
+  return `
+    <div style="text-align:center;position:relative">
+      ${bloom(inOut(cl(p * 1.3)), outC(cl(p * 2.6)) * (1 - cl(seg(p, .8, 1)) * .45))}
+      <div class="card" style="position:relative;display:inline-flex;align-items:center;justify-content:center;
+           width:600px;height:396px;border-radius:38px;opacity:${plate.o};
+           transform:scale(${plate.s}) rotate(${((1 - outC(seg(p, .04, .46))) * -5).toFixed(2)}deg)">
+        <!-- 420px is the asset's own width. Upscaling it magnifies the keying halo left over from
+             the JPEG the mark was cut out of, which reads as grain around every edge. -->
+        <img src="${ART.logo}" style="width:420px;height:auto">
+      </div>
+      <div data-bleed style="position:absolute;left:50%;top:50%;width:780px;height:540px;transform:translate(-50%,-50%);
+           background:#fff;border-radius:40px;opacity:${(flash * .5).toFixed(3)};filter:blur(20px)"></div>
+      <div style="position:relative;margin-top:36px;font-size:96px;font-weight:700;letter-spacing:-.04em;line-height:1">
+        ${word.map((ch, i) => {
+          const q = outC(stag(seg(p, .42, .9), i, word.length, .5));
+          return `<span class="word" style="opacity:${q.toFixed(3)};
+                        transform:translateY(${((1 - q) * 54).toFixed(1)}px)">${ch}</span>`;
+        }).join('')}
+      </div>
+      <div style="position:relative;margin-top:24px;display:flex;justify-content:center;gap:16px;align-items:center;
+                  opacity:${outC(seg(p, .72, .96)).toFixed(3)}">
+        <span class="chip" style="font-size:19px;padding:9px 18px;color:var(--gold);border-color:rgba(255,201,107,.5)">${T.intro.ticker}</span>
+        <span style="font-family:var(--mono);font-size:19px;letter-spacing:.22em;color:var(--muted)">${T.intro.kicker}</span>
+      </div>
+    </div>`;
+}
+
+function outro(p, T) {
+  const plate = bang(seg(p, .02, .4));
+  return `
+    <div style="text-align:center;position:relative">
+      ${bloom(inOut(cl(p * .9)), outC(cl(p * 2.2)))}
+      <div class="card" style="position:relative;display:inline-flex;align-items:center;justify-content:center;
+           width:540px;height:356px;border-radius:34px;opacity:${plate.o};transform:scale(${plate.s})">
+        <img src="${ART.logo}" style="width:380px;height:auto">
+      </div>
+      <div style="position:relative;margin-top:34px;font-size:64px;font-weight:700;letter-spacing:-.024em;
+                  opacity:${outC(seg(p, .22, .5)).toFixed(3)};
+                  transform:translateY(${((1 - outC(seg(p, .22, .5))) * 30).toFixed(1)}px)">${T.outro.line}</div>
+      <div style="position:relative;margin-top:28px;font-family:var(--mono);font-size:30px;letter-spacing:.14em;
+                  color:var(--amber);opacity:${outC(seg(p, .42, .7)).toFixed(3)}">${T.outro.url}</div>
+    </div>`;
+}
+
+// --- the sound --------------------------------------------------------------
+window.audioCues = function (T) {
+  const out = [
+    { at: .05, sfx: 'whoosh' },
+    { at: T.intro.end * .32, sfx: 'boom' },
+    { at: T.intro.end * .45, sfx: 'sparkle', v: .7 },
+    { at: T.intro.end * .78, sfx: 'coin', v: .7 },
+  ];
+  for (const l of T.lines) {
+    if (!STEPS[l.scene]) throw new Error(`no step called ${l.scene}`);
+    out.push(...stepCues(l));
+  }
+  out.push(
+    { at: T.outro.start + .06, sfx: 'boom' },
+    { at: T.outro.start + .5, sfx: 'sparkle' },
+    { at: T.outro.start + 1.25, sfx: 'coin' },
+  );
+  return out.sort((a, b) => a.at - b.at);
+};
+
+// --- the frame --------------------------------------------------------------
+window.renderFrame = function (t) {
+  const T = window.TIMELINE;
+  const wrap = document.getElementById('wrap');
+
+  const chrome = outC(seg(t, T.intro.end - .4, T.intro.end + .6)) * (1 - seg(t, T.outro.start - .3, T.outro.start + .3));
+  document.getElementById('mark').style.opacity = chrome.toFixed(3);
+  document.getElementById('meta').style.opacity = (chrome * .9).toFixed(3);
+
+  if (t < T.intro.end) {
+    wrap.innerHTML = intro(seg(t, 0, T.intro.end), T);
+  } else if (t >= T.outro.start) {
+    wrap.innerHTML = outro(seg(t, T.outro.start, T.total), T);
+  } else {
+    let line = T.lines[0];
+    let n = 1;
+    T.lines.forEach((l, i) => { if (t >= l.start) { line = l; n = i + 1; } });
+    wrap.innerHTML = drawStep(seg(t, line.start, line.end), line.scene, n);
+  }
+
+  // Subtitles follow the voice, not the scene: they appear with the first word and clear in the gap.
+  const live = T.lines.find((l) => t >= l.vo && t <= l.voEnd + .12);
+  const sub = document.getElementById('subtext');
+  if (live) {
+    sub.innerHTML = live.sub;
+    sub.style.opacity = outC(seg(t, live.vo, live.vo + .16)).toFixed(3);
+  } else {
+    sub.style.opacity = '0';
+  }
+
+  document.getElementById('bar').style.width = `${(t / T.total * 1920).toFixed(1)}px`;
+};
+</script>
+</body>
+</html>

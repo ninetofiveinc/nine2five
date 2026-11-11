@@ -5,7 +5,7 @@
 //   node video/render.mjs                # then - this
 //
 //   .\video\tts.ps1 -Variant fun         # the game-style cut instead
-//   node video/fun-audio.mjs             # its music and effects
+//   node video/audio.mjs --variant fun   # its music and effects
 //   node video/render.mjs --variant fun
 //
 // Frames are captured one at a time with the page's clock driven by hand rather than recorded in
@@ -22,8 +22,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildTimeline, ROOT, OUT, FPS, VO_LEAD, CHROME } from './timeline.mjs';
 
-// A cut is a filename prefix. '' is the original explainer, 'fun-' the game-style one; everything
-// each cut owns is named with it so the two can share video/out without colliding.
+// A cut is a filename prefix. '' is the original explainer, 'fun-' the game-style one, 'tut-' the
+// tutorial; everything each cut owns is named with it so they can share video/out without colliding.
 const vi = process.argv.indexOf('--variant');
 const V = vi > 0 ? `${process.argv[vi + 1]}-` : '';
 

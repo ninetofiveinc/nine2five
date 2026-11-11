@@ -78,6 +78,9 @@ export function createCreator(cast) {
   const nick = $('.gate__nick'), nickErr = $('.gate__nickErr'), connectErr = $('.gate__err');
   const go = $('.gate__go'), cancel = $('.gate__cancel');
   const stage = createTurntable($('.gate__canvas'));
+  // Same hook the profile panel carries: the preview turns by itself, so a headless shot of it
+  // catches whatever angle it happened to be at - usually the back of someone's head.
+  if (new URLSearchParams(location.search).has('dbg')) window.__faceGate = (a = 0) => stage.face(a);
   const loader = new GLTFLoader();
   const cache = new Map();
   const tones = SKIN_TONES.filter((t) => t.hex !== null);

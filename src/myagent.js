@@ -396,7 +396,7 @@ export function createMyAgent({ onEdit, onFind } = {}) {
     // Speed is quoted at this desk's own level, because that is the figure the player actually gets.
     parts.cardSpec.innerHTML = [
       ['Rated speed', hashrate(shown.power)],
-      ['Against fitted', `${(shown.power / fitted.power).toFixed(2)}Ã—`],
+      ['Against fitted', `${(shown.power / fitted.power).toFixed(2)}×`],
       ['Core clock', `${money(shown.clock)} MHz`],
       ['Memory', shown.memory],
       ['Bandwidth', `${shown.bandwidth} GB/s`],

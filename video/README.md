@@ -1,12 +1,13 @@
 # The videos
 
-Two cuts of the same protocol, one minute each, 1920×1080 at 30fps. English narration, English
-subtitles burned into the picture and shipped again as a sidecar `.srt`.
+Three cuts of the same protocol, 1920×1080 at 30fps. English narration, English subtitles burned
+into the picture and shipped again as a sidecar `.srt`.
 
-| Cut | Files | What it is |
-| --- | --- | --- |
-| **explainer** | `script.json`, `scene.html` | Light, paper, typographic. Says what the protocol does. |
-| **fun** | `fun-script.json`, `fun-scene.html`, `fun-audio.mjs` | Dark, game-trailer. Logo intro and outro, real app art, music and sound effects. |
+| Cut | Length | Files | What it is |
+| --- | --- | --- | --- |
+| **explainer** | 60s | `script.json`, `scene.html` | Light, paper, typographic. Says what the protocol does. |
+| **fun** | 60s | `fun-script.json`, `fun-scene.html` | Dark, game-trailer. Logo intro and outro, real app art, music and sound effects. |
+| **tut** | 84s | `tut-script.json`, `tut-scene.html` | How to play, in eight steps. Each step is a photograph of the real panel beside what it does. |
 
 ```powershell
 # the explainer
@@ -15,23 +16,31 @@ node video/probe.mjs
 node video/render.mjs
 
 # the fun cut
-npm run dev                          # only for the office shots, and only when re-shooting them
+npm run dev                          # only when re-shooting the app; the art is kept on disk
 node video/grab-office.mjs
 .\video\tts.ps1 -Variant fun
-node video/fun-audio.mjs             # music and effects -> fun-audio.wav
+node video/audio.mjs --variant fun   # music and effects -> fun-audio.wav
 node video/probe.mjs --variant fun
 node video/render.mjs --variant fun
+
+# the tutorial
+npm run dev
+node video/grab-ui.mjs               # the eight panels -> out/art/ui-*.png
+.\video\tts.ps1 -Variant tut
+node video/audio.mjs --variant tut
+node video/probe.mjs --variant tut
+node video/render.mjs --variant tut
 ```
 
 Everything lands in `video/out/` (gitignored). A cut's files are all prefixed with its variant, so
-the two never overwrite each other's takes.
+no two ever overwrite each other's takes.
 
 | File | What |
 | --- | --- |
-| `nine2five-fun.mp4` | the video, subtitles burned in |
-| `nine2five-fun.srt` | the same subtitles as a sidecar, for YouTube and the like |
-| `fun-voice.wav` / `fun-audio.wav` / `fun-mix.wav` | narration, the bed, and the two mixed |
-| `fun-timeline.json` | what the encode actually used, for debugging a mis-timed scene |
+| `nine2five-tutorial.mp4` | the video, subtitles burned in |
+| `nine2five-tutorial.srt` | the same subtitles as a sidecar, for YouTube and the like |
+| `tut-voice.wav` / `tut-audio.wav` / `tut-mix.wav` | narration, the bed, and the two mixed |
+| `tut-timeline.json` | what the encode actually used, for debugging a mis-timed scene |
 
 ## How it is put together
 
@@ -49,6 +58,17 @@ produces the same file as a fast one, and the motion lands on the word it belong
 **Offline.** The brand faces are pulled out of `landing/nine2five.html`, which already carries them
 base64-inlined from the single-file build. Any art named in a script's `art` map is inlined the same
 way. Nothing is fetched at render time.
+
+**The app is photographed, never redrawn.** `grab-office.mjs` shoots the floor and `grab-ui.mjs`
+shoots the eight panels the tutorial teaches, both against the running dev server. They are element
+screenshots at `deviceScaleFactor` 2, so a panel drawn at its own pixel width in the video is twice
+the size it is in the app and comfortably readable at 1080p. A mock-up would drift from the product
+the first time a button changed; these go stale visibly, and re-shooting is one command.
+
+`grab-ui.mjs` measures as well as photographs: anything sticking out of the element being shot is
+reported, because a row that runs past the crop edge arrives in the video guillotined. It found two
+real bugs in the app the first time it ran — a spec grid built on `1fr` instead of `minmax(0, 1fr)`,
+which pushed its right column out of the panel, and a `×` that had been double-encoded to `Ã—`.
 
 ### The voice
 
@@ -91,13 +111,20 @@ second between scenes, which stacks the sound effects on top of each other.
 still render something. This machine has Microsoft Zira Desktop (female) and Microsoft David Desktop
 (male). They are audibly a 2005 speech engine; `tts.ps1` warns when it falls back to one.
 
-### The sound of the fun cut
+### The sound
 
-`fun-audio.mjs` synthesises the music and every effect through an `OfflineAudioContext` in the same
-headless Chrome that draws the frames. There is no music file to licence and nothing to clear, the
-noise is seeded so two renders give the same wave, and the whole bed is about two hundred lines.
+`audio.mjs` synthesises the music and every effect through an `OfflineAudioContext` in the same
+headless Chrome that draws the frames. There is no music file to licence and nothing to clear, and
+the whole bed is about two hundred lines. Both the fun cut and the tutorial run through it; the
+`--variant` picks which scene page to ask.
 
-The effects are **not** listed in that file. `fun-scene.html` owns them: each scene declares its
+The noise is seeded, with the same mulberry32 `agents.js` uses, so the bed is the same bed every
+time — but the renders are **not byte-identical**. Two runs of the unchanged file differ, and
+subtracting one from the other leaves a residual at −91 dB, which is one 16-bit LSB: float rounding
+landing either side of a boundary on the way to PCM. Same wave, different hash. Do not check these
+WAVs against a checksum.
+
+The effects are **not** listed in that file. The scene page owns them: each scene declares its
 `cues()` next to its `draw()`, because the scene is the only thing that knows when its chip lands or
 its stamp hits, and `window.audioCues()` hands the list over. Move a beat in `draw()` and the sound
 moves with it — they cannot drift apart.
@@ -114,9 +141,16 @@ of her way that it stops being music.
 - **The look of one scene** — the `SCENES` map in the cut's scene page. Each scene is a `draw(p)`
   taking a progress from 0 to 1 and returning HTML. `node video/probe.mjs --variant fun 32.6`
   renders just that moment.
+- **A tutorial step** — the `STEPS` table in `tut-scene.html`, which is the whole cut: the eight
+  steps share one `drawStep()`, and all that differs between them is the picture, the words, and
+  `hot`, the point on the photograph the ring lands on as a percentage of the picture itself. Add a
+  step by adding a row there and a line to `tut-script.json` with the same `scene` name.
 - **The office shot** — `node video/grab-office.mjs` photographs the running app and writes three
   frames a few seconds apart, because the agents walk between them. Point `art.office` at whichever
   one you like.
+- **A panel shot** — `node video/grab-ui.mjs`. If a panel moves in the app, re-run it and the
+  tutorial picks the new picture up with no change to the script; if a *control* moves within its
+  panel, the `hot` percentage for that step has to move with it.
 - **The length** — `target` in the script, with `introSeconds` and `outroSeconds` for the ends. If
   the narration will not fit, the render says so and names the overflow rather than cropping.
 
