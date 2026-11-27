@@ -8,7 +8,7 @@ The token has no price until it launches, so treat those columns as a ratio exer
 
 ## 1. The funding model
 
-**Decided.** $200 a week into the stock pool, paid in **USDG**, topped up by hand. The dev transfers
+**Decided.** $200 a week into the stock pool, paid in **USDC**, topped up by hand. The dev transfers
 it and allocates it; nothing about the split is enforced on chain, and nothing needs to be.
 
 | Leg | Share | Per week | Per day |
@@ -17,9 +17,9 @@ it and allocates it; nothing about the split is enforced on chain, and nothing n
 | Sales | 30% | $60.00 | $8.57 |
 | Creator fee | 20% | $40.00 | $5.71 |
 
-USDG is listed in `StockDrop` at tier 1, so the top-up can be handed out the day it lands and the
+USDC is listed in `StockDrop` at tier 1, so the top-up can be handed out the day it lands and the
 lowest desk on the floor is always eligible for it. Higher tiers are funded by buying the stock
-tokens separately — also by hand.
+tokens separately — also by hand, and not yet possible on Elysium, where tiers 2 to 5 are empty.
 
 Because the whole thing is manual, the split above is an accounting intention, not a mechanism. The
 only number the protocol can see is the balance that arrives.
@@ -30,7 +30,7 @@ It is what players spend on upgrades and cards, arriving as $925 at `treasury` �
 120 $925 an upgrade and 240 a card, roughly $10 and $20, a desk that levels to the cap and fits a
 card has put about $60 in, half of which burns and half of which lands here.
 
-It arrives as $925 and the pool pays out in USDG and stock tokens, so somebody has to sell it. That
+It arrives as $925 and the pool pays out in USDC and stock tokens, so somebody has to sell it. That
 is a manual step like the rest of the funding, and it is the one place the loop depends on a person
 rather than a contract.
 
@@ -140,16 +140,25 @@ If that $60/week is 10% of all creator fees, then:
 total creator fee = $600/week = $85.71/day
 ```
 
-Pons takes roughly 1% of a trade with ~70% to the creator, so ~0.7% of volume:
+Montra takes 1% of a trade at its default tier, and the creator's share of that is quoted as
+**0.6% of volume**:
 
 ```
-volume needed = $85.71 / 0.007 ≈ $12,245 per day
+volume needed = $85.71 / 0.006 ≈ $14,285 per day
 ```
 
-**That is the number to test the whole model against.** $12k/day of $925 volume is unremarkable for
-a token anyone is trading and unreachable for one nobody is. Check the Pons V2 fee parameters on
-chain before relying on the 1% / 70% figures — coverage of them conflicts and some of it describes
-V1.
+**That is the number to test the whole model against.** $14k/day of $925 volume is unremarkable for
+a token anyone is trading and unreachable for one nobody is. The old Pons figure was ~0.7%, needing
+$12,245 — so the move to Montra costs this model about 17% more volume for the same pool. That is a
+changed figure, not a broken leg.
+
+Two caveats before relying on it. The 0.6% is from **third-party documentation**; Montra's own page
+returned HTTP 429 and has never been read, so confirm it at the source. And it is quoted only for
+the default 1% tier — Montra also offers 2%, 3%, 5% and 10%, and nothing says the creator's share
+scales proportionally.
+
+One thing genuinely improves: the fee accrues in **HYPE**, which is tier 1 in `StockDrop`. The Pons
+plan had to sell the fee into a stablecoin before it could enter the pool. This one does not.
 
 Worth noting what the other 90% of the fee is for. At $85.71/day the stream is ten times what this
 pool needs, so the pool is the small claim on it — that is a comfortable place to be, not a tight one.
@@ -210,13 +219,13 @@ can make both ways.
 
 ## 7. Converting the top-up — decided
 
-The USDG is **not** converted on arrival. What the floor needs depends on the levels actually
+The USDC is **not** converted on arrival. What the floor needs depends on the levels actually
 sitting at the desks, and that moves; buying a tier nobody has reached yet is money parked in the
 wrong token.
 
 `conversionPlan()` in `tools/publish-drops.mjs` works it out and the publisher prints it every run.
 A desk contributes its rated power evenly across every asset its level opens, which is the expected
-demand rather than any one epoch's draw — stable enough to buy against. USDG is itself tier 1, so
+demand rather than any one epoch's draw — stable enough to buy against. USDC is itself tier 1, so
 its share of the plan is simply what stays as it arrived.
 
 A floor of level-1 desks asks for nothing but tier 1, and the higher tiers only start drawing budget

@@ -1,7 +1,7 @@
 // Put money into the reward pool.
 //
-//   node tools/fund-pool.mjs usdg 200     # 200 USDG
-//   node tools/fund-pool.mjs eth 0.05     # 0.05 ETH
+//   node tools/fund-pool.mjs usdc 200     # 200 USDC
+//   node tools/fund-pool.mjs hype 0.05    # 0.05 HYPE, the native currency
 //   node tools/fund-pool.mjs 0xabc.. 12   # any asset already in the catalogue
 //
 // StockDrop creates nothing - it divides what is inside it, and the publisher hands out only what is
@@ -17,9 +17,9 @@
 import { readFileSync } from 'node:fs';
 import { createPublicClient, createWalletClient, erc20Abi, formatUnits, getAddress, http, isAddress, parseAbi, parseEther, parseUnits, zeroAddress } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { rh, ADDRESS, explore } from '../src/chain.js';
+import { elysium, ADDRESS, explore } from '../src/chain.js';
 
-const USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
+const USDC = '0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65';
 const fundAbi = parseAbi([
   'function fund(address asset, uint256 amount) payable',
   'function allowed(address asset) view returns (bool)',
@@ -28,7 +28,7 @@ const fundAbi = parseAbi([
 const die = (msg) => { console.error(msg); process.exit(1); };
 
 const [which, amountArg] = process.argv.slice(2);
-if (!which || !amountArg) die('usage: node tools/fund-pool.mjs <usdg|eth|0xasset> <amount>');
+if (!which || !amountArg) die('usage: node tools/fund-pool.mjs <usdc|hype|0xasset> <amount>');
 
 // --- inputs -------------------------------------------------------------------------------------
 const env = Object.fromEntries(
@@ -48,16 +48,16 @@ if (ADDRESS.drops === zeroAddress) {
   die('src/chain.js has no drops address - deploy, then run node tools/record-deploy.mjs.');
 }
 
-const asset = which.toLowerCase() === 'eth' ? zeroAddress
-  : which.toLowerCase() === 'usdg' ? USDG
+const asset = which.toLowerCase() === 'hype' ? zeroAddress
+  : which.toLowerCase() === 'usdc' ? USDC
   : isAddress(which) ? getAddress(which)
   : die(`Not an asset: ${which}`);
 
 // --- clients ------------------------------------------------------------------------------------
-const transport = http(env.RH_RPC || undefined);
-const publicClient = createPublicClient({ chain: rh, transport });
+const transport = http(env.ELYSIUM_RPC || undefined);
+const publicClient = createPublicClient({ chain: elysium, transport });
 const account = privateKeyToAccount(key);
-const wallet = createWalletClient({ account, chain: rh, transport });
+const wallet = createWalletClient({ account, chain: elysium, transport });
 
 const send = async (label, request) => {
   const hash = await wallet.writeContract(request);
@@ -76,16 +76,17 @@ if (!allowed) die(`${asset} is not in the catalogue - the owner must call setAss
 console.log(`pool    ${ADDRESS.drops}`);
 console.log(`funder  ${account.address}`);
 
-// --- ETH ----------------------------------------------------------------------------------------
+// --- native HYPE --------------------------------------------------------------------------------
+// parseEther is right here despite the name: HYPE has 18 decimals, so it is the same conversion.
 if (asset === zeroAddress) {
   const value = parseEther(amountArg);
-  console.log(`sending ${amountArg} ETH\n`);
+  console.log(`sending ${amountArg} HYPE\n`);
   await send('fund', {
     address: ADDRESS.drops, abi: fundAbi, functionName: 'fund', args: [asset, value], value,
   });
 } else {
   // --- ERC20 ------------------------------------------------------------------------------------
-  // Decimals are read rather than assumed: USDG is 6, most tokenised stocks are 18, and getting it
+  // Decimals are read rather than assumed: USDC is 6, most tokenised stocks are 18, and getting it
   // wrong by a factor of a trillion is a one-way mistake.
   const [decimals, symbol, balance] = await Promise.all([
     publicClient.readContract({ address: asset, abi: erc20Abi, functionName: 'decimals' }),

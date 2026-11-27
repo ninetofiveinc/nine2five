@@ -1,13 +1,32 @@
 # Moving Nine2Five to Elysium
 
 Elysium is Kinetiq's L2 on Hyperliquid: an Arbitrum Orbit chain that settles to HyperEVM, with HYPE
-as gas. Mainnet opened 9 November 2026. This file is what has to change, what must not, and what is
+as gas. Mainnet opened 9 November 2026. This file is what had to change, what must not, and what is
 still unanswered. Written against the docs as read on 27 November 2026 — check anything marked
 **OPEN** before you spend gas on it.
 
+## Status: the code move is done, straight to mainnet
+
+**Applied 28 November 2026.** Testnet was skipped by decision, so chain 99901 is the only target in
+the tree — there is no testnet configuration to fall back to. Every item in §2 is done and the
+`npm run check` suite and `forge test` pass against it. What remains is in §3, and §3.1 is not a
+detail: **the upgrade ladder above level 1 ships with nothing behind it.**
+
+Three things were verified against the live chain rather than taken from the docs:
+
+| Checked | Result |
+| --- | --- |
+| `rpc.elysium.kinetiq.xyz` reachable, chain id | **99901**, answering at block 11,732,520 |
+| USDC `0xb47c…0B65` symbol and decimals | **USDC, 6 decimals** — the same width USDG had, so no amount arithmetic changed anywhere |
+| Gas price | `eth_gasPrice` **0.5 gwei**; forge quoted 1.0 gwei |
+| `forge script` dry run against live 99901 | **4,674,043 gas, 0.0047 HYPE** — down from 4,858,758, since the constructor now registers two assets instead of five |
+
+The WHYPE address from HyperEVM (`0x5555…5555`) has **no bytecode on Elysium**. Nothing needs it —
+tier 1 uses native HYPE as `address(0)` — but do not assume HyperEVM addresses carry over.
+
 ## The short version
 
-The contracts are already portable. The economics are not.
+The contracts were already portable. The economics are not.
 
 `Nine2Five.sol` and `StockDrop.sol` take the token and the asset catalogue as constructor arguments
 and hardcode neither, so neither contract contains a single Robinhood-Chain-specific line. What is
@@ -32,8 +51,8 @@ meant before, and 100 ms blocks change nothing about it.
 **The drop mechanism is untouched.** `StockDrop`'s roots are computed off chain and the proofs ship
 as a static file, so `tools/publish-drops.mjs` and the publisher workflow carry over as they are.
 
-**The wallet's chain check needs no edit.** `src/wallet.js` derives `CHAIN_HEX` from `rh.id`, so
-changing the id in one place gives `0x1863d` everywhere.
+**The wallet's chain check needed no edit.** `src/wallet.js` derives `CHAIN_HEX` from the chain
+object's `id`, so changing the id in one place gave `0x1863d` everywhere.
 
 ## 2. What must change
 
@@ -53,27 +72,42 @@ Three different things answer to that name; only 99901 is this one.
 
 The public RPC is shared by every user. Use Alchemy or QuickNode for anything the app depends on.
 
-The exported symbol is `rh` and is imported by `wallet.js` and `mining.js`. Rename it or leave it;
-leaving it is one less diff, renaming it is one less lie in the code.
+**Done.** The exported symbol was `rh`; it is now `elysium`, and the env var `RH_RPC` is now
+`ELYSIUM_RPC` — including the `rpc_endpoints` alias in `contracts/foundry.toml`, which is what
+`--rpc-url elysium` resolves against. Renaming cost twelve call sites and was worth it: a symbol
+called `rh` pointing at Elysium is how a wrong address eventually gets pasted.
+
+`tools/token-has-code.mjs` now also asserts the RPC reports **99901** before `deploy.ps1` signs
+anything. There was no such guard before, and an `.env.deploy` left pointing at the old RPC would
+have deployed a working office onto the wrong chain.
 
 ### 2.2 The asset catalogue — `Deploy.s.sol` and `ASSET_NAMES`
 
 Four addresses are hardcoded in `Deploy.s.sol` and mirrored in `src/chain.js`. Every one of them is
 a Robinhood Chain address and none of them exists on Elysium.
 
-| Tier | Now | Elysium |
-| --- | --- | --- |
-| 1 | `address(0)` — native ETH | `address(0)` — now native **HYPE** |
-| 1 | USDG `0x5fc5…1d168`, 6 decimals | **USDC `0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65`** |
-| 2 | MSFT `0xe932…2e74` | **OPEN** — see §3.1 |
-| 3 | AAPL `0xaf3d…93f9` | **OPEN** |
-| 4 | NVDA `0xd060…9eec` | **OPEN** |
-| 5 | nothing, by design | leave empty; new listings go in through `setAsset` |
+**Done, and the catalogue shrank from five assets to two.**
 
-Two notes on the stablecoin swap. Confirm **USDC's decimals on Elysium** before touching
-`ASSET_NAMES` or `tools/fund-pool.mjs`: USDG is 6, and the drop amounts are computed against that
-figure. And Kinetiq warns in its own docs that look-alike tokens exist — check the address against
-`https://elysium.kinetiq.xyz/docs/contract-addresses` rather than against a block explorer search.
+| Tier | Was | Now |
+| --- | --- | --- |
+| 1 | `address(0)` — native ETH | `address(0)` — native **HYPE** |
+| 1 | USDG `0x5fc5…1d168`, 6 decimals | **USDC `0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65`**, verified 6 decimals |
+| 2 | MSFT `0xe932…2e74` | **empty** — see §3.1 |
+| 3 | AAPL `0xaf3d…93f9` | **empty** |
+| 4 | NVDA `0xd060…9eec` | **empty** |
+| 5 | nothing, by design | still empty; new listings go in through `setAsset` |
+
+USDC's decimals were the one number that could have broken arithmetic silently, and they came back
+**6 — identical to USDG**. So nothing in `fund-pool.mjs`, `ASSET_NAMES` or `check-drops.mjs` needed
+its amounts rescaled; only the address and the ticker changed.
+
+The address came from Kinetiq's contract-addresses page and was then confirmed on chain, because
+Kinetiq warns in its own docs that look-alike tokens exist. Do not take it from an explorer token
+search.
+
+`tools/check-drops.mjs` used NVDA at 18 decimals to exercise the lookup; with the equities gone that
+address now falls through to the unlisted fallback, so the fixture is HYPE (18) and USDC (6). Both
+decimal widths are still covered, which is the point of that assertion.
 
 The tier-1 native slot stops meaning "paid in ether" and starts meaning "paid in HYPE". That is a
 copy change in the app, the landing page and `docs/PROTOCOL.md`, not a contract change.
@@ -132,26 +166,46 @@ the terms once the launch is settled.
 
 ### 2.4 Deployment plumbing
 
-- `.env.deploy.example`: `RH_RPC` becomes the Elysium RPC, and the deployer needs **HYPE**, not ETH.
-  HYPE bridges 1:1 from HyperEVM; there is no wrapper.
-- `tools/deploy.ps1`, `fund-pool.mjs`, `record-deploy.mjs`: every RPC and chain-id reference.
-- `LAUNCH.md` asserts chain 4663 and quotes **4,858,758 gas, about 0.0002 ETH at 0.04 gwei**. Both
-  the chain guard and the estimate have to be redone — Elysium prices gas in HYPE and targets 300M
-  gas/second, so the old figure means nothing.
-- Testnet first. Chain 99801, and QuickNode runs a faucet at
-  `https://faucet.quicknode.com/elysium/testnet` — one claim per 12 hours, and the wallet must
-  already hold some HYPE on Hyperliquid mainnet to qualify.
+**Done.**
+
+- `.env.deploy.example`: `ELYSIUM_RPC`, and the deployer needs **HYPE**, not ETH. HYPE bridges 1:1
+  from HyperEVM; there is no wrapper.
+- `tools/deploy.ps1`, `fund-pool.mjs`, `record-deploy.mjs`, `token-has-code.mjs`, `publish-drops.mjs`,
+  `setup-github.ps1`, `public/watch.mjs` and `.github/workflows/drops.yml`: every RPC and chain-id
+  reference, plus the `fund-pool.mjs` argument names (`usdg`/`eth` are now `usdc`/`hype`).
+- `LAUNCH.md` quoted **4,858,758 gas, about 0.0002 ETH at 0.04 gwei**. Replaced with the measured
+  dry run against live 99901: **4,674,043 gas, about 0.0047 HYPE**. Note `forge` prints the amount
+  as "ETH" — it means the native currency, which here is HYPE.
+- Testnet was **skipped by decision**. Chain 99801 and the QuickNode faucet at
+  `https://faucet.quicknode.com/elysium/testnet` remain the fallback if a dry run is ever wanted,
+  but nothing in the tree points there — `token-has-code.mjs` hard-asserts 99901.
 
 ### 2.5 Prose
 
-`landing/index.html` (and the built `landing/nine2five.html`), `docs/PROTOCOL.md`,
-`contracts/NOTES-desk-tiers.md` and `contracts/NOTES-reward-math.md` all name Robinhood Chain, chain
-id 4663, the Blockscout explorer, USDG and Pons. The landing page's spec list is the worst of it —
-it states the network and chain id as fact in three places.
+**Done.** `landing/index.html`, `docs/PROTOCOL.md`, `contracts/NOTES-desk-tiers.md`,
+`contracts/NOTES-reward-math.md`, both contracts' doc comments, `src/stats.js` and `src/mining.js`
+are all rewritten; `landing/nine2five.html` and `public/docs/index.html` were rebuilt from source
+with `npm run landing` and `npm run docs`.
+
+The landing page's spec list was the worst of it — it stated the network and chain id as fact in
+three places — and now reads Elysium / 99901 / HYPE with the Kinetiq explorer. The sample ticker
+`HOOD` in `src/mining.js` was swapped for `GOOGL`: it is only demo chart data, but Robinhood
+branding in an Elysium app is the kind of leftover that gets screenshotted.
+
+The three video cuts are the exception — see §4.
 
 ## 3. Open questions — resolve these before building
 
-### 3.1 Can Elysium contracts actually hold tokenised stock? **This is the blocker.**
+### 3.1 Can Elysium contracts actually hold tokenised stock? **Still the blocker — now shipped into.**
+
+Option 3 below was taken, because going straight to mainnet meant choosing one. So this is no longer
+a question about what to build; it is a live property of the deployed design. Tiers 2 to 5 register
+nothing, and an upgrade costs a flat 120 $925 for breadth that does not exist yet.
+
+`src/mining.js` and `docs/PROTOCOL.md` now say so in as many words rather than naming tickers that
+cannot pay out, and `src/mining.js` carries a `ponytail:` marker at `TIER_ASSETS`. But honest copy on
+a dead purchase is still a dead purchase. **Before launch, the upgrade sink needs a decision, not a
+label** — either an asset at tier 2, or a reason to charge 120 $925 that does not depend on one.
 
 Tiers 2, 3 and 4 pay in tokenised equities. Those exist in the Hyperliquid ecosystem — xStocks has
 equity tokens on HyperCore spot, and EQX Labs is bringing eleven more including AAPL, NVDA and TSLA,
@@ -176,7 +230,8 @@ Three things to check, in order:
    empty so post-launch listings have somewhere to land. The office still works; it just pays in two
    assets instead of five until then.
 
-Option 3 is the one that lets you build now.
+Option 3 is the one that was taken. The office works; it pays in two assets instead of five, and the
+ladder is decoration until option 1 or 2 lands.
 
 ### 3.2 Is Uniswap really deployed on Elysium? — mostly answered
 
@@ -228,17 +283,34 @@ Elysium also runs a single sequencer, permissioned validation, and a single data
 operated by Conduit. Audits are described as coming after mainnet. None of this stops a deployment;
 all of it belongs in whatever the landing page says about risk.
 
-## 4. Suggested order
+## 4. What is left
 
-1. Point `src/chain.js` at **testnet 99801**, bridge a little HYPE, and deploy both contracts
-   unchanged with a throwaway ERC-20 standing in for `$925`. This proves the toolchain in an
-   afternoon and costs nothing.
-2. Answer §3.1. It decides whether this launches with five tiers or two.
-3. Confirm Montra's mechanics from its own docs — above all whether the token is a plain, untaxed
-   ERC-20 (§2.3, §3.4). `TOKEN_925` is immutable in the constructor, so a token launched wrong
-   cannot be swapped out afterwards: the office would have to be redeployed and every desk re-claimed.
-4. Re-budget the pool against **0.6%** rather than Pons' 0.7%, and route the creator fee into
-   `StockDrop` as native HYPE instead of converting it.
-5. Rewrite the prose, re-estimate gas, then mainnet 99901.
+The code is done. Everything below needs something this repo cannot supply.
 
-Do not touch anything already live on Robinhood Chain until step 1 has actually run.
+1. **Confirm Montra's mechanics from its own page**, above all whether the launched token is a
+   plain, untaxed ERC-20 (§2.3, §3.4). `TOKEN_925` is immutable in the constructor, so a token
+   launched wrong cannot be swapped out: the office would have to be redeployed and every desk
+   re-claimed. Everything currently recorded about Montra is third-party.
+2. **Decide the upgrade sink** (§3.1). This is the one open item that is a design question rather
+   than a lookup, and the launch is weaker for every day it stays open.
+3. **Launch `$925` on Montra**, then put its address in `.env.deploy` as `TOKEN_925`.
+4. **Fill in the rest of `.env.deploy`** — `OWNER_ADDRESS`, `GUARDIAN_ADDRESS`, and a `DEPLOYER_KEY`
+   holding a little HYPE. Type the key into the file; never into a terminal or a chat window.
+5. **`.\tools\deploy.ps1`** — it simulates first and now refuses any RPC that is not chain 99901.
+   Read the addresses back, then add `-Broadcast`.
+6. Then `node tools/record-deploy.mjs`, `tools/setup-github.ps1`, fund the pool in **USDC**, and
+   re-deploy the site.
+
+Re-budget the pool against **0.6%** rather than Pons' 0.7% when step 1 confirms the figure —
+`NOTES-reward-math.md` already carries the arithmetic at 0.6% and the $14,285/day it implies.
+
+Two loose ends that are not blockers:
+
+- **The three video cuts still say "Robinhood Chain", on screen and in the recorded narration.**
+  They were left alone deliberately: re-rendering means re-recording the TTS from
+  `video/*-script.json`, not editing a string, and the new copy is a content decision. The scene
+  files, the `say`/`sub` lines and the tier chips in `video/scene.html`, `fun-scene.html` and
+  `tut-scene.html` all need changing together before a re-render.
+- **The explorer URL `https://elysium.kinetiq.xyz/explorer` has never been clicked.** `explore()`
+  builds `<url>/tx/<hash>` and `<url>/address/<addr>` from it; if that path shape is wrong, every
+  link in the app is wrong. Check one transaction link after the first deploy.

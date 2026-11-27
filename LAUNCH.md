@@ -9,7 +9,7 @@ Read step 0 once. After that each step is one command.
 | Step | State |
 | --- | --- |
 | 1 Fill in four values | waiting on you |
-| 2 Deploy the contracts | ready; simulated clean against chain 4663 |
+| 2 Deploy the contracts | re-simulate against chain 99901 — the old clean run was Robinhood Chain |
 | 3 Record the addresses | ready; tested against the simulation's log |
 | 4 GitHub | needs `gh` installed and your account |
 | 5 Fund the pool | ready |
@@ -27,8 +27,14 @@ Two things decide whether the rest can be undone.
 given is given once. A wrong `$925` address or a wrong seat count means deploying again from zero and
 abandoning the first contract. Step 2 simulates first for this reason; do not skip it.
 
-**The `$925` token must already exist on Robinhood Chain.** Nothing below works without its address.
-If Pons has not created it yet, that is the first job and this file waits.
+**The `$925` token must already exist on Elysium.** Nothing below works without its address. If
+Montra has not created it yet, that is the first job and this file waits.
+
+**This project changed chains.** Everything here targets **Elysium, chain id 99901**, gas paid in
+HYPE. Anything you find that still says Robinhood Chain, 4663, USDG, ETH-for-gas or Pons is stale —
+report it rather than working around it. `docs/MIGRATION-elysium.md` is the record of what moved and
+what is still open; read its section 3.1 before you launch, because the upgrade ladder above level 1
+has nothing behind it yet.
 
 Tools this runbook uses:
 
@@ -58,8 +64,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\deploy.ps1
 
 | Value | What it is |
 | --- | --- |
-| `TOKEN_925` | the `$925` contract address from Pons |
-| `DEPLOYER_KEY` | a key with ETH on Robinhood Chain for gas. Gets no role afterwards |
+| `TOKEN_925` | the `$925` contract address from Montra |
+| `DEPLOYER_KEY` | a key with HYPE on Elysium for gas. Gets no role afterwards |
 | `OWNER_ADDRESS` | your wallet. Custodian of the pool |
 | `GUARDIAN_ADDRESS` | your wallet. Can veto a bad root within 30 minutes |
 
@@ -78,13 +84,23 @@ Paste the deployer key into the file, not into a terminal or a chat window. Both
 .\tools\deploy.ps1 -Broadcast   # for real
 ```
 
-The simulation prints the four addresses and the gas, checks that `TOKEN_925` has bytecode on chain
-4663, and refuses if the publisher and guardian are the same address. Read the four addresses back
-before you add `-Broadcast`.
+The simulation prints the four addresses and the gas, checks that **the RPC really is chain 99901**
+and that `TOKEN_925` has bytecode on it, and refuses if the publisher and guardian are the same
+address. Read the four addresses back before you add `-Broadcast`.
+
+The chain-id check is new and it is there because this project moved networks: an `.env.deploy` left
+pointing at the old RPC would deploy a working office onto the wrong chain, and the first sign of it
+would be a floor nobody can reach.
 
 Two contracts are created: `Nine2Five` (the office) and `StockDrop` (the pool). A dry run against
-chain 4663 estimated **4,858,758 gas, about 0.0002 ETH** at 0.04 gwei, so the deployer needs very
-little — but it does need some.
+live chain 99901 on 28 November 2026 measured **4,674,043 gas, about 0.0047 HYPE** at the 1.0 gwei
+forge quoted — so the deployer needs very little, but it does need some. (`eth_gasPrice` read 0.5
+gwei at the same moment; forge pads its estimate, and either way the number is small.)
+
+That is down from 4,858,758 on Robinhood Chain, because the constructor now registers two assets
+instead of five.
+
+Note that forge prints the amount as "ETH". It means the native currency, which here is HYPE.
 
 ---
 
@@ -116,17 +132,17 @@ done, nothing is paid no matter what is deployed.
 .\tools\setup-github.ps1
 ```
 
-Creates a private repo, pushes, and sets `PUBLISHER_KEY`, `OFFICE`, `DROPS` and `RH_RPC`.
+Creates a private repo, pushes, and sets `PUBLISHER_KEY`, `OFFICE`, `DROPS` and `ELYSIUM_RPC`.
 `PUBLISHER_KEY` is piped from `secrets/publisher.json` into `gh` — it is never printed and never
 becomes a shell argument.
 
-Then send the publisher a little ETH for gas — **0.01 ETH** covers months at the gas price the dry
-run saw. It is a plain transfer to an ordinary address, so do it from your wallet:
+Then send the publisher a little HYPE for gas — **0.05 HYPE** covers months at Elysium's current
+0.5 gwei. It is a plain transfer to an ordinary address, so do it from your wallet:
 
 ```
 to      0x1A52A746af4837D9741cf86B753245228F31e581
-amount  0.01 ETH
-chain   Robinhood Chain (4663)
+amount  0.05 HYPE
+chain   Elysium (99901)
 ```
 
 ### By hand, without `gh`
@@ -135,7 +151,7 @@ chain   Robinhood Chain (4663)
 2. Settings → Secrets and variables → Actions → New repository secret, four times:
    - `PUBLISHER_KEY` — the `privateKey` field in `secrets/publisher.json`
    - `OFFICE` and `DROPS` — the addresses step 3 wrote into `src/chain.js`
-   - `RH_RPC` — `https://robinhood-rpc.publicnode.com`
+   - `ELYSIUM_RPC` — `https://rpc.elysium.kinetiq.xyz`
 
 ---
 
@@ -145,8 +161,9 @@ chain   Robinhood Chain (4663)
 actually there. At steady state the design is $200/week in, paying $28.57/day across the floor — see
 `contracts/NOTES-reward-math.md`.
 
-USDG is the intended top-up, and it is tier 1, so the lowest desk on the floor can be paid the day it
-lands.
+USDC is the intended top-up, and it is tier 1, so the lowest desk on the floor can be paid the day it
+lands. On Elysium tier 1 is the *only* tier with anything in it, so for now it is also the only
+top-up that does anything.
 
 **Do not transfer tokens straight to the contract address.** `StockDrop` has no `receive()`, and the
 ERC20 path is `safeTransferFrom`, so funding is `approve` then `fund()` — a bare transfer emits no
@@ -154,8 +171,8 @@ ERC20 path is `safeTransferFrom`, so funding is `approve` then `fund()` — a ba
 and reads the decimals off chain rather than assuming them:
 
 ```powershell
-node tools/fund-pool.mjs usdg 571    # seeds the pool to steady state - see below
-node tools/fund-pool.mjs eth 0.05    # also tier 1, if you want drops payable in gas
+node tools/fund-pool.mjs usdc 571    # seeds the pool to steady state - see below
+node tools/fund-pool.mjs hype 0.05   # also tier 1, if you want drops payable in gas
 ```
 
 **571, not 200.** `RELEASE_BPS_PER_DAY` is 500, so the pool pays out 5% of its balance a day. $571

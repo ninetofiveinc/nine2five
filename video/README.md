@@ -137,7 +137,7 @@ of her way that it stops being music.
 
 - **The words** — `script.json` / `fun-script.json`. `say` goes to the voice, `sub` goes on screen;
   they differ where a ticker has to be spelled for the ear but written for the eye (`U S D G`
-  against `USDG`). Re-run the cut's three commands.
+  against `USDC`). Re-run the cut's three commands.
 - **The look of one scene** — the `SCENES` map in the cut's scene page. Each scene is a `draw(p)`
   taking a progress from 0 to 1 and returning HTML. `node video/probe.mjs --variant fun 32.6`
   renders just that moment.

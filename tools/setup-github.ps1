@@ -66,10 +66,11 @@ foreach ($pair in @(@('office', 'OFFICE'), @('drops', 'DROPS'))) {
   }
 }
 
-# Optional, but the official endpoint is blocked on some networks and the runner is one of them often
-# enough to be worth pinning.
-'https://robinhood-rpc.publicnode.com' | gh secret set RH_RPC -b-
-Write-Output 'set RH_RPC'
+# Optional, but pinned rather than left to the default so the runner and this machine are provably
+# talking to the same chain. Swap it for a paid endpoint when the public one starts rate-limiting:
+# this is the only place the publisher's RPC is set.
+'https://rpc.elysium.kinetiq.xyz' | gh secret set ELYSIUM_RPC -b-
+Write-Output 'set ELYSIUM_RPC'
 
 Write-Output ''
 Write-Output 'Then run the first epoch by hand before trusting the schedule:'

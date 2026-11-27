@@ -1,6 +1,6 @@
 // Draw one tokenised stock per agent for an epoch, then commit the result to StockDrop.
 //
-// The draw happens here rather than on chain because Robinhood Chain has no VRF, and because the
+// The draw happens here rather than on chain because Elysium has no VRF, and because the
 // only thing being randomised is *which* ticker an agent receives - how much it is worth is their
 // mining share, which is not random at all. The draw is seeded with a block hash recorded in the
 // output, so anyone can replay this script against that block and get the same assignment.
@@ -11,7 +11,7 @@
 //   node tools/publish-drops.mjs                 # dry run, writes the tree and the proofs
 //   PUBLISHER_KEY=0x.. node tools/publish-drops.mjs --publish
 //
-// env: OFFICE, DROPS, RH_RPC (optional), STOCKS (optional, comma separated), PUBLISHER_KEY
+// env: OFFICE, DROPS, ELYSIUM_RPC (optional), STOCKS (optional, comma separated), PUBLISHER_KEY
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -27,25 +27,28 @@ const OUT = join(root, 'public', 'drops.json');
 // than 5% per day, so this has to stay under that.
 const DROP_BPS = 400n;
 
-const rh = defineChain({
-  id: 4663,
-  name: 'Robinhood Chain',
-  nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-  rpcUrls: { default: { http: [process.env.RH_RPC ?? 'https://robinhood-rpc.publicnode.com'] } },
+// Defined here rather than imported from src/chain.js: this runs in GitHub Actions against a
+// browser-free Node, and chain.js reaches for `location` and `window.ethereum`.
+const elysium = defineChain({
+  id: 99901,
+  name: 'Elysium',
+  nativeCurrency: { name: 'Hyperliquid', symbol: 'HYPE', decimals: 18 },
+  rpcUrls: { default: { http: [process.env.ELYSIUM_RPC ?? 'https://rpc.elysium.kinetiq.xyz'] } },
 });
 
 const OFFICE = process.env.OFFICE;
 const DROPS = process.env.DROPS;
 
-// Native ETH is in the list so the lowest desk on the floor has something it can be paid in; the
+// Native HYPE is in the list so the lowest desk on the floor has something it can be paid in; the
 // contract's tierOf decides which of these each agent is actually eligible for.
-const ETH = '0x0000000000000000000000000000000000000000';
+//
+// Tier 1 only, matching the catalogue Deploy.s.sol registers - the tokenised equities that used to
+// fill tiers 2 to 4 have no ERC-20 on Elysium yet. STOCKS overrides this, so an equity registered
+// later through setAsset is added by setting that secret, with no code change and no redeploy.
+const HYPE = '0x0000000000000000000000000000000000000000';
 const STOCKS = (process.env.STOCKS ?? [
-  ETH,
-  '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168', // USDG, what the pool is topped up in
-  '0xe93237C50D904957Cf27E7B1133b510C669c2e74', // MSFT
-  '0xaF3D76f1834A1d425780943C99Ea8A608f8a93f9', // AAPL
-  '0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC', // NVDA
+  HYPE,
+  '0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65', // USDC, what the pool is topped up in
 ].join(',')).split(',').map((s) => s.trim().toLowerCase());
 
 const officeAbi = parseAbi([
@@ -60,7 +63,7 @@ const dropsAbi = parseAbi([
   'function publish(bytes32 newRoot, address[] assets, uint256[] newCommitted)',
 ]);
 
-const client = createPublicClient({ chain: rh, transport: http() });
+const client = createPublicClient({ chain: elysium, transport: http() });
 
 // --- the two steps worth testing on their own --------------------------------
 
@@ -89,12 +92,14 @@ export function drawAssignments({ desks, stocks, tier, cardPower, blockHash, epo
 
 /// How the next top-up should be split across the catalogue.
 ///
-/// The pool arrives as USDG and is deliberately not converted on sight: what the floor needs
+/// The pool arrives as USDC and is deliberately not converted on sight: what the floor needs
 /// depends on the levels actually sitting at the desks, and that moves. A desk contributes its
 /// rated power evenly across every asset its level opens, which is the expected demand rather than
 /// any one epoch's draw - so the answer is stable enough to buy against.
 ///
-/// USDG is itself tier 1, so its share is what can simply stay as it arrived.
+/// USDC is itself tier 1, so its share is what can simply stay as it arrived. While the catalogue
+/// is tier 1 only, every share is HYPE or USDC and this plan has nothing to convert - it earns its
+/// keep again the day an equity is registered through setAsset.
 export function conversionPlan({ desks, stocks, tier, cardPower }) {
   const weight = Object.fromEntries(stocks.map((s) => [s, 0n]));
   let total = 0n;
@@ -222,7 +227,7 @@ async function main() {
   assets.forEach((a, i) => console.log(' ', a, `tier ${tier[a]}`, '+', added[a].toString(), '-> committed', newCommitted[i]));
   console.log('proofs ->', OUT);
 
-  // What the next USDG top-up should be turned into, given who is actually on the floor now.
+  // What the next USDC top-up should be turned into, given who is actually on the floor now.
   const plan = conversionPlan({ desks: working, stocks: STOCKS, tier, cardPower });
   console.log('\nnext top-up, by what the floor can be paid in:');
   for (const [asset, share] of Object.entries(plan).sort((a, b) => b[1] - a[1])) {
@@ -235,7 +240,7 @@ async function main() {
     return;
   }
   if (!process.env.PUBLISHER_KEY) throw new Error('PUBLISHER_KEY is not set');
-  const wallet = createWalletClient({ chain: rh, transport: http(), account: privateKeyToAccount(process.env.PUBLISHER_KEY) });
+  const wallet = createWalletClient({ chain: elysium, transport: http(), account: privateKeyToAccount(process.env.PUBLISHER_KEY) });
   const hash = await wallet.writeContract({
     address: DROPS, abi: dropsAbi, functionName: 'publish',
     args: [tree.root, assets, newCommitted.map(BigInt)],

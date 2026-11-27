@@ -25,7 +25,7 @@ const WALLET = '0x9250000000000000000000000000000000000925';
 const fakeWallet = `window.ethereum = {
   request: async ({ method }) => {
     if (method === 'eth_requestAccounts' || method === 'eth_accounts') return ['${WALLET}'];
-    if (method === 'eth_chainId') return '0x1237';            // 4663, Robinhood Chain
+    if (method === 'eth_chainId') return '0x1863d';           // 99901, Elysium
     return null;
   },
   on: () => {},

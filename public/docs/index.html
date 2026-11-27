@@ -108,7 +108,7 @@
   </nav>
   <main>
 <h1 id="nine2five-how-it-works">Nine2Five — how it works</h1>
-<p>An office on Robinhood Chain. Hold $925, take one of 200 desks, and your agent works the shift whether or not you are watching. It is paid in real assets — USDG and tokenised stock — out of a pool that is topped up by hand.</p>
+<p>An office on Elysium. Hold $925, take one of 200 desks, and your agent works the shift whether or not you are watching. It is paid in real assets — USDC and HYPE — out of a pool that is topped up by hand.</p>
 <p>The protocol mints nothing. Every $925 that passes through it is destroyed.</p>
 <hr />
 <h2 id="1-the-one-paragraph-version">1. The one-paragraph version</h2>
@@ -119,7 +119,7 @@
 <p>This split is the core design decision and it is worth stating why.</p>
 <p><strong>Mining power is zero-sum.</strong> Your share is your power divided by the floor's power. When everybody</p>
 <p>upgrades, every share returns to where it started — so a lever that only sells power is a treadmill that extracts tokens and gives nothing back.</p>
-<p><strong>Breadth is not zero-sum.</strong> A level-4 desk being paid in NVDAx takes nothing from the desk beside</p>
+<p><strong>Breadth is not zero-sum.</strong> A level-4 desk being paid in its own ticker takes nothing from the desk beside</p>
 <p>it. Levelling up buys a *different* reward, not a bigger slice of the same one.</p>
 <p>So a level-1 desk with the top card out-earns a level-5 desk with the stock card. That is not a bug; it is the whole point. <code>test_level_buys_breadth_not_power</code> pins it.</p>
 <hr />
@@ -128,8 +128,12 @@
 <div class="scroll"><table><thead><tr><th>Card</th><th>Power</th><th>Wear / epoch</th><th>Cost</th><th>Upkeep</th></tr></thead><tbody><tr><td>Ledger 4</td><td>1,000</td><td>2.0%</td><td>issued with the desk</td><td>117 $925 every 33 days (~$9.95)</td></tr><tr><td>Quant 8X</td><td>1,450</td><td>2.4%</td><td>240 $925 (~$20)</td><td>170 $925 every 27 days (~$14.42)</td></tr><tr><td>Arbiter 16 Pro</td><td>2,100</td><td>3.94%</td><td>240 $925 (~$20)</td><td>246 $925 every 16 days (~$20.88)</td></tr></tbody></table></div>
 <p>Both paid cards cost the same deliberately: what separates them is upkeep, not price. The Arbiter's wear is set so that its *net* lands on the Quant's — see section 7.</p>
 <h3 id="levels">Levels</h3>
-<div class="scroll"><table><thead><tr><th>Level</th><th>Desk</th><th>Unlocks</th><th>Cumulative menu</th></tr></thead><tbody><tr><td>1</td><td>Hot desk</td><td>USDG, ETH</td><td>2 assets</td></tr><tr><td>2</td><td>Single screen</td><td>+ MSFTx</td><td>3</td></tr><tr><td>3</td><td>Dual screen</td><td>+ AAPLx</td><td>4</td></tr><tr><td>4</td><td>Trading desk</td><td>+ NVDAx</td><td>5</td></tr><tr><td>5</td><td>Corner office</td><td>new listings, first</td><td>5 at launch</td></tr></tbody></table></div>
-<p>Each tier is cumulative, and every level above the first unlocks exactly one asset. That is the point of the table: an upgrade costs a flat 120 $925 and buys breadth rather than power, so a level that unlocked nothing would be a purchase with no product — which is what the first cut of this table had at levels 2 and 5.</p>
+<div class="scroll"><table><thead><tr><th>Level</th><th>Desk</th><th>Unlocks</th><th>Cumulative menu</th></tr></thead><tbody><tr><td>1</td><td>Hot desk</td><td>USDC, HYPE</td><td>2 assets</td></tr><tr><td>2</td><td>Single screen</td><td>one slot, unlisted</td><td>2 at launch</td></tr><tr><td>3</td><td>Dual screen</td><td>one slot, unlisted</td><td>2 at launch</td></tr><tr><td>4</td><td>Trading desk</td><td>one slot, unlisted</td><td>2 at launch</td></tr><tr><td>5</td><td>Corner office</td><td>new listings, first</td><td>2 at launch</td></tr></tbody></table></div>
+<p>Each tier is cumulative, and every level above the first holds exactly one slot. An upgrade costs a flat 120 $925 and buys breadth rather than power, so a level that unlocks nothing is a purchase with no product.</p>
+<p>**On Elysium that is where levels 2 to 5 currently stand, and it is the one thing about this launch</p>
+<p>that is worse than the Robinhood Chain plan was.** Those slots were written for tokenised equities. Equities exist in the Hyperliquid ecosystem — xStocks on HyperCore spot, with more coming — but they live on HyperCore, the order book, and not as ERC-20s on Elysium, and <code>StockDrop</code> transfers ERC-20s. So the slots deploy empty and fill through <code>setAsset</code> as assets are listed.</p>
+<p>Until then the ladder is one real tier and an upgrade buys a place in the queue rather than a ticker. That is survivable because the catalogue was always designed to grow, but it is not a detail: it is a 120 $925 sink with nothing behind it, and it needs a decision before launch rather than a label. See</p>
+<p><code>docs/MIGRATION-elysium.md</code> section 3.1.</p>
 <p>Tier 5 holds nothing at launch, deliberately. It is where assets added after launch are registered, so the corner office is the first desk that can be paid in a new listing. Which ticker sits in which tier is set on <code>StockDrop</code> and can be changed later through <code>setAsset</code> — unlike everything in</p>
 <p><code>Nine2Five</code>, which has no admin key at all.</p>
 <h3 id="constants">Constants</h3>
@@ -160,10 +164,11 @@ payout_i = pot × share_i</code></pre>
 <p>worn or not.</p>
 <hr />
 <h2 id="5-the-reward-pool">5. The reward pool</h2>
-<p>The protocol pays in assets it does not create. The pool lives in <code>StockDrop</code>, is funded in USDG by hand, and is drawn down by the publisher once per epoch.</p>
+<p>The protocol pays in assets it does not create. The pool lives in <code>StockDrop</code>, is funded in USDC by hand, and is drawn down by the publisher once per epoch.</p>
 <h3 id="funding">Funding</h3>
-<p><strong>$200 a week, from two sources.</strong> The dev, and the creator fee that $925 earns on Pons. Neither is</p>
+<p><strong>$200 a week, from two sources.</strong> The dev, and the creator fee that $925 earns on Montra. Neither is</p>
 <p>enforced on chain; both are manual transfers.</p>
+<p>The Montra fee accrues in HYPE, and HYPE is tier 1 — so unlike the Pons plan, which had to be sold into a stablecoin first, that leg goes into the pool as it arrives with nothing to convert.</p>
 <p>Player fees do <strong>not</strong> fund the pool. Every $925 spent on a desk is burned outright, so the money that leaves a player's wallet leaves the supply — it does not come back as a reward.</p>
 <h3 id="why-it-does-not-run-out">Why it does not run out</h3>
 <p><code>StockDrop</code> releases at most <strong>5% of a bucket's free balance per day</strong>. Funded once, that decays;</p>
@@ -173,7 +178,7 @@ payout_i = pot × share_i</code></pre>
 <p><strong>$28.57/day forever</strong>.</p>
 <div class="scroll"><table><thead><tr><th>Week</th><th>Pool</th><th>Paid that week</th></tr></thead><tbody><tr><td>1</td><td>$163.76</td><td>$36.24 (18%)</td></tr><tr><td>2</td><td>$278.12</td><td>$85.64 (43%)</td></tr><tr><td>4</td><td>$413.75</td><td>$144.23 (72%)</td></tr><tr><td>8</td><td>$512.15</td><td>$186.74 (93%)</td></tr></tbody></table></div>
 <p>Two months to within 10% of the ceiling. Week one pays a third of what month three pays, and that is the mechanism working, not a shortfall. Seed the pool with $571 up front if you want it full on day one.</p>
-<h3 id="what-to-convert-the-usdg-into">What to convert the USDG into</h3>
+<h3 id="what-to-convert-the-usdc-into">What to convert the USDC into</h3>
 <p>Not everything, and not on arrival. <code>conversionPlan()</code> in <code>tools/publish-drops.mjs</code> reads the levels actually sitting at the desks and prints the split every run. A desk contributes its rated power evenly across every asset its level opens, which is the *expected* demand rather than one epoch's draw — stable enough to buy against.</p>
 <p>A floor of level-1 desks asks for nothing but tier 1. Higher tiers only start drawing budget once somebody has levelled into them, so no money is parked in a token nobody can receive.</p>
 <hr />
@@ -196,7 +201,7 @@ payout_i = pot × share_i</code></pre>
 <p>It also makes the Arbiter the card that is sensitive to the pool: upkeep is paid in $925 whatever the pool pays, so if the floor fills and each share shrinks, the high-upkeep card is the first to stop being worth running. That is a real decision, and it is the one the table was always meant to pose.</p>
 <hr />
 <h2 id="8-supply">8. Supply</h2>
-<p>$925 is a fixed-supply token launched on Pons. Nine2Five <strong>cannot mint</strong>, has no mint function, and holds no balance of it.</p>
+<p>$925 is a fixed-supply token launched on Montra, which fixes every launch at 1,000,000,000 tokens and 18 decimals. Nine2Five <strong>cannot mint</strong>, has no mint function, and holds no balance of it.</p>
 <p>What the protocol does to supply:</p>
 <ul><li><strong>Destroys.</strong> Every upgrade, card and refurbishment is burned whole, straight to the dead address.</li></ul>
 <p>  It never touches the contract's balance, so there is nothing to withdraw and no function to   withdraw with.</p>
@@ -218,9 +223,9 @@ payout_i = pot × share_i</code></pre>
 <h2 id="10-running-it">10. Running it</h2>
 <h3 id="deploy">Deploy</h3>
 <pre><code>TOKEN_925=0x…  OWNER_ADDRESS=0x…  PUBLISHER_ADDRESS=0x…  GUARDIAN_ADDRESS=0x…
-forge script script/Deploy.s.sol --rpc-url rh --broadcast</code></pre>
+forge script script/Deploy.s.sol --rpc-url elysium --broadcast</code></pre>
 <p>Optional: <code>SEATS</code> (200), <code>HOLD_AMOUNT</code> (1,000,000e18).</p>
-<p>The office needs no funding. <code>StockDrop</code> does: send it USDG, and the stock tokens for whichever tiers the floor has reached.</p>
+<p>The office needs no funding. <code>StockDrop</code> does: send it USDC, and the stock tokens for whichever tiers the floor has reached.</p>
 <h3 id="publish-a-drop">Publish a drop</h3>
 <pre><code>OFFICE=0x… DROPS=0x… node tools/publish-drops.mjs              # dry run
 OFFICE=0x… DROPS=0x… PUBLISHER_KEY=0x… node tools/publish-drops.mjs --publish</code></pre>
@@ -252,8 +257,8 @@ cd contracts &amp;&amp; forge test</code></pre>
 <p>      or taken out of the pool, and the contract mints nothing and the pool belongs to the floor;       paying it would mean the desks fund the eviction of their neighbours. Anyone can still call it       for free, and the seat is worth more to the caller who wants to sit in it than any bounty.</p>
 <ul><li class="task">Owner address for <code>StockDrop</code> — custodian of the pool. <strong>Blocking.</strong></li><li class="task">Guardian address for <code>StockDrop</code> — the root veto. <strong>Blocking.</strong> Cannot be the publisher.</li></ul>
 <p><strong>Changeable afterwards</strong></p>
-<ul><li class="task is-done">~~Which tickers sit in which tier.~~ Shipped as the table in section 3: ETH and USDG at tier 1,</li></ul>
-<p>      then MSFTx, AAPLx and NVDAx one per level, and tier 5 left empty for new listings. <code>setAsset</code>       is <code>onlyOwner</code>, so this is the one launch guess that can be re-cut.</p>
+<ul><li class="task is-done">~~Which tickers sit in which tier.~~ Shipped as the table in section 3: HYPE and USDC at tier</li></ul>
+<p>      1, and one empty slot at each level above it. <code>setAsset</code> is <code>onlyOwner</code>, so this is the one       launch guess that can be re-cut — which is exactly what the move to Elysium now relies on.</p>
 <ul><li class="task is-done">~~Whether the pool is seeded to $571 on day one or allowed to ramp over two months.~~</li></ul>
 <p>      <strong>Seed it to $571.</strong> <code>RELEASE_BPS_PER_DAY</code> is 500, so the pool pays 5% of its balance a day:       $571 inside is exactly what makes the $28.57/day on the page true from the first epoch. Start       at one week's $200 instead and the floor earns $10/day during the week most people look at it,       which is a credibility problem the economics do not need. The cheaper path is defensible if the       floor is thin at launch — a half-full floor splitting $28.57 is already generous per desk — but       then the page should not quote the steady-state number.</p>
   </main>

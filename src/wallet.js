@@ -1,12 +1,12 @@
 // Wallet connection.
 //
-// Robinhood Chain is EVM, so a browser wallet is asked for an address the standard way, then asked
-// to be on the right chain: a signature sent to the wrong network is simply lost. A wallet is the
-// only way in - the floor is a list of holders, so there is nothing to show an address-less visitor.
-import { rh } from './chain.js';
+// Elysium is EVM, so a browser wallet is asked for an address the standard way, then asked to be
+// on the right chain: a signature sent to the wrong network is simply lost. A wallet is the only
+// way in - the floor is a list of holders, so there is nothing to show an address-less visitor.
+import { elysium } from './chain.js';
 
 const KEY = 'nine2five.wallet';
-const CHAIN_HEX = `0x${rh.id.toString(16)}`;
+const CHAIN_HEX = `0x${elysium.id.toString(16)}`;   // 0x1863d
 
 export const short = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : '');
 
@@ -26,7 +26,9 @@ export function forget() {
   try { localStorage.removeItem(KEY); } catch { /* private mode */ }
 }
 
-/// Move the wallet onto Robinhood Chain, adding it first if the wallet has never seen it.
+/// Move the wallet onto Elysium, adding it first if the wallet has never seen it. Most wallets
+/// have not: the chain opened in November 2026, so the 4902 path below is the common one, not the
+/// edge case.
 export async function ensureChain() {
   const eth = provider();
   if (!eth) throw new Error('no-wallet');
@@ -40,10 +42,10 @@ export async function ensureChain() {
       method: 'wallet_addEthereumChain',
       params: [{
         chainId: CHAIN_HEX,
-        chainName: rh.name,
-        nativeCurrency: rh.nativeCurrency,
-        rpcUrls: rh.rpcUrls.default.http,
-        blockExplorerUrls: [rh.blockExplorers.default.url],
+        chainName: elysium.name,
+        nativeCurrency: elysium.nativeCurrency,
+        rpcUrls: elysium.rpcUrls.default.http,
+        blockExplorerUrls: [elysium.blockExplorers.default.url],
       }],
     });
   }

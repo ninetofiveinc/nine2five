@@ -12,7 +12,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { getAddress } from 'viem';
 
-const CHAIN_ID = 4663;
+const CHAIN_ID = 99901;   // Elysium mainnet; forge files the broadcast log under the chain id
 const BROADCAST = `contracts/broadcast/Deploy.s.sol/${CHAIN_ID}/run-latest.json`;
 const CHAIN_JS = 'src/chain.js';
 
@@ -51,7 +51,7 @@ if (!block.test(source)) die(`Could not find the DEPLOYED block in ${CHAIN_JS}.`
 // that can be eyeballed against an explorer without doubt.
 const replacement = `const DEPLOYED = {
   office: '${getAddress(office)}',
-  token: '${getAddress(token)}',   // $925, created by Pons at launch
+  token: '${getAddress(token)}',   // $925, created by Montra at launch
   drops: '${getAddress(drops)}',
 };`;
 

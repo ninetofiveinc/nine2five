@@ -11,7 +11,7 @@
 // Zero dependencies on purpose. It speaks JSON-RPC over fetch and decodes the few return values by
 // hand, so it runs on a bare Node with nothing installed and nothing to trust but this file.
 
-const RPC = process.env.RH_RPC ?? 'https://robinhood-rpc.publicnode.com';
+const RPC = process.env.ELYSIUM_RPC ?? 'https://rpc.elysium.kinetiq.xyz';
 // Where the published proofs live. Passed as the second argument by the command the panel hands
 // out, so the script always asks the site it was downloaded from - an env prefix would not survive
 // a copy-paste into PowerShell.
@@ -37,7 +37,9 @@ const CARDS = [
   { name: 'Arbiter 16 Pro', power: 2100, wear: 0.0394 },
 ];
 const DESKS = ['Hot desk', 'Single screen', 'Dual screen', 'Trading desk', 'Corner office'];
-const TIERS = [['USDG', 'ETH'], ['MSFTx'], ['AAPLx'], ['NVDAx'], ['new listings first']];
+// Tier 1 is what the deployed catalogue actually holds. The higher tiers are listed as empty
+// rather than naming tickers that cannot be paid out yet - see docs/MIGRATION-elysium.md.
+const TIERS = [['USDC', 'HYPE'], ['-'], ['-'], ['-'], ['new listings first']];
 
 // --- the key -----------------------------------------------------------------
 

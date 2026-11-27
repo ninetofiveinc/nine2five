@@ -8,4 +8,4 @@ optimizer_runs = 800
 remappings = ["openzeppelin-contracts/=lib/openzeppelin-contracts/", "forge-std/=lib/forge-std/src/"]
 
 [rpc_endpoints]
-rh = "${RH_RPC}"
+elysium = "${ELYSIUM_RPC}"

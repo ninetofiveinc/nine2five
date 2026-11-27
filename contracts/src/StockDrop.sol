@@ -18,7 +18,7 @@ import {ReentrancyGuard} from "openzeppelin-contracts/contracts/utils/Reentrancy
 /// root may commit at most RELEASE_BPS_PER_DAY of an asset's unallocated balance
 /// per day elapsed since the previous root.
 ///
-/// `tierOf` records the desk level an asset is reserved for - level 1 draws WETH and USDG, level 5
+/// `tierOf` records the desk level an asset is reserved for - level 1 draws HYPE and USDC, level 5
 /// draws the whole catalogue. Deliberately, nothing in `claim` reads it. A drop is *earned* across
 /// an epoch at the level the desk held during that epoch, so a check at claim time gets both ends
 /// wrong: an address that levels up afterwards would collect an asset it never earned, and one that

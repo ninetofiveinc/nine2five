@@ -1,7 +1,7 @@
 # Nine2Five — how it works
 
-An office on Robinhood Chain. Hold $925, take one of 200 desks, and your agent works the shift
-whether or not you are watching. It is paid in real assets — USDG and tokenised stock — out of a
+An office on Elysium. Hold $925, take one of 200 desks, and your agent works the shift
+whether or not you are watching. It is paid in real assets — USDC and HYPE — out of a
 pool that is topped up by hand.
 
 The protocol mints nothing. Every $925 that passes through it is destroyed.
@@ -30,7 +30,7 @@ This split is the core design decision and it is worth stating why.
 upgrades, every share returns to where it started — so a lever that only sells power is a treadmill
 that extracts tokens and gives nothing back.
 
-**Breadth is not zero-sum.** A level-4 desk being paid in NVDAx takes nothing from the desk beside
+**Breadth is not zero-sum.** A level-4 desk being paid in its own ticker takes nothing from the desk beside
 it. Levelling up buys a *different* reward, not a bigger slice of the same one.
 
 So a level-1 desk with the top card out-earns a level-5 desk with the stock card. That is not a bug;
@@ -55,16 +55,26 @@ wear is set so that its *net* lands on the Quant's — see section 7.
 
 | Level | Desk | Unlocks | Cumulative menu |
 | --- | --- | --- | --- |
-| 1 | Hot desk | USDG, ETH | 2 assets |
-| 2 | Single screen | + MSFTx | 3 |
-| 3 | Dual screen | + AAPLx | 4 |
-| 4 | Trading desk | + NVDAx | 5 |
-| 5 | Corner office | new listings, first | 5 at launch |
+| 1 | Hot desk | USDC, HYPE | 2 assets |
+| 2 | Single screen | one slot, unlisted | 2 at launch |
+| 3 | Dual screen | one slot, unlisted | 2 at launch |
+| 4 | Trading desk | one slot, unlisted | 2 at launch |
+| 5 | Corner office | new listings, first | 2 at launch |
 
-Each tier is cumulative, and every level above the first unlocks exactly one asset. That is the point
-of the table: an upgrade costs a flat 120 $925 and buys breadth rather than power, so a level that
-unlocked nothing would be a purchase with no product — which is what the first cut of this table had
-at levels 2 and 5.
+Each tier is cumulative, and every level above the first holds exactly one slot. An upgrade costs a
+flat 120 $925 and buys breadth rather than power, so a level that unlocks nothing is a purchase with
+no product.
+
+**On Elysium that is where levels 2 to 5 currently stand, and it is the one thing about this launch
+that is worse than the Robinhood Chain plan was.** Those slots were written for tokenised equities.
+Equities exist in the Hyperliquid ecosystem — xStocks on HyperCore spot, with more coming — but they
+live on HyperCore, the order book, and not as ERC-20s on Elysium, and `StockDrop` transfers ERC-20s.
+So the slots deploy empty and fill through `setAsset` as assets are listed.
+
+Until then the ladder is one real tier and an upgrade buys a place in the queue rather than a ticker.
+That is survivable because the catalogue was always designed to grow, but it is not a detail: it is a
+120 $925 sink with nothing behind it, and it needs a decision before launch rather than a label. See
+`docs/MIGRATION-elysium.md` section 3.1.
 
 Tier 5 holds nothing at launch, deliberately. It is where assets added after launch are registered,
 so the corner office is the first desk that can be paid in a new listing. Which ticker sits in which
@@ -135,13 +145,16 @@ worn or not.
 
 ## 5. The reward pool
 
-The protocol pays in assets it does not create. The pool lives in `StockDrop`, is funded in USDG by
+The protocol pays in assets it does not create. The pool lives in `StockDrop`, is funded in USDC by
 hand, and is drawn down by the publisher once per epoch.
 
 ### Funding
 
-**$200 a week, from two sources.** The dev, and the creator fee that $925 earns on Pons. Neither is
+**$200 a week, from two sources.** The dev, and the creator fee that $925 earns on Montra. Neither is
 enforced on chain; both are manual transfers.
+
+The Montra fee accrues in HYPE, and HYPE is tier 1 — so unlike the Pons plan, which had to be sold
+into a stablecoin first, that leg goes into the pool as it arrives with nothing to convert.
 
 Player fees do **not** fund the pool. Every $925 spent on a desk is burned outright, so the money
 that leaves a player's wallet leaves the supply — it does not come back as a reward.
@@ -169,7 +182,7 @@ Two months to within 10% of the ceiling. Week one pays a third of what month thr
 the mechanism working, not a shortfall. Seed the pool with $571 up front if you want it full on day
 one.
 
-### What to convert the USDG into
+### What to convert the USDC into
 
 Not everything, and not on arrival. `conversionPlan()` in `tools/publish-drops.mjs` reads the levels
 actually sitting at the desks and prints the split every run. A desk contributes its rated power
@@ -248,7 +261,8 @@ being worth running. That is a real decision, and it is the one the table was al
 
 ## 8. Supply
 
-$925 is a fixed-supply token launched on Pons. Nine2Five **cannot mint**, has no mint function, and
+$925 is a fixed-supply token launched on Montra, which fixes every launch at 1,000,000,000 tokens
+and 18 decimals. Nine2Five **cannot mint**, has no mint function, and
 holds no balance of it.
 
 What the protocol does to supply:
@@ -307,12 +321,12 @@ it. `test_claim_does_not_read_the_tier` exists to stop someone "fixing" this.
 
 ```
 TOKEN_925=0x…  OWNER_ADDRESS=0x…  PUBLISHER_ADDRESS=0x…  GUARDIAN_ADDRESS=0x…
-forge script script/Deploy.s.sol --rpc-url rh --broadcast
+forge script script/Deploy.s.sol --rpc-url elysium --broadcast
 ```
 
 Optional: `SEATS` (200), `HOLD_AMOUNT` (1,000,000e18).
 
-The office needs no funding. `StockDrop` does: send it USDG, and the stock tokens for whichever
+The office needs no funding. `StockDrop` does: send it USDC, and the stock tokens for whichever
 tiers the floor has reached.
 
 ### Publish a drop
@@ -383,9 +397,9 @@ signed.
 
 **Changeable afterwards**
 
-- [x] ~~Which tickers sit in which tier.~~ Shipped as the table in section 3: ETH and USDG at tier 1,
-      then MSFTx, AAPLx and NVDAx one per level, and tier 5 left empty for new listings. `setAsset`
-      is `onlyOwner`, so this is the one launch guess that can be re-cut.
+- [x] ~~Which tickers sit in which tier.~~ Shipped as the table in section 3: HYPE and USDC at tier
+      1, and one empty slot at each level above it. `setAsset` is `onlyOwner`, so this is the one
+      launch guess that can be re-cut — which is exactly what the move to Elysium now relies on.
 - [x] ~~Whether the pool is seeded to $571 on day one or allowed to ramp over two months.~~
       **Seed it to $571.** `RELEASE_BPS_PER_DAY` is 500, so the pool pays 5% of its balance a day:
       $571 inside is exactly what makes the $28.57/day on the page true from the first epoch. Start

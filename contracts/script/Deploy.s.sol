@@ -6,43 +6,44 @@ import {IERC20} from "openzeppelin-contracts/contracts/token/ERC20/IERC20.sol";
 import {Nine2Five} from "../src/Nine2Five.sol";
 import {StockDrop} from "../src/StockDrop.sol";
 
-/// env: TOKEN_925 (the $925 contract Pons created), OWNER_ADDRESS, PUBLISHER_ADDRESS,
+/// env: TOKEN_925 (the $925 contract Montra created), OWNER_ADDRESS, PUBLISHER_ADDRESS,
 /// GUARDIAN_ADDRESS. Optional: SEATS (default 200), HOLD_AMOUNT in wei (default 1M, which is
-/// 0.1% of a 1,000,000,000 supply).
+/// 0.1% of a 1,000,000,000 supply - the supply Montra fixes every launch at).
 ///
 /// The office needs no funding. It emits no token and holds no reward: agents are paid by
-/// StockDrop out of a pool funded in USDG, and every $925 fee the office takes is burned.
+/// StockDrop out of a pool funded in USDC, and every $925 fee the office takes is burned.
 /// StockDrop is the thing that needs topping up - see contracts/NOTES-reward-math.md.
 contract Deploy is Script {
-    // Tokenised stocks already live on Robinhood Chain.
-    address constant MSFT = 0xe93237C50D904957Cf27E7B1133b510C669c2e74;
-    address constant AAPL = 0xaF3D76f1834A1d425780943C99Ea8A608f8a93f9;
-    address constant NVDA = 0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC;
-    /// Global Dollar, per Paxos and Robinhood's own chain contract list. The pool is funded in this:
-    /// the dev tops it up weekly, and the publisher hands it out like any other asset.
-    address constant USDG = 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168;
+    /// Elysium's USDC. Taken from Kinetiq's contract-addresses page and then verified on chain
+    /// (symbol USDC, 6 decimals) rather than found by an explorer token search, because look-alike
+    /// tokens exist and Kinetiq warns about them in its own docs. The pool is funded in this: the
+    /// dev tops it up weekly, and the publisher hands it out like any other asset.
+    address constant USDC = 0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65;
 
     function run() external {
         address token = vm.envAddress("TOKEN_925");
         uint256 seats = vm.envOr("SEATS", uint256(200));
         uint256 hold = vm.envOr("HOLD_AMOUNT", uint256(1_000_000e18)); // 0.1% of a 1B supply
 
-        // Asset, and the desk level it is reserved for. USDG and native ETH sit at tier 1 so the
+        // Asset, and the desk level it is reserved for. USDC and native HYPE sit at tier 1 so the
         // lowest desk on the floor always has something to be paid in and the weekly top-up can be
-        // handed out the day it lands. Above that, exactly one asset per level: an upgrade costs 120
-        // $925 and buys breadth, so a level that unlocks nothing is a dead purchase, and the app
-        // tells the holder what the next level adds.
+        // handed out the day it lands.
         //
-        // Nothing is registered at tier 5. That is deliberate rather than a gap: the corner office
-        // is where new listings land, so anything added after launch goes in through setAsset at
-        // tier 5 and the top desk is the first that can be paid in it.
-        address[] memory stocks = new address[](5);
-        uint8[] memory tiers = new uint8[](5);
-        (stocks[0], tiers[0]) = (address(0), 1); // native ETH, so a drop can also be paid in gas
-        (stocks[1], tiers[1]) = (USDG, 1);
-        (stocks[2], tiers[2]) = (MSFT, 2);
-        (stocks[3], tiers[3]) = (AAPL, 3);
-        (stocks[4], tiers[4]) = (NVDA, 4);
+        // Tiers 2 to 5 launch empty, and that is a real change from the Robinhood Chain plan rather
+        // than an oversight. Those tiers pay in tokenised equities, which do exist in the
+        // Hyperliquid ecosystem - xStocks on HyperCore spot, with EQX bringing more - but they live
+        // on HyperCore, the order book, and not as ERC-20s on Elysium. StockDrop transfers ERC-20s,
+        // so there is nothing here for it to send yet.
+        //
+        // This is safe to deploy into because the catalogue was always meant to grow: `setAsset` is
+        // owner-callable and tier 5 was deliberately left empty for post-launch listings. The day
+        // an ERC-20 equity exists on Elysium it is registered the same way. Until then an upgrade
+        // still buys a larger share of the same two assets, and src/mining.js must say so - a level
+        // sold as unlocking a ticker that cannot be paid out is a dead purchase.
+        address[] memory stocks = new address[](2);
+        uint8[] memory tiers = new uint8[](2);
+        (stocks[0], tiers[0]) = (address(0), 1); // native HYPE, so a drop can also be paid in gas
+        (stocks[1], tiers[1]) = (USDC, 1);
 
         vm.startBroadcast();
         Nine2Five office = new Nine2Five(IERC20(token), seats, hold);

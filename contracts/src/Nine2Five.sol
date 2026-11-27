@@ -11,15 +11,15 @@ import {SafeERC20} from "openzeppelin-contracts/contracts/token/ERC20/utils/Safe
 ///   - the **card** decides how fast it mines. Mining power is the card's power scaled by how worn
 ///     the desk is, and that is the whole of an address's share of each epoch's drop.
 ///   - the **level** decides what it is allowed to be paid in. Nothing here reads it; it is the tier
-///     `StockDrop` filters its assets by, so level 1 draws USDG and level 5 draws the whole
+///     `StockDrop` filters its assets by, so level 1 draws USDC and level 5 draws the whole
 ///     catalogue. Level never changes how much an agent earns, only the shape of it.
 ///
 /// That split is deliberate. Power is zero-sum - when everyone upgrades, everyone's share returns to
 /// where it started - so a lever that only sells power is a treadmill. Breadth is not zero-sum: a
-/// level 4 desk paid in NVDAx takes nothing from the desk beside it.
+/// level 4 desk paid in an equity takes nothing from the desk beside it.
 ///
 /// **This contract pays nothing.** It mints no token and holds no reward: agents are paid in real
-/// assets by `StockDrop`, out of a pool funded in USDG, split by the mining power recorded here.
+/// assets by `StockDrop`, out of a pool funded in USDC, split by the mining power recorded here.
 /// What this contract does is decide who is at a desk, how fast it runs and what it may be paid in -
 /// and destroy $925.
 ///

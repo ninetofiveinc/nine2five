@@ -1,6 +1,6 @@
-// Robinhood Chain access: the office contract, the $925 token, and the stock drops.
+// Elysium access: the office contract, the $925 token, and the stock drops.
 //
-// Everything here is optional. Until the token is launched on Pons and the addresses below are
+// Everything here is optional. Until the token is launched on Montra and the addresses below are
 // filled in, `configured()` is false and the interface keeps running on sample data. Override any
 // address for testing with ?office=0x..&token=0x..&drops=0x.. so a deployment can be pointed at
 // without a rebuild.
@@ -9,18 +9,25 @@ import {
   parseAbi, hexToString, stringToHex, zeroAddress, formatUnits,
 } from 'viem';
 
-export const rh = defineChain({
-  id: 4663,
-  name: 'Robinhood Chain',
-  nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-  // The official endpoint is blocked on some networks; publicnode answers eth_call in full.
-  rpcUrls: { default: { http: ['https://robinhood-rpc.publicnode.com'] } },
-  blockExplorers: { default: { name: 'Blockscout', url: 'https://robinhoodchain.blockscout.com' } },
+// Kinetiq's L2 on Hyperliquid: an Arbitrum Orbit chain settling to HyperEVM, gas paid in HYPE.
+//
+// 99901 is this chain. 999 and 998 are HyperEVM mainnet and testnet - the chain Elysium settles
+// *to*, not Elysium - and 1338/1339 belong to an unrelated chain that is also called Elysium.
+// Three different things answer to the name, so the id is the only safe way to say which.
+//
+// This public RPC is shared by every user of the network. Anything the app depends on should go
+// through a paid endpoint; verified live at block 11,732,520.
+export const elysium = defineChain({
+  id: 99901,
+  name: 'Elysium',
+  nativeCurrency: { name: 'Hyperliquid', symbol: 'HYPE', decimals: 18 },
+  rpcUrls: { default: { http: ['https://rpc.elysium.kinetiq.xyz'] } },
+  blockExplorers: { default: { name: 'Elysium Explorer', url: 'https://elysium.kinetiq.xyz/explorer' } },
 });
 
 const DEPLOYED = {
   office: zeroAddress,
-  token: zeroAddress,   // $925, created by Pons at launch
+  token: zeroAddress,   // $925, created by Montra at launch
   drops: zeroAddress,
 };
 
@@ -39,7 +46,7 @@ export const ADDRESS = { office: pick('office'), token: pick('token'), drops: pi
 export const configured = () => ADDRESS.office !== zeroAddress;
 
 export const explore = (hashOrAddress) =>
-  `${rh.blockExplorers.default.url}/${hashOrAddress.length > 42 ? 'tx' : 'address'}/${hashOrAddress}`;
+  `${elysium.blockExplorers.default.url}/${hashOrAddress.length > 42 ? 'tx' : 'address'}/${hashOrAddress}`;
 
 export const officeAbi = parseAbi([
   'function claimSeat(uint8 character, uint8 skin, bytes32 nickname)',
@@ -84,7 +91,7 @@ export const dropsAbi = parseAbi([
   'error NothingToClaim()',
 ]);
 
-export const publicClient = createPublicClient({ chain: rh, transport: http() });
+export const publicClient = createPublicClient({ chain: elysium, transport: http() });
 
 // --- nicknames --------------------------------------------------------------
 // The contract stores a nickname as one word of storage, so it round-trips through bytes32.
@@ -156,12 +163,16 @@ export const watchCommand = (address) =>
 
 /// The tickers the drops can arrive in. Addresses are the catalogue in Deploy.s.sol; anything not
 /// listed still claims, it just shows as its own address.
+///
+/// Only tier 1 is listed. Tokenised equities exist in the Hyperliquid ecosystem but live on
+/// HyperCore, the order book - not as ERC-20s on Elysium - and StockDrop transfers ERC-20s. Tiers
+/// 2 to 5 are registered through setAsset once an ERC-20 representation exists, and this table
+/// grows with them. Until then an upgrade buys a bigger share of the same two assets, which is why
+/// `assetName` falls back on the address rather than throwing.
 export const ASSET_NAMES = {
-  '0x0000000000000000000000000000000000000000': { symbol: 'ETH', name: 'Ether', decimals: 18 },
-  '0x5fc5360d0400a0fd4f2af552add042d716f1d168': { symbol: 'USDG', name: 'Global Dollar', decimals: 6 },
-  '0xe93237c50d904957cf27e7b1133b510c669c2e74': { symbol: 'MSFT', name: 'Microsoft', decimals: 18 },
-  '0xaf3d76f1834a1d425780943c99ea8a608f8a93f9': { symbol: 'AAPL', name: 'Apple', decimals: 18 },
-  '0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec': { symbol: 'NVDA', name: 'NVIDIA', decimals: 18 },
+  '0x0000000000000000000000000000000000000000': { symbol: 'HYPE', name: 'Hyperliquid', decimals: 18 },
+  // Verified on chain, not from a block explorer search: Kinetiq warns look-alikes exist.
+  '0xb47c4c8f73f009cc0c0d3f92b388d13e293f0b65': { symbol: 'USDC', name: 'USDC', decimals: 6 },
 };
 export const assetName = (address) =>
   ASSET_NAMES[String(address).toLowerCase()]
@@ -228,7 +239,7 @@ export const readRefurbishCost = (account) => read('refurbishCost', [account]);
 // Every one of these asks the wallet to sign. None of them moves $925 out of the holder's control
 // except the upgrade and refurbish fees, which are the two sinks.
 const wallet = (account) =>
-  createWalletClient({ chain: rh, transport: custom(window.ethereum), account });
+  createWalletClient({ chain: elysium, transport: custom(window.ethereum), account });
 
 async function send(account, functionName, args = []) {
   const client = wallet(account);

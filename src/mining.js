@@ -26,15 +26,24 @@ export const SEATS = 200;
 // cumulative: a trading desk can still be paid in everything a hot desk can.
 export const LEVEL_CAP = 5;
 export const DESK_NAMES = ['Hot desk', 'Single screen', 'Dual screen', 'Trading desk', 'Corner office'];
-// Mirrors what script/Deploy.s.sol registers on StockDrop. One new asset per level above the first,
-// because an upgrade costs 120 $925 and a level that unlocks nothing is a dead purchase. Tier 5 holds
-// no asset at launch on purpose: new listings are added there, so the corner office is the first desk
-// that can be paid in anything added later.
+// Mirrors what script/Deploy.s.sol registers on StockDrop. Tier 5 holds no asset at launch on
+// purpose: new listings are added there, so the corner office is the first desk that can be paid in
+// anything added later.
+//
+// ponytail: placeholder copy. On Elysium, tiers 2 to 4 register nothing at deploy - the tokenised
+// equities they were written for live on HyperCore and have no ERC-20 here yet. An upgrade only
+// ever bought breadth, so until an equity is registered through setAsset an upgrade buys nothing
+// real, and 120 $925 for nothing is a dead purchase whatever the panel says. The strings below are
+// honest about that rather than naming tickers that cannot pay out, but honest is not the same as
+// sound: the upgrade sink needs a decision before launch, not a label. See
+// docs/MIGRATION-elysium.md section 3.1.
+// Numbered rather than repeating one phrase: the panel prints the whole cumulative list, so three
+// identical strings would read as a stutter instead of three separate empty slots.
 export const TIER_ASSETS = [
-  ['WETH', 'USDG'],
-  ['MSFTx'],
-  ['AAPLx'],
-  ['NVDAx'],
+  ['HYPE', 'USDC'],
+  ['2nd asset (unlisted)'],
+  ['3rd asset (unlisted)'],
+  ['4th asset (unlisted)'],
   ['new listings first'],
 ];
 /// Everything a desk at this level can be paid in, tiers below it included.
@@ -91,10 +100,11 @@ export const networkPower = (profiles) => profiles.reduce((sum, p) => sum + powe
 
 // --- the reward -------------------------------------------------------------
 // There is no emission. The office mints nothing and pays nothing: agents are paid in real assets
-// out of a pool topped up in USDG, and a desk's mining power is only ever its share of that.
+// out of a pool topped up in USDC, and a desk's mining power is only ever its share of that.
 //
-// The pool is funded by hand, from the dev and from the creator fee the token earns on Pons. It is
-// not funded by what players spend - every $925 a fee takes is destroyed outright.
+// The pool is funded by hand, from the dev and from the creator fee the token earns on Montra. It
+// is not funded by what players spend - every $925 a fee takes is destroyed outright. The Montra
+// fee accrues in HYPE, which is itself tier 1, so it goes into the pool without being converted.
 export const EPOCH_SECONDS = 86400;
 export const POOL_PER_WEEK = 200;                    // USD into StockDrop, topped up by hand
 export const POOL_PER_EPOCH = POOL_PER_WEEK / 7;
@@ -151,7 +161,7 @@ const STOCKS = [
   { symbol: 'TSLA', name: 'Tesla', price: 412.60 },
   { symbol: 'AAPL', name: 'Apple', price: 238.14 },
   { symbol: 'MSFT', name: 'Microsoft', price: 498.05 },
-  { symbol: 'HOOD', name: 'Robinhood', price: 96.31 },
+  { symbol: 'GOOGL', name: 'Alphabet', price: 207.44 },
   { symbol: 'COIN', name: 'Coinbase', price: 322.77 },
   { symbol: 'AMZN', name: 'Amazon', price: 221.48 },
   { symbol: 'META', name: 'Meta', price: 617.90 },

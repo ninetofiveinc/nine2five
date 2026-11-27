@@ -120,8 +120,8 @@ export function createStats() {
 
     fill('.st-emission', [
       tile('This epoch', usd(dropUsd()), 'shared across the floor, in real assets'),
-      tile('Pool on hand', usd(protocol.stockPool), 'USDG and stock, waiting to drop'),
-      tile('Topped up', `${usd(POOL_PER_WEEK)} / wk`, 'by hand, in USDG'),
+      tile('Pool on hand', usd(protocol.stockPool), 'USDC and stock, waiting to drop'),
+      tile('Topped up', `${usd(POOL_PER_WEEK)} / wk`, 'by hand, in USDC'),
       tile('Burned to date', `${compact(protocol.burned)} $${TOKEN}`, 'every fee ever paid, destroyed'),
     ].join(''));
 

@@ -1,4 +1,4 @@
-# Deploy Nine2Five and StockDrop to Robinhood Chain.
+# Deploy Nine2Five and StockDrop to Elysium (chain 99901).
 #
 #   .\tools\deploy.ps1            # simulate only, broadcasts nothing
 #   .\tools\deploy.ps1 -Broadcast # for real
@@ -25,7 +25,7 @@ Get-Content $envFile | ForEach-Object {
   }
 }
 
-$required = 'RH_RPC', 'TOKEN_925', 'DEPLOYER_KEY', 'OWNER_ADDRESS', 'PUBLISHER_ADDRESS', 'GUARDIAN_ADDRESS'
+$required = 'ELYSIUM_RPC', 'TOKEN_925', 'DEPLOYER_KEY', 'OWNER_ADDRESS', 'PUBLISHER_ADDRESS', 'GUARDIAN_ADDRESS'
 $missing = $required | Where-Object { -not (Get-Item "env:$_" -ErrorAction SilentlyContinue).Value }
 if ($missing) { throw "Not set in .env.deploy: $($missing -join ', ')" }
 
@@ -53,7 +53,7 @@ try {
 
   # Not $args: that is an automatic variable, and overwriting it to splat into a native command is a
   # footgun that bites differently across PowerShell versions.
-  $forgeArgs = @('script', 'script/Deploy.s.sol', '--rpc-url', $env:RH_RPC, '--private-key', $env:DEPLOYER_KEY)
+  $forgeArgs = @('script', 'script/Deploy.s.sol', '--rpc-url', $env:ELYSIUM_RPC, '--private-key', $env:DEPLOYER_KEY)
   if ($Broadcast) { $forgeArgs += '--broadcast' } else { Write-Output "`nSIMULATION - pass -Broadcast to send it`n" }
   forge @forgeArgs
 } finally {

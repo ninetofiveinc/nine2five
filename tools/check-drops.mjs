@@ -1,4 +1,4 @@
-// The publisher's money maths, checked against synthetic desks. This is the only place in the
+﻿// The publisher's money maths, checked against synthetic desks. This is the only place in the
 // system where a share is decided off chain, so it is the only place where a quiet mistake would
 // pay the wrong people and nothing would revert.
 //
@@ -157,34 +157,36 @@ const BUDGET = { [ETH]: 1_000_000n, [SPY]: 1_000_000n, [NVDA]: 1_000_000n };
 {
   const { dropRows } = await import('../src/chain.js');
   // The real catalogue addresses, so the name and decimals lookup is exercised too - the synthetic
-  // ones above would fall through to the unlisted-asset fallback.
-  const USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
-  const NVDAX = '0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC';
+  // ones above would fall through to the unlisted-asset fallback. These two are the whole deployed
+  // catalogue on Elysium, and between them they cover both decimal widths, which is the point:
+  // mixing up 6 and 18 is the mistake this block exists to catch.
+  const USDC = '0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65';
+  const HYPE = '0x0000000000000000000000000000000000000000';
   const proofs = [
-    { asset: USDG, cumulative: '2500000', proof: ['0xaa'] },        // 6 decimals -> 2.5
-    { asset: NVDAX, cumulative: '4000000000000000000', proof: ['0xbb'] },
+    { asset: USDC, cumulative: '2500000', proof: ['0xaa'] },        // 6 decimals -> 2.5
+    { asset: HYPE, cumulative: '4000000000000000000', proof: ['0xbb'] },
   ];
 
   const fresh = dropRows(proofs, {});
   ok(fresh.length === 2, `a fresh wallet saw ${fresh.length} rows, expected 2`);
-  ok(fresh[0].symbol === 'USDG' && Math.abs(fresh[0].amount - 2.5) < 1e-9,
-    `USDG came out as ${fresh[0].symbol} ${fresh[0].amount}, expected USDG 2.5 at 6 decimals`);
-  ok(fresh[1].symbol === 'NVDA' && Math.abs(fresh[1].amount - 4) < 1e-9,
-    `NVDA came out as ${fresh[1].symbol} ${fresh[1].amount}, expected NVDA 4 at 18 decimals`);
+  ok(fresh[0].symbol === 'USDC' && Math.abs(fresh[0].amount - 2.5) < 1e-9,
+    `USDC came out as ${fresh[0].symbol} ${fresh[0].amount}, expected USDC 2.5 at 6 decimals`);
+  ok(fresh[1].symbol === 'HYPE' && Math.abs(fresh[1].amount - 4) < 1e-9,
+    `HYPE came out as ${fresh[1].symbol} ${fresh[1].amount}, expected HYPE 4 at 18 decimals`);
   // An address nobody listed still claims; it just shows as itself.
   const odd = dropRows([{ asset: '0x9999999999999999999999999999999999999999', cumulative: '1000000000000000000' }], {});
   ok(odd.length === 1 && odd[0].name === 'Unlisted asset', 'an unlisted asset was dropped instead of shown');
 
   // Cumulative, not incremental: having pulled part of it leaves only the difference.
-  const part = dropRows(proofs, { [USDG.toLowerCase()]: 1000000n });
+  const part = dropRows(proofs, { [USDC.toLowerCase()]: 1000000n });
   ok(Math.abs(part[0].amount - 1.5) < 1e-9, `after pulling 1.0 the row offered ${part[0].amount}, expected 1.5`);
 
   // Fully pulled rows disappear rather than offering a button that reverts.
-  const done = dropRows(proofs, { [USDG.toLowerCase()]: 2500000n });
-  ok(done.length === 1 && done[0].symbol === 'NVDA', `a settled asset was still listed (${done.length} rows)`);
+  const done = dropRows(proofs, { [USDC.toLowerCase()]: 2500000n });
+  ok(done.length === 1 && done[0].symbol === 'HYPE', `a settled asset was still listed (${done.length} rows)`);
 
   // And a contract that somehow reports more paid than owed does not go negative.
-  const over = dropRows(proofs, { [USDG.toLowerCase()]: 9999999n });
+  const over = dropRows(proofs, { [USDC.toLowerCase()]: 9999999n });
   ok(over.every((r) => r.outstanding > 0n), 'a row went negative instead of being dropped');
 
   ok(!dropRows(undefined).length && !dropRows([]).length, 'an empty publish produced rows');

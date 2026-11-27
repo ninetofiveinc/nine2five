@@ -23,7 +23,7 @@ everybody's share returns to where it started and the 110,000 $925 they each spe
 That is a treadmill: it extracts tokens but it does not give anyone a reason to feel they got
 something.
 
-Breadth is not zero-sum. A level-4 desk earning NVDAx instead of WETH takes nothing from the desk
+Breadth is not zero-sum. A level-4 desk earning an equity instead of HYPE takes nothing from the desk
 next to it. The upgrade buys a *different* reward, not a bigger slice of the same one.
 
 So after this change, upgrading stops being an arms race nobody can leave and starts being a choice
@@ -36,11 +36,15 @@ level-4 desk can still be paid in everything a level-1 desk can.
 
 | Level | Desk | Unlocks | Reads as |
 | --- | --- | --- | --- |
-| 1 | Hot desk | WETH, USDG | the two things everyone on this chain already holds |
-| 2 | Single screen | + MSFTx | your first position that is not crypto |
-| 3 | Dual screen | + AAPLx | the names people recognise |
-| 4 | Trading desk | + NVDAx | the name people argue about |
+| 1 | Hot desk | HYPE, USDC | the two things everyone on this chain already holds |
+| 2 | Single screen | + one slot | your first position that is not crypto |
+| 3 | Dual screen | + one slot | the names people recognise |
+| 4 | Trading desk | + one slot | the name people argue about |
 | 5 | Corner office | new listings, first | first look at anything added later |
+
+The right-hand column is what each slot is *for*, and on Elysium it is still only that. The equities
+these tiers were written for trade on HyperCore, not as ERC-20s on Elysium, so levels 2 to 5 deploy
+empty and fill through `setAsset`. The ladder's shape survived the move; its contents did not.
 
 One asset per level, not a basket: an upgrade is a flat 120 $925, so every step has to unlock
 something or it is a dead purchase. The first cut of this table promised SPYx at level 2 and TSLAx at
