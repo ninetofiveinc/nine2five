@@ -78,24 +78,57 @@ figure. And Kinetiq warns in its own docs that look-alike tokens exist — check
 The tier-1 native slot stops meaning "paid in ether" and starts meaning "paid in HYPE". That is a
 copy change in the app, the landing page and `docs/PROTOCOL.md`, not a contract change.
 
-### 2.3 `$925` has no launchpad here
+### 2.3 Launching `$925` on Montra
 
-`$925` was to be created by Pons, and `TOKEN_925` is immutable in the Nine2Five constructor. Pons
-does not exist on Elysium. Three ways out, in order of how little they cost:
+**Decided: Montra**, the launchpad listed on Kinetiq's own ecosystem page. It replaces Pons, and it
+fits this project better than Pons did.
 
-1. **Deploy a plain fixed-supply ERC-20.** No launchpad, no creator fee, full control of supply.
-   Simplest, and the office does not care where the token came from — it only ever reads balances
-   and burns fees.
-2. **Launch on Volta**, the Uniswap v4 launchpad already running on Elysium. Closest to the Pons
-   model, and the one that might reproduce a creator fee.
-3. **Launch on Uniswap v4 directly** — but see §3.2, because Uniswap's presence is not confirmed.
+Everything in this section comes from **Sumo's third-party documentation**, not from Montra's own.
+Montra's official page returned HTTP 429 and could not be read. Confirm all of it before launching.
 
-Whichever is chosen, **the reward pool loses one of its two funding legs.** `NOTES-reward-math.md`
-budgets $200 a week from the dev *and* from the creator fee `$925` earns on Pons. Drop Pons and the
-dev carries the whole $200 unless something replaces it. One candidate: Kinetiq has committed **25%
-of Elysium's sequencer revenue to builders whose applications drive network activity**. That is a
-different shape of income — recurring, usage-linked, no token sale — and it is worth reading the
-terms before assuming it fills the gap.
+**The supply matches exactly.** Montra fixes every launch at **1,000,000,000 tokens, 18 decimals**,
+and the creator cannot change it. `HOLD_AMOUNT = 1_000_000e18` is already documented here as "0.1%
+of a 1B supply", so **that constant needs no change at all**. The creator's only choice is the split
+between the dev buy and the bundle.
+
+**The creator fee survives the move, and arrives in a better shape.** Trades pay 1% by default
+(2%, 3%, 5% and 10% tiers also exist), and the creator's share at the default tier is given as
+**0.6% of volume, accruing in HYPE inside Montra's hook**. Against Pons' ~0.7%, that is the same
+funding leg at nearly the same rate — `NOTES-reward-math.md` survives with a changed figure rather
+than a missing source.
+
+And it lands cleaner than the Pons plan did. The fee accrues in **HYPE**, and HYPE is the tier-1
+native slot (`address(0)`) in `StockDrop`. So the creator fee can be claimed and sent straight into
+the pool as native currency, **with no conversion step at all**. Under Pons the fee had to be sold
+into USDG first. One moving part fewer.
+
+Note the share is quoted only for the default 1% tier. Do not assume it scales to the other tiers.
+
+**Launch shape.** One atomic transaction deploys the token and its Uniswap v4 pool, locks the full
+supply in a single position, and runs the dev buy and any bundle buys. Quote asset is **HYPE only**.
+There is an optional anti-snipe window (a surcharge decaying from 99% to the fee, over 5s to 30m);
+enabling it disables bundle buys. Graduation is described as a milestone on the same pool, near
+75.6% sold.
+
+**Verify before launching** — each of these can break the office:
+
+- **Is the launched token a plain ERC-20 with no transfer tax?** Not stated anywhere I could read.
+  The strong hint that it is: the 1–10% fee is charged **in HYPE on pool buys and sells**, which is
+  a Uniswap v4 hook fee, and a hook cannot take HYPE from inside an ERC-20 `transfer`. That reads
+  like a swap fee, not a token tax. Confirm it anyway — see §3.4 for what a tax would do here.
+- **What happens to the LP position after launch** — locked, burned, or creator-owned. Not stated.
+- **The official contract addresses.** At least two copycat MONTRA contracts are sitting on
+  $300–660K of liquidity with no real volume. Take addresses from Montra's own page, never from a
+  search result or an explorer token search.
+- **The rest of the fee split.** The protocol share, and the reported "70% of protocol revenue buys
+  $KNTQ, which buys and burns $MONTRA", are unconfirmed. They do not affect the office, but they do
+  affect whether the 0.6% figure is stable.
+- **Whether a Montra token can reach HyperCore spot (HIP-1)**, and what that costs. Not stated.
+  Relevant later if `$925` should be tradeable on Hyperliquid itself.
+
+Kinetiq separately commits **25% of Elysium's sequencer revenue to builders whose applications drive
+network activity**. That is a third funding source, not a replacement for anything — worth reading
+the terms once the launch is settled.
 
 ### 2.4 Deployment plumbing
 
@@ -145,15 +178,45 @@ Three things to check, in order:
 
 Option 3 is the one that lets you build now.
 
-### 3.2 Is Uniswap really deployed on Elysium?
+### 3.2 Is Uniswap really deployed on Elysium? — mostly answered
 
 News coverage says Uniswap v2, v3 and v4 went live on day one. Kinetiq's own contract-addresses page
-lists Multicall3, Permit2, CreateX, Safe, WHYPE and USDC — and **no Uniswap at all**. One of the two
-is wrong.
+lists Multicall3, Permit2, CreateX, Safe, WHYPE and USDC — and **no Uniswap at all**.
 
-It matters here because `NOTES-reward-math.md` assumes the weekly USDC top-up gets converted into
-stock to fill the tiers, and that conversion needs a venue. Verify on the explorer before planning
-around it.
+Montra settles it for **v4**: its launches deploy a Uniswap v4 pool with a custom hook, so v4 and
+its `PoolManager` are certainly on Elysium even though Kinetiq does not list them. v2 and v3 remain
+unconfirmed.
+
+Still worth pinning down, because `NOTES-reward-math.md` assumes the weekly USDC top-up is converted
+into stock to fill the tiers, and that conversion needs a venue with real depth — which a v4 pool
+holding one launchpad token is not.
+
+### 3.4 What a transfer tax would do to the office
+
+Recorded because §2.3 cannot confirm the token is tax-free. The burn is the whole exposure:
+
+```solidity
+function _burn(uint256 amount) internal {
+    burned += amount;
+    token.safeTransferFrom(msg.sender, DEAD, amount);
+}
+```
+
+It moves tokens **straight from the holder to the dead address** and never credits this contract's
+own balance, so the usual fee-on-transfer bug — a contract crediting the amount it asked for while
+holding less than it thinks — cannot happen here. Nothing reverts and nothing is stranded.
+
+Two things would go wrong anyway, both quietly:
+
+1. **`burned` would overstate the burn.** It records what was asked for, not what arrived at `DEAD`.
+   The tax's cut goes wherever the tax sends it, and the public counter the landing page reads from
+   would drift above the real figure. For a protocol whose entire claim is "its only effect on
+   supply is downward", a burn counter that lies is not a small thing.
+2. **The hold check would bite one tier too early.** `claimSeat`, `upgrade`, `fitCard` and
+   `refurbish` all require `balanceOf(msg.sender) >= holdAmount`. Someone who buys exactly 1,000,000
+   `$925` receives less than that after a tax and is refused a seat they paid for.
+
+Neither is fatal, but both are worth knowing before launch rather than after.
 
 ### 3.3 The data is attested, not proven
 
@@ -171,7 +234,11 @@ all of it belongs in whatever the landing page says about risk.
    unchanged with a throwaway ERC-20 standing in for `$925`. This proves the toolchain in an
    afternoon and costs nothing.
 2. Answer §3.1. It decides whether this launches with five tiers or two.
-3. Decide how `$925` is created, and re-budget the pool without the Pons creator fee.
-4. Rewrite the prose, re-estimate gas, then mainnet 99901.
+3. Confirm Montra's mechanics from its own docs — above all whether the token is a plain, untaxed
+   ERC-20 (§2.3, §3.4). `TOKEN_925` is immutable in the constructor, so a token launched wrong
+   cannot be swapped out afterwards: the office would have to be redeployed and every desk re-claimed.
+4. Re-budget the pool against **0.6%** rather than Pons' 0.7%, and route the creator fee into
+   `StockDrop` as native HYPE instead of converting it.
+5. Rewrite the prose, re-estimate gas, then mainnet 99901.
 
 Do not touch anything already live on Robinhood Chain until step 1 has actually run.
