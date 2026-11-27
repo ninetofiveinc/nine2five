@@ -25,25 +25,31 @@ contract Deploy is Script {
         uint256 seats = vm.envOr("SEATS", uint256(200));
         uint256 hold = vm.envOr("HOLD_AMOUNT", uint256(1_000_000e18)); // 0.1% of a 1B supply
 
-        // Asset, and the desk level it is reserved for. USDC and native HYPE sit at tier 1 so the
-        // lowest desk on the floor always has something to be paid in and the weekly top-up can be
-        // handed out the day it lands.
+        // Asset, and the desk level it is reserved for.
         //
-        // Tiers 2 to 5 launch empty, and that is a real change from the Robinhood Chain plan rather
-        // than an oversight. Those tiers pay in tokenised equities, which do exist in the
-        // Hyperliquid ecosystem - xStocks on HyperCore spot, with EQX bringing more - but they live
-        // on HyperCore, the order book, and not as ERC-20s on Elysium. StockDrop transfers ERC-20s,
-        // so there is nothing here for it to send yet.
+        // The ladder is laddered by **funding source**, which works only because each source happens
+        // to arrive as a different asset:
         //
-        // This is safe to deploy into because the catalogue was always meant to grow: `setAsset` is
-        // owner-callable and tier 5 was deliberately left empty for post-launch listings. The day
-        // an ERC-20 equity exists on Elysium it is registered the same way. Until then an upgrade
-        // still buys a larger share of the same two assets, and src/mining.js must say so - a level
-        // sold as unlocking a ticker that cannot be paid out is a dead purchase.
+        //   tier 1  USDC  - the dev's own weekly top-up. Every desk on the floor is eligible, so the
+        //                   lowest desk always has something to be paid in the day a top-up lands.
+        //   tier 2  HYPE  - the creator fee $925 earns on Montra, which accrues in HYPE and needs no
+        //                   conversion to enter the pool. A level-1 desk is paid dollars; a level-2
+        //                   desk is also paid an asset that can move. That is what 120 $925 buys.
+        //
+        // Tiers 3 to 5 launch empty, held for revenue sources that do not exist yet. That is three
+        // of the four upgrade steps buying nothing today - see docs/MIGRATION-elysium.md section 3.1.
+        //
+        // The equities these tiers were originally written for are reachable, just not directly:
+        // xStocks are wrapped as ERC-20 on HyperEVM, and Elysium's ERC-20 gateway accepts standard
+        // HyperEVM ERC-20s permissionlessly. So tiers 3+ fill through `setAsset` with no redeploy.
+        //
+        // One honesty note for whoever reads this next: the source-per-tier story is narrative, not
+        // mechanism. Buckets here are keyed by asset, not by who funded them, so USDC from the
+        // creator fee and USDC from the dev land in the same bucket. Nothing enforces the split.
         address[] memory stocks = new address[](2);
         uint8[] memory tiers = new uint8[](2);
-        (stocks[0], tiers[0]) = (address(0), 1); // native HYPE, so a drop can also be paid in gas
-        (stocks[1], tiers[1]) = (USDC, 1);
+        (stocks[0], tiers[0]) = (USDC, 1);
+        (stocks[1], tiers[1]) = (address(0), 2); // native HYPE, so a drop can also be paid in gas
 
         vm.startBroadcast();
         Nine2Five office = new Nine2Five(IERC20(token), seats, hold);

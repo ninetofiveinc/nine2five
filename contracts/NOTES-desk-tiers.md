@@ -36,15 +36,28 @@ level-4 desk can still be paid in everything a level-1 desk can.
 
 | Level | Desk | Unlocks | Reads as |
 | --- | --- | --- | --- |
-| 1 | Hot desk | HYPE, USDC | the two things everyone on this chain already holds |
-| 2 | Single screen | + one slot | your first position that is not crypto |
-| 3 | Dual screen | + one slot | the names people recognise |
-| 4 | Trading desk | + one slot | the name people argue about |
+| 1 | Hot desk | USDC | the dev's weekly top-up, and a dollar is a dollar |
+| 2 | Single screen | + HYPE | the creator fee, and the first thing you hold that can move |
+| 3 | Dual screen | + one slot | a revenue source that does not exist yet |
+| 4 | Trading desk | + one slot | — |
 | 5 | Corner office | new listings, first | first look at anything added later |
 
-The right-hand column is what each slot is *for*, and on Elysium it is still only that. The equities
-these tiers were written for trade on HyperCore, not as ERC-20s on Elysium, so levels 2 to 5 deploy
-empty and fill through `setAsset`. The ladder's shape survived the move; its contents did not.
+**On Elysium the ladder is rungs of funding source rather than rungs of ticker**, and that works
+only because each source happens to arrive as a different asset: the dev tops up in USDC, and the
+Montra creator fee accrues in HYPE. The tier mechanism gates by asset, so it expresses the idea with
+no contract change.
+
+What level 2 sells is therefore real without needing an equity: level 1 is paid dollars, level 2 is
+also paid the gas token. Levels 3 to 5 are the honest gap — three of the four upgrade steps still
+buy nothing, held for sources that have not arrived.
+
+The equities the upper tiers were originally written for are reachable, just two hops away: xStocks
+are wrapped as ERC-20 on HyperEVM, and Elysium's ERC-20 gateway takes standard HyperEVM ERC-20s
+permissionlessly. They go in through `setAsset` with no redeploy.
+
+One caveat to carry with the table: buckets in `StockDrop` are keyed by asset, not by funder, so
+nothing on chain enforces which source fills which tier. It is a promise about what a level is paid
+in, not about where the money came from.
 
 One asset per level, not a basket: an upgrade is a flat 120 $925, so every step has to unlock
 something or it is a dead purchase. The first cut of this table promised SPYx at level 2 and TSLAx at

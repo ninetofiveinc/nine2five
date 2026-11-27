@@ -128,12 +128,17 @@
 <div class="scroll"><table><thead><tr><th>Card</th><th>Power</th><th>Wear / epoch</th><th>Cost</th><th>Upkeep</th></tr></thead><tbody><tr><td>Ledger 4</td><td>1,000</td><td>2.0%</td><td>issued with the desk</td><td>117 $925 every 33 days (~$9.95)</td></tr><tr><td>Quant 8X</td><td>1,450</td><td>2.4%</td><td>240 $925 (~$20)</td><td>170 $925 every 27 days (~$14.42)</td></tr><tr><td>Arbiter 16 Pro</td><td>2,100</td><td>3.94%</td><td>240 $925 (~$20)</td><td>246 $925 every 16 days (~$20.88)</td></tr></tbody></table></div>
 <p>Both paid cards cost the same deliberately: what separates them is upkeep, not price. The Arbiter's wear is set so that its *net* lands on the Quant's — see section 7.</p>
 <h3 id="levels">Levels</h3>
-<div class="scroll"><table><thead><tr><th>Level</th><th>Desk</th><th>Unlocks</th><th>Cumulative menu</th></tr></thead><tbody><tr><td>1</td><td>Hot desk</td><td>USDC, HYPE</td><td>2 assets</td></tr><tr><td>2</td><td>Single screen</td><td>one slot, unlisted</td><td>2 at launch</td></tr><tr><td>3</td><td>Dual screen</td><td>one slot, unlisted</td><td>2 at launch</td></tr><tr><td>4</td><td>Trading desk</td><td>one slot, unlisted</td><td>2 at launch</td></tr><tr><td>5</td><td>Corner office</td><td>new listings, first</td><td>2 at launch</td></tr></tbody></table></div>
+<p><strong>The ladder is laddered by funding source.</strong> Each source happens to arrive as a different asset, so</p>
+<p>the tier mechanism — which gates by asset — can express it without a single contract change.</p>
+<div class="scroll"><table><thead><tr><th>Level</th><th>Desk</th><th>Unlocks</th><th>Paid from</th><th>Cumulative menu</th></tr></thead><tbody><tr><td>1</td><td>Hot desk</td><td>USDC</td><td>the dev's weekly top-up</td><td>1 asset</td></tr><tr><td>2</td><td>Single screen</td><td><strong>HYPE</strong></td><td>the creator fee on Montra</td><td>2</td></tr><tr><td>3</td><td>Dual screen</td><td>one slot, unlisted</td><td>a source that does not exist yet</td><td>2 at launch</td></tr><tr><td>4</td><td>Trading desk</td><td>one slot, unlisted</td><td>—</td><td>2 at launch</td></tr><tr><td>5</td><td>Corner office</td><td>new listings, first</td><td>—</td><td>2 at launch</td></tr></tbody></table></div>
 <p>Each tier is cumulative, and every level above the first holds exactly one slot. An upgrade costs a flat 120 $925 and buys breadth rather than power, so a level that unlocks nothing is a purchase with no product.</p>
-<p>**On Elysium that is where levels 2 to 5 currently stand, and it is the one thing about this launch</p>
-<p>that is worse than the Robinhood Chain plan was.** Those slots were written for tokenised equities. Equities exist in the Hyperliquid ecosystem — xStocks on HyperCore spot, with more coming — but they live on HyperCore, the order book, and not as ERC-20s on Elysium, and <code>StockDrop</code> transfers ERC-20s. So the slots deploy empty and fill through <code>setAsset</code> as assets are listed.</p>
-<p>Until then the ladder is one real tier and an upgrade buys a place in the queue rather than a ticker. That is survivable because the catalogue was always designed to grow, but it is not a detail: it is a 120 $925 sink with nothing behind it, and it needs a decision before launch rather than a label. See</p>
+<p>**What level 2 actually buys is the difference between being paid dollars and being paid an asset</p>
+<p>that can move.** A hot desk earns USDC. A single screen also earns HYPE — the gas token, and the thing the creator fee arrives as. That is a real product without needing an equity to exist.</p>
+<p><strong>Levels 3 to 5 are still empty, and that is three of the four upgrade steps buying nothing.</strong> Those</p>
+<p>slots were written for tokenised equities. Equities are reachable — xStocks are wrapped as ERC-20 on HyperEVM and Elysium's ERC-20 gateway accepts standard HyperEVM ERC-20s permissionlessly — but none is registered yet, so they fill through <code>setAsset</code> later with no redeploy. See</p>
 <p><code>docs/MIGRATION-elysium.md</code> section 3.1.</p>
+<p><strong>One honesty note.</strong> The source-per-tier story is narrative, not mechanism. <code>StockDrop</code>'s buckets</p>
+<p>are keyed by asset, not by who funded them, so USDC from the creator fee and USDC from the dev land in the same bucket and nothing on chain enforces the split. More practically: the creator fee is the smaller leg, so once enough desks reach level 2 the HYPE bucket will need topping up from the dev's pocket too. Treat the table as what each level is *paid in*, which is enforced, rather than where the money came from, which is not.</p>
 <p>Tier 5 holds nothing at launch, deliberately. It is where assets added after launch are registered, so the corner office is the first desk that can be paid in a new listing. Which ticker sits in which tier is set on <code>StockDrop</code> and can be changed later through <code>setAsset</code> — unlike everything in</p>
 <p><code>Nine2Five</code>, which has no admin key at all.</p>
 <h3 id="constants">Constants</h3>
@@ -171,13 +176,16 @@ payout_i = pot × share_i</code></pre>
 <p>The Montra fee accrues in HYPE, and HYPE is tier 1 — so unlike the Pons plan, which had to be sold into a stablecoin first, that leg goes into the pool as it arrives with nothing to convert.</p>
 <p>Player fees do <strong>not</strong> fund the pool. Every $925 spent on a desk is burned outright, so the money that leaves a player's wallet leaves the supply — it does not come back as a reward.</p>
 <h3 id="why-it-does-not-run-out">Why it does not run out</h3>
-<p><code>StockDrop</code> releases at most <strong>5% of a bucket's free balance per day</strong>. Funded once, that decays;</p>
-<p>topped up at a steady rate <code>X</code>, it settles where inflow equals outflow:</p>
-<pre><code>0.05 × P = X   →   P = 20X</code></pre>
-<p><strong>A pool holds twenty days of its own income.</strong> At $28.57/day in, it settles around <strong>$571</strong> and pays</p>
-<p><strong>$28.57/day forever</strong>.</p>
-<div class="scroll"><table><thead><tr><th>Week</th><th>Pool</th><th>Paid that week</th></tr></thead><tbody><tr><td>1</td><td>$163.76</td><td>$36.24 (18%)</td></tr><tr><td>2</td><td>$278.12</td><td>$85.64 (43%)</td></tr><tr><td>4</td><td>$413.75</td><td>$144.23 (72%)</td></tr><tr><td>8</td><td>$512.15</td><td>$186.74 (93%)</td></tr></tbody></table></div>
-<p>Two months to within 10% of the ceiling. Week one pays a third of what month three pays, and that is the mechanism working, not a shortfall. Seed the pool with $571 up front if you want it full on day one.</p>
+<p><code>StockDrop</code> allows at most <strong>5% of a bucket's free balance per day</strong>, but that is a cap. The</p>
+<p>publisher commits <strong>4%</strong> (<code>DROP_BPS = 400</code>), kept under the cap so a late run cannot bump into it. 4% is the rate that decides what a holder receives, so it is the rate to model.</p>
+<p>Funded once, a bucket decays; topped up at a steady rate <code>X</code>, it settles where inflow equals outflow:</p>
+<pre><code>0.04 × P = X   →   P = 25X</code></pre>
+<p><strong>A pool holds twenty-five days of its own income.</strong> At $28.57/day in, it settles around <strong>$714</strong> and</p>
+<p>pays <strong>$28.57/day forever</strong>.</p>
+<div class="scroll"><table><thead><tr><th>Week</th><th>Pool</th><th>Paid that week</th></tr></thead><tbody><tr><td>1</td><td>$177.54</td><td>$29.56 (15%)</td></tr><tr><td>2</td><td>$310.95</td><td>$71.93 (36%)</td></tr><tr><td>4</td><td>$486.53</td><td>$127.68 (64%)</td></tr><tr><td>8</td><td>$641.66</td><td>$176.94 (88%)</td></tr></tbody></table></div>
+<p>Two months to within 12% of the ceiling. Week one pays a sixth of what a steady week pays, and that is the mechanism working, not a shortfall. Seed the pool with $714 up front if you want it full on day one.</p>
+<p><strong>That $714 is two buckets, not one.</strong> USDC and HYPE are separate buckets, each releasing 4% of its</p>
+<p>own balance, so seeding means <strong>$357 of USDC and $357 worth of HYPE</strong> — not $714 of either. Fund only one and the desks drawn to the other get nothing that epoch; the total paid is unchanged, but it arrives in lumps instead of daily. <code>conversionPlan()</code> in <code>tools/publish-drops.mjs</code> prints the right split every run, weighted by the power actually sitting at each level.</p>
 <h3 id="what-to-convert-the-usdc-into">What to convert the USDC into</h3>
 <p>Not everything, and not on arrival. <code>conversionPlan()</code> in <code>tools/publish-drops.mjs</code> reads the levels actually sitting at the desks and prints the split every run. A desk contributes its rated power evenly across every asset its level opens, which is the *expected* demand rather than one epoch's draw — stable enough to buy against.</p>
 <p>A floor of level-1 desks asks for nothing but tier 1. Higher tiers only start drawing budget once somebody has levelled into them, so no money is parked in a token nobody can receive.</p>
@@ -257,10 +265,10 @@ cd contracts &amp;&amp; forge test</code></pre>
 <p>      or taken out of the pool, and the contract mints nothing and the pool belongs to the floor;       paying it would mean the desks fund the eviction of their neighbours. Anyone can still call it       for free, and the seat is worth more to the caller who wants to sit in it than any bounty.</p>
 <ul><li class="task">Owner address for <code>StockDrop</code> — custodian of the pool. <strong>Blocking.</strong></li><li class="task">Guardian address for <code>StockDrop</code> — the root veto. <strong>Blocking.</strong> Cannot be the publisher.</li></ul>
 <p><strong>Changeable afterwards</strong></p>
-<ul><li class="task is-done">~~Which tickers sit in which tier.~~ Shipped as the table in section 3: HYPE and USDC at tier</li></ul>
-<p>      1, and one empty slot at each level above it. <code>setAsset</code> is <code>onlyOwner</code>, so this is the one       launch guess that can be re-cut — which is exactly what the move to Elysium now relies on.</p>
-<ul><li class="task is-done">~~Whether the pool is seeded to $571 on day one or allowed to ramp over two months.~~</li></ul>
-<p>      <strong>Seed it to $571.</strong> <code>RELEASE_BPS_PER_DAY</code> is 500, so the pool pays 5% of its balance a day:       $571 inside is exactly what makes the $28.57/day on the page true from the first epoch. Start       at one week's $200 instead and the floor earns $10/day during the week most people look at it,       which is a credibility problem the economics do not need. The cheaper path is defensible if the       floor is thin at launch — a half-full floor splitting $28.57 is already generous per desk — but       then the page should not quote the steady-state number.</p>
+<ul><li class="task is-done">~~Which tickers sit in which tier.~~ Shipped as the table in section 3, laddered by funding</li></ul>
+<p>      source: USDC at tier 1 (the dev's top-up), HYPE at tier 2 (the Montra creator fee), and one       empty slot at each level above that. <code>setAsset</code> is <code>onlyOwner</code>, so this is the one launch guess       that can be re-cut — which is exactly what the move to Elysium now relies on.</p>
+<ul><li class="task is-done">~~Whether the pool is seeded to $714 on day one or allowed to ramp over two months.~~</li></ul>
+<p>      <strong>Seed it to $714, as $357 per bucket.</strong> The publisher commits 4% of a bucket's balance a day,       so a bucket settles at twenty-five days of its own income: $714 across the two is exactly what       makes the $28.57/day on the page true from the first epoch. Start at one week's $200 instead       and the floor earns about $8/day during the week most people look at it, which is a credibility       problem the economics do not need. The cheaper path is defensible if the floor is thin at       launch — a half-full floor splitting $28.57 is already generous per desk — but then the page       should not quote the steady-state number.</p>
   </main>
 </div>
 

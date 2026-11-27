@@ -18,8 +18,14 @@ it and allocates it; nothing about the split is enforced on chain, and nothing n
 | Creator fee | 20% | $40.00 | $5.71 |
 
 USDC is listed in `StockDrop` at tier 1, so the top-up can be handed out the day it lands and the
-lowest desk on the floor is always eligible for it. Higher tiers are funded by buying the stock
-tokens separately — also by hand, and not yet possible on Elysium, where tiers 2 to 5 are empty.
+lowest desk on the floor is always eligible for it.
+
+The creator-fee leg is the exception and the reason the ladder works at all: it accrues in **HYPE**,
+which is tier 2, so it funds a different bucket without being converted first. Tiers 3 to 5 are
+empty and would be funded by buying whatever asset is registered there — nothing is, yet.
+
+Note the dollar split above is **not** the split the buckets need. See section 2b: the two buckets
+have to be balanced by value, and the creator fee alone does not cover the HYPE side.
 
 Because the whole thing is manual, the split above is an accounting intention, not a mechanism. The
 only number the protocol can see is the balance that arrives.
@@ -36,30 +42,89 @@ rather than a contract.
 
 ## 2. A topped-up pool stops decaying
 
-`StockDrop.RELEASE_BPS_PER_DAY = 500` is a `constant`: a root may commit at most **5% of an asset's
-unallocated balance per day elapsed**. Funded once, a pool decays — half gone in 13.5 days. Topped
-up at `X` per day, it settles where inflow equals outflow:
+Two rates matter here and they are not the same number. `StockDrop.RELEASE_BPS_PER_DAY = 500` is a
+`constant` and a **cap**: a root may commit at most 5% of an asset's unallocated balance per day
+elapsed. But `DROP_BPS = 400` in `tools/publish-drops.mjs` is what the publisher **actually
+commits** — 4%, deliberately under the cap so a late run cannot bump into it.
+
+**Earlier versions of this note modelled 5%. That was the cap, not the behaviour.** Everything below
+is 4%.
+
+Funded once, a pool decays — half gone in 17 days. Topped up at `X` per day, it settles where
+inflow equals outflow:
 
 ```
-0.05 × P = X    →    P = 20X
+0.04 × P = X    →    P = 25X
 ```
 
-**A pool holds twenty days of its own income.** At $28.57/day that is a steady state of **$571.43**,
-paying **$28.57/day forever**. The $200/week is not a $200 pool — it builds a pool nearly three
-times that size and then holds it there.
+**A pool holds twenty-five days of its own income.** At $28.57/day that is a steady state of
+**$714.29**, paying **$28.57/day forever**. The $200/week is not a $200 pool — it builds a pool
+three and a half times that size and then holds it there.
 
-Ramp from empty:
+Ramp from empty, modelled as `P → P × 0.96 + X` daily:
 
 | Day | Pool | Pays/day | % of steady state |
 | --- | --- | --- | --- |
-| 7 | $163.76 | $8.62 | 29% |
-| 14 | $278.12 | $14.64 | 49% |
-| 30 | $426.34 | $22.44 | 75% |
-| 60 | $517.85 | $27.26 | 91% |
-| 90 | $537.49 | $28.29 | 94% |
+| 7 | $177.54 | $7.10 | 25% |
+| 14 | $310.95 | $12.44 | 44% |
+| 30 | $504.39 | $20.18 | 71% |
+| 60 | $652.61 | $26.10 | 91% |
+| 90 | $696.16 | $27.85 | 97% |
 
-Two months to within 10% of the ceiling. Worth knowing for launch copy: week one pays a third of
-what month three pays, and that is the mechanism working, not a shortfall.
+Three months to within 3% of the ceiling, two months to within 10%. Worth knowing for launch copy:
+week one pays a quarter of what month three pays, and that is the mechanism working, not a shortfall.
+
+## 2b. Two buckets, not one
+
+This is new with Elysium and it changes how the top-up has to be handed over.
+
+The catalogue is two assets at two tiers — USDC at tier 1, HYPE at tier 2 — and `StockDrop` keeps
+**a separate bucket per asset**. `publish-drops.mjs` computes each bucket's daily budget from that
+bucket's own balance:
+
+```js
+budget[asset] = (balance > owed ? balance - owed : 0n) * DROP_BPS / 10_000n;
+```
+
+Then `drawAssignments` gives each desk exactly one asset, drawn uniformly from the assets its level
+opens, and `splitBudget` divides each bucket only among the desks drawn to it.
+
+**What that means in practice.** A level-1 desk only ever opens USDC, so it is always paid USDC. A
+level-2+ desk opens both, so it is a coin flip each epoch, reseeded by
+`keccak(blockHash, address, epoch)`.
+
+**An empty bucket does not lose money, it concentrates it.** If HYPE were never funded, the desks
+drawn to HYPE that epoch get nothing, and `splitBudget` skips them:
+
+```js
+if (!ratedTotal || !budget[asset]) continue;
+```
+
+The USDC bucket still releases its full 4% to whoever drew USDC, so total outflow is unchanged —
+those desks simply get a larger share. Over epochs the draw rotates and it averages out. The cost is
+**variance, not leakage**: a player would be paid roughly every other day at double, instead of
+every day.
+
+**So the buckets should be balanced by value, not by habit.** Equal-value buckets mean both halves of
+the floor earn the same on any given day:
+
+| | Inflow/day | Settles at |
+| --- | --- | --- |
+| USDC bucket | $14.29 | $357.14 |
+| HYPE bucket | $14.29 | $357.14 |
+| Together | $28.57 | **$714.29** — the same total as one bucket |
+
+Do not hand-tune this from the table, though. `conversionPlan()` in `publish-drops.mjs` already
+prints the correct split every run, weighted by the rated power actually sitting at each level — so
+it adapts as desks upgrade, which a fixed 50/50 would not. The table is the shape; the script is the
+number.
+
+**The funding-source story does not survive contact with this.** Tier 2 is nominally the Montra
+creator fee, which is the ~$40/week leg against the dev's ~$100. Once enough desks reach level 2,
+the HYPE bucket needs more than the fee brings, and the balance comes out of the dev's pocket like
+everything else. Buckets are keyed by asset, not by who paid in. The tier table is a promise about
+what a level is *paid in* — that part is enforced on chain — and not about where the money came
+from, which is not enforced anywhere.
 
 (Modelled as a daily top-up. A single weekly lump gives the same average with a sawtooth on top —
 the pool peaks the morning of the transfer and troughs six days later. Transfer daily if it is
@@ -68,7 +133,7 @@ automated, weekly if a human has to do it; the difference is cosmetic.)
 ## 3. The fair split, as a formula
 
 ```
-pot_day   = unallocated × 0.05                     # per day elapsed since the last root
+pot_day   = unallocated × 0.04                     # per bucket, per day since the last root
 share_i   = cardPower(card_i) × condition_i / Σ cardPower(card_j)
 payout_i  = pot_day × share_i
 ```

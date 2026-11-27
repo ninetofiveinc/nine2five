@@ -37,9 +37,10 @@ const CARDS = [
   { name: 'Arbiter 16 Pro', power: 2100, wear: 0.0394 },
 ];
 const DESKS = ['Hot desk', 'Single screen', 'Dual screen', 'Trading desk', 'Corner office'];
-// Tier 1 is what the deployed catalogue actually holds. The higher tiers are listed as empty
-// rather than naming tickers that cannot be paid out yet - see docs/MIGRATION-elysium.md.
-const TIERS = [['USDC', 'HYPE'], ['-'], ['-'], ['-'], ['new listings first']];
+// Laddered by funding source: tier 1 is the dev's weekly USDC, tier 2 the Montra creator fee, which
+// arrives as HYPE. Tiers 3 to 5 are held for sources that do not exist yet and pay nothing today -
+// see docs/MIGRATION-elysium.md.
+const TIERS = [['USDC'], ['HYPE'], ['-'], ['-'], ['new listings first']];
 
 // --- the key -----------------------------------------------------------------
 

@@ -171,15 +171,23 @@ ERC20 path is `safeTransferFrom`, so funding is `approve` then `fund()` — a ba
 and reads the decimals off chain rather than assuming them:
 
 ```powershell
-node tools/fund-pool.mjs usdc 571    # seeds the pool to steady state - see below
-node tools/fund-pool.mjs hype 0.05   # also tier 1, if you want drops payable in gas
+node tools/fund-pool.mjs usdc 357                 # tier 1 bucket - see below
+node tools/fund-pool.mjs hype <$357 worth of it>  # tier 2 bucket, same value
 ```
 
-**571, not 200.** `RELEASE_BPS_PER_DAY` is 500, so the pool pays out 5% of its balance a day. $571
-inside is what makes the $28.57/day the landing page quotes true from the first epoch; one week's
-$200 pays $10/day during the week most people will look. After that it is $200 a week to hold the
-level. If the floor is thin at launch, $200 is defensible — but then take the steady-state figure
-off the page first.
+**$714 total, split in two, not $200.** The publisher commits 4% of a bucket's balance a day
+(`DROP_BPS = 400`, under the contract's 500 cap), so a bucket settles at twenty-five days of its own
+income. $714 inside is what makes the $28.57/day the landing page quotes true from the first epoch;
+one week's $200 pays about $8/day during the week most people will look.
+
+**And it has to be both buckets.** USDC is tier 1 and HYPE is tier 2, and each releases 4% of its
+*own* balance. Fund only USDC and the level-2+ desks drawn to HYPE get nothing that epoch — the
+total paid is unchanged, but it arrives every other day at double instead of daily. Seed them to the
+same dollar value, then let `conversionPlan()` in the publisher's output tell you the split from
+then on; it reweights as desks upgrade.
+
+After that it is $200 a week to hold the level. If the floor is thin at launch, less is defensible —
+but then take the steady-state figure off the landing page first.
 
 It refuses an asset that is not in the catalogue, an amount finer than the token's decimals, and a
 balance that will not cover it. It pays with `FUNDER_KEY` from `.env.deploy`, falling back to

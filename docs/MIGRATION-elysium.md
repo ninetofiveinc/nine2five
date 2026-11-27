@@ -196,16 +196,70 @@ The three video cuts are the exception — see §4.
 
 ## 3. Open questions — resolve these before building
 
-### 3.1 Can Elysium contracts actually hold tokenised stock? **Still the blocker — now shipped into.**
+### 3.1 Tokenised stock — downgraded from blocker to backlog
 
-Option 3 below was taken, because going straight to mainnet meant choosing one. So this is no longer
-a question about what to build; it is a live property of the deployed design. Tiers 2 to 5 register
-nothing, and an upgrade costs a flat 120 $925 for breadth that does not exist yet.
+**There is a path, and I had this wrong the first time.** The earlier claim here was that equities
+live on HyperCore and therefore cannot reach an Elysium contract. The first half is true; the
+conclusion was not. The route is two hops:
 
-`src/mining.js` and `docs/PROTOCOL.md` now say so in as many words rather than naming tickers that
-cannot pay out, and `src/mining.js` carries a `ponytail:` marker at `TIER_ASSETS`. But honest copy on
-a dead purchase is still a dead purchase. **Before launch, the upgrade sink needs a decision, not a
-label** — either an asset at tier 2, or a reason to charge 120 $925 that does not depend on one.
+```
+xStocks on HyperCore (order book)
+      │  HIP-1 linking / Chainlink CCIP
+      ▼
+ERC-20 on HyperEVM            <- already exists today
+      │  Elysium ERC-20 gateway, permissionless
+      ▼
+ERC-20 on Elysium             <- what StockDrop can transfer
+```
+
+The first hop is done: xStocks listed five US equities and ETFs as HyperCore spot markets, and
+wrapped ERC-20 versions exist on HyperEVM for lending and collateral. HIP-1 linking is the
+mechanism — `requestEvmContract` on HyperCore then `finalizeEvmContract` from the EVM deployer, with
+transfers moving through the token's system address.
+
+The second hop is the useful part: **Elysium's ERC-20 gateway accepts standard HyperEVM ERC-20s
+without permission** and mints a 1:1 representation. No Kinetiq approval, and no waiting on the
+HyperCore precompiles. Bridging in is fast; bridging out goes through the Orbit challenge period,
+which does not matter here because the pool only needs one direction.
+
+So tiers 3 to 5 fill through `setAsset` plus the `STOCKS` secret — no redeploy, no contract change.
+
+**Verify before spending anything:**
+
+1. **The xStocks ERC-20 addresses on HyperEVM.** Not in any source I could read. Get them from
+   xStocks itself, not a search result.
+2. **Their decimals.** `evmExtraWeiDecimals` in HIP-1 ranges from −2 to 18, so a wrapped equity is
+   **not necessarily 18**. Read it on chain the way USDC's 6 was read.
+3. **That the Elysium gateway really takes that specific token.** "Permissionless" in a doc is not
+   the same as proven for one address. Bridge a token's worth first.
+4. **Hyperliquid's own warning:** HyperCore does not check that a linked contract is a valid ERC-20,
+   nor that the system address holds the supply. Check the bytecode before sending size.
+
+### 3.1b The upgrade sink — answered
+
+Levels 2 to 5 were going to ship unlocking nothing, which made a flat 120 $925 a dead purchase.
+**Settled by laddering the tiers by funding source instead of by ticker**, which works because each
+source arrives as a different asset:
+
+| Tier | Asset | Source |
+| --- | --- | --- |
+| 1 | USDC | the dev's weekly top-up |
+| 2 | **HYPE** | the Montra creator fee, which needs no conversion |
+| 3–5 | empty | sources that do not exist yet |
+
+Level 2 therefore sells something real without an equity: level 1 is paid dollars, level 2 is also
+paid the gas token. **Levels 3, 4 and 5 still buy nothing** — three of the four upgrade steps — and
+`src/mining.js` carries a `ponytail:` marker saying so.
+
+Two consequences that were not obvious and are now recorded in `NOTES-reward-math.md` §2b:
+
+- **Two buckets have to be funded, not one.** Each releases 4% of its *own* balance. Fund only USDC
+  and the desks drawn to HYPE get nothing that epoch — the total paid is unchanged, so this is
+  variance rather than leakage, but it means being paid every other day at double instead of daily.
+  Seed $357 per bucket and let `conversionPlan()` set the split after that.
+- **The source story is narrative, not mechanism.** Buckets are keyed by asset, not by funder, and
+  the creator fee is the smaller leg — so once enough desks reach level 2 the HYPE bucket gets
+  topped from the dev's pocket like everything else.
 
 Tiers 2, 3 and 4 pay in tokenised equities. Those exist in the Hyperliquid ecosystem — xStocks has
 equity tokens on HyperCore spot, and EQX Labs is bringing eleven more including AAPL, NVDA and TSLA,

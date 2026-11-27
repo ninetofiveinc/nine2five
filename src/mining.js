@@ -26,24 +26,20 @@ export const SEATS = 200;
 // cumulative: a trading desk can still be paid in everything a hot desk can.
 export const LEVEL_CAP = 5;
 export const DESK_NAMES = ['Hot desk', 'Single screen', 'Dual screen', 'Trading desk', 'Corner office'];
-// Mirrors what script/Deploy.s.sol registers on StockDrop. Tier 5 holds no asset at launch on
-// purpose: new listings are added there, so the corner office is the first desk that can be paid in
-// anything added later.
+// Mirrors what script/Deploy.s.sol registers on StockDrop, and the ladder is laddered by funding
+// source: tier 1 is the dev's weekly USDC, tier 2 is the creator fee the token earns on Montra,
+// which arrives as HYPE. So level 1 is paid dollars and level 2 is also paid an asset that can
+// move - that is the real thing 120 $925 buys, with no equity needed to make it true.
 //
-// ponytail: placeholder copy. On Elysium, tiers 2 to 4 register nothing at deploy - the tokenised
-// equities they were written for live on HyperCore and have no ERC-20 here yet. An upgrade only
-// ever bought breadth, so until an equity is registered through setAsset an upgrade buys nothing
-// real, and 120 $925 for nothing is a dead purchase whatever the panel says. The strings below are
-// honest about that rather than naming tickers that cannot pay out, but honest is not the same as
-// sound: the upgrade sink needs a decision before launch, not a label. See
-// docs/MIGRATION-elysium.md section 3.1.
-// Numbered rather than repeating one phrase: the panel prints the whole cumulative list, so three
-// identical strings would read as a stutter instead of three separate empty slots.
+// ponytail: tiers 3 to 5 are placeholder copy. They are held for revenue sources that do not exist
+// yet, so three of the four upgrade steps still buy nothing. Numbered rather than repeating one
+// phrase, because the panel prints the whole cumulative list and three identical strings would read
+// as a stutter instead of three separate empty slots. See docs/MIGRATION-elysium.md section 3.1.
 export const TIER_ASSETS = [
-  ['HYPE', 'USDC'],
-  ['2nd asset (unlisted)'],
-  ['3rd asset (unlisted)'],
-  ['4th asset (unlisted)'],
+  ['USDC'],
+  ['HYPE'],
+  ['3rd source (unlisted)'],
+  ['4th source (unlisted)'],
   ['new listings first'],
 ];
 /// Everything a desk at this level can be paid in, tiers below it included.
@@ -104,13 +100,16 @@ export const networkPower = (profiles) => profiles.reduce((sum, p) => sum + powe
 //
 // The pool is funded by hand, from the dev and from the creator fee the token earns on Montra. It
 // is not funded by what players spend - every $925 a fee takes is destroyed outright. The Montra
-// fee accrues in HYPE, which is itself tier 1, so it goes into the pool without being converted.
+// fee accrues in HYPE, which is tier 2, so it funds the level-2 bucket without being converted.
 export const EPOCH_SECONDS = 86400;
 export const POOL_PER_WEEK = 200;                    // USD into StockDrop, topped up by hand
 export const POOL_PER_EPOCH = POOL_PER_WEEK / 7;
-/// StockDrop releases at most 5% of a bucket's free balance per day, so a pool that is topped up at
-/// a steady rate settles at twenty days of its own income. See contracts/NOTES-reward-math.md.
-export const RELEASE_PER_DAY = 0.05;
+/// 0.04, not 0.05. `StockDrop.RELEASE_BPS_PER_DAY = 500` is a cap; `DROP_BPS = 400` in
+/// tools/publish-drops.mjs is what the publisher actually commits, held under the cap so a late run
+/// cannot bump into it. This figure is what a holder receives, so it has to be the real rate - a
+/// pool topped up at a steady rate therefore settles at twenty-five days of its own income, not
+/// twenty. See contracts/NOTES-reward-math.md section 2.
+export const RELEASE_PER_DAY = 0.04;
 export const POOL_STEADY_STATE = POOL_PER_EPOCH / RELEASE_PER_DAY;
 
 // Live protocol state. The sinks move it, so the loop is visible rather than asserted.
@@ -122,7 +121,7 @@ export const POOL_STEADY_STATE = POOL_PER_EPOCH / RELEASE_PER_DAY;
 export const protocol = {
   live: false,              // flipped once chain.js is pointed at a deployed office
   epoch: 1241,
-  stockPool: 571,           // USD on hand in StockDrop
+  stockPool: 714,           // USD on hand in StockDrop, across both buckets, at steady state
   burned: 82_641_200,       // $925 destroyed, which is every fee ever paid
   stockPaid: 11_400,        // USD of assets already dropped
   spent: { upgrade: 24_100_000, card: 15_400_000, refurbish: 43_141_200 },
