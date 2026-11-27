@@ -171,20 +171,29 @@ ERC20 path is `safeTransferFrom`, so funding is `approve` then `fund()` — a ba
 and reads the decimals off chain rather than assuming them:
 
 ```powershell
-node tools/fund-pool.mjs usdc 357                 # tier 1 bucket - see below
-node tools/fund-pool.mjs hype <$357 worth of it>  # tier 2 bucket, same value
+node tools/fund-pool.mjs usdc 714    # the whole seed goes here on day one - see below
 ```
 
-**$714 total, split in two, not $200.** The publisher commits 4% of a bucket's balance a day
-(`DROP_BPS = 400`, under the contract's 500 cap), so a bucket settles at twenty-five days of its own
-income. $714 inside is what makes the $28.57/day the landing page quotes true from the first epoch;
-one week's $200 pays about $8/day during the week most people will look.
+**$714, not $200.** The publisher commits 4% of a bucket's balance a day (`DROP_BPS = 400`, under
+the contract's 500 cap), so a bucket settles at twenty-five days of its own income. $714 inside is
+what makes the $28.57/day the landing page quotes true from the first epoch; one week's $200 pays
+about $8/day during the week most people will look.
 
-**And it has to be both buckets.** USDC is tier 1 and HYPE is tier 2, and each releases 4% of its
-*own* balance. Fund only USDC and the level-2+ desks drawn to HYPE get nothing that epoch — the
-total paid is unchanged, but it arrives every other day at double instead of daily. Seed them to the
-same dollar value, then let `conversionPlan()` in the publisher's output tell you the split from
-then on; it reweights as desks upgrade.
+**Buy no HYPE yet.** USDC is tier 1 and HYPE is tier 2, and each bucket releases 4% of its *own*
+balance — but a level-1 desk never opens tier 2, and on day one every desk is level 1. HYPE sent now
+would sit in a bucket nobody can draw from. The HYPE bucket earns its first dollar the day somebody
+upgrades.
+
+From then on, take the split from the publisher instead of guessing:
+
+```powershell
+node tools/publish-drops.mjs    # dry run, commits nothing, prints the split
+```
+
+It ends with `next top-up, by what the floor can be paid in:` and a percentage per asset, reweighted
+by the power actually sitting at each level. HYPE's share climbs toward a ceiling of 50% and cannot
+pass it. Multiply the percentages by that week's top-up; convert the HYPE share to tokens at
+whatever the price is when you buy, since the script deliberately does not guess a price.
 
 After that it is $200 a week to hold the level. If the floor is thin at launch, less is defensible —
 but then take the steady-state figure off the landing page first.

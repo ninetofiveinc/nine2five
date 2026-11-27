@@ -105,19 +105,47 @@ those desks simply get a larger share. Over epochs the draw rotates and it avera
 **variance, not leakage**: a player would be paid roughly every other day at double, instead of
 every day.
 
-**So the buckets should be balanced by value, not by habit.** Equal-value buckets mean both halves of
-the floor earn the same on any given day:
+**The balance is not 50/50, and at launch it is not even close.** Because HYPE sits at tier 2, a
+level-1 desk never opens it, so a floor of level-1 desks should be paid entirely in USDC.
+`conversionPlan()` is the formula — each desk spreads its rated power evenly over the assets its
+level opens:
 
-| | Inflow/day | Settles at |
+```js
+const each = cardPower[a.card] / BigInt(open.length);
+for (const s of open) weight[s] += each;
+```
+
+Which gives, writing `R₁` for rated power at level 1 and `R₂₊` for rated power at level 2 and above:
+
+```
+HYPE share = (R₂₊ / 2) / (R₁ + R₂₊)
+```
+
+| Floor | USDC share | HYPE share |
 | --- | --- | --- |
-| USDC bucket | $14.29 | $357.14 |
-| HYPE bucket | $14.29 | $357.14 |
-| Together | $28.57 | **$714.29** — the same total as one bucket |
+| all level 1 — **the day you launch** | **100%** | **0%** |
+| half the power at level 2+ | 75% | 25% |
+| all level 2+ — the ceiling | 50% | 50% |
 
-Do not hand-tune this from the table, though. `conversionPlan()` in `publish-drops.mjs` already
-prints the correct split every run, weighted by the rated power actually sitting at each level — so
-it adapts as desks upgrade, which a fixed 50/50 would not. The table is the shape; the script is the
-number.
+So **seed USDC with the whole $714 and buy no HYPE at all on day one.** The HYPE bucket earns its
+first dollar the day somebody upgrades, and its share climbs toward a ceiling of 50% — it can never
+pass that, because even an all-level-2 floor is a coin flip.
+
+That also means the variance problem above is not a launch problem. It only appears once desks are
+split across levels, and the fix is to follow the percentages rather than a fixed split.
+
+**Read the numbers off the publisher, not off this table.** A dry run prints them:
+
+```
+node tools/publish-drops.mjs          # no --publish, commits nothing
+...
+next top-up, by what the floor can be paid in:
+  100.0%  tier 1  0xb47c…0B65
+```
+
+Multiply those percentages by whatever the week's top-up is. The script deliberately prints shares
+rather than amounts: converting a dollar share into HYPE needs a price, and a funding script is the
+last place that should be guessing one.
 
 **The funding-source story does not survive contact with this.** Tier 2 is nominally the Montra
 creator fee, which is the ~$40/week leg against the dev's ~$100. Once enough desks reach level 2,

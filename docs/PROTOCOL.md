@@ -195,11 +195,21 @@ Two months to within 12% of the ceiling. Week one pays a sixth of what a steady 
 is the mechanism working, not a shortfall. Seed the pool with $714 up front if you want it full on
 day one.
 
-**That $714 is two buckets, not one.** USDC and HYPE are separate buckets, each releasing 4% of its
-own balance, so seeding means **$357 of USDC and $357 worth of HYPE** — not $714 of either. Fund
-only one and the desks drawn to the other get nothing that epoch; the total paid is unchanged, but
-it arrives in lumps instead of daily. `conversionPlan()` in `tools/publish-drops.mjs` prints the
-right split every run, weighted by the power actually sitting at each level.
+**That $714 is two buckets, but not two equal buckets.** USDC and HYPE are separate, each releasing
+4% of its own balance. Because HYPE is tier 2, a level-1 desk never opens it — so **on day one the
+whole $714 goes into USDC and no HYPE is bought at all.**
+
+The HYPE share grows as desks upgrade, toward a ceiling of 50% that it reaches only if every desk on
+the floor is level 2 or higher:
+
+```
+HYPE share = (rated power at level 2+ ÷ 2) ÷ (total rated power)
+```
+
+`conversionPlan()` in `tools/publish-drops.mjs` is that formula, and a dry run prints the split every
+time. Follow it rather than a fixed ratio: fund a bucket nobody can draw from and the money sits
+there, and underfund one that desks are drawing from and those desks are paid in lumps instead of
+daily. See `contracts/NOTES-reward-math.md` §2b.
 
 ### What to convert the USDC into
 
@@ -421,10 +431,11 @@ signed.
       empty slot at each level above that. `setAsset` is `onlyOwner`, so this is the one launch guess
       that can be re-cut — which is exactly what the move to Elysium now relies on.
 - [x] ~~Whether the pool is seeded to $714 on day one or allowed to ramp over two months.~~
-      **Seed it to $714, as $357 per bucket.** The publisher commits 4% of a bucket's balance a day,
-      so a bucket settles at twenty-five days of its own income: $714 across the two is exactly what
-      makes the $28.57/day on the page true from the first epoch. Start at one week's $200 instead
-      and the floor earns about $8/day during the week most people look at it, which is a credibility
-      problem the economics do not need. The cheaper path is defensible if the floor is thin at
-      launch — a half-full floor splitting $28.57 is already generous per desk — but then the page
-      should not quote the steady-state number.
+      **Seed it to $714, all of it USDC.** The publisher commits 4% of a bucket's balance a day, so a
+      bucket settles at twenty-five days of its own income: $714 is exactly what makes the $28.57/day
+      on the page true from the first epoch. It goes entirely into tier 1 because HYPE is tier 2 and
+      no desk has upgraded on day one — buy HYPE once `conversionPlan()` starts asking for it. Start
+      at one week's $200 instead and the floor earns about $8/day during the week most people look at
+      it, which is a credibility problem the economics do not need. The cheaper path is defensible if
+      the floor is thin at launch — a half-full floor splitting $28.57 is already generous per desk —
+      but then the page should not quote the steady-state number.

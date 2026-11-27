@@ -160,9 +160,59 @@ enabling it disables bundle buys. Graduation is described as a milestone on the 
 - **Whether a Montra token can reach HyperCore spot (HIP-1)**, and what that costs. Not stated.
   Relevant later if `$925` should be tradeable on Hyperliquid itself.
 
-Kinetiq separately commits **25% of Elysium's sequencer revenue to builders whose applications drive
-network activity**. That is a third funding source, not a replacement for anything — worth reading
-the terms once the launch is settled.
+### The 25% builder share — read the docs, do not budget for it
+
+Kinetiq commits **25% of Elysium's sequencer revenue to builders**. An earlier version of this file
+called that "a third funding source". **That was too optimistic**, and reading Kinetiq's own docs and
+blog settles why.
+
+**There is no mechanism.** Nothing in the documentation describes per-contract gas revenue sharing, a
+fee recipient, or an Orbit-style `infraFeeAccount` / `networkFeeAccount` split. The only statement
+about where fees go is in `blocks-fees-and-ordering`: *"On mainnet, priority fees are collected by
+the network, not burned."* No transaction fee reaches a contract because of who deployed it.
+
+What exists is a discretionary pool. `what-is-elysium` says only: *"A builders allocation of
+sequencer revenue is reserved for ecosystem incentive programs for applications building on the
+chain."*
+
+Kinetiq's own split, from the 27 August 2026 blog — third-party sources conflict on this, so these
+are the numbers to use:
+
+| Share | Destination |
+| --- | --- |
+| 25% | Builders |
+| 25% | Kinetiq treasury, for operations |
+| 50% | Open-market KNTQ purchases, 100% burned to the Hyperliquid Assistance Fund |
+
+**It can go into our pool.** The wording is permissive, not prescriptive: *"Directed to applications
+that consume the Elysium blockspace, **which can be used** as part of user incentive programs,
+rebates, and more."* "Can", not "must" — nothing requires it to be passed to users in a particular
+shape, and a reward pool paid out to holders is squarely a user incentive program. If an allocation
+ever arrives in HYPE, it lands in the tier-2 bucket with no conversion, which is the bucket the
+creator fee alone will not fill.
+
+**But there is no process to follow.** No form, no registration, no builder code, no on-chain
+registry. The docs say only *"For integration questions or early access, contact the Kinetiq team."*
+The named channels are the Elysium Ecosystem Builders Telegram (`t.me/+7VFU7EV2g3ZiMDBh`), the
+Kinetiq Discord (`discord.kinetiq.xyz`) and `t.me/kinetiq_announcements` — and the Telegram is
+described as a place to *"connect, explore integrations, find collaboration opportunities"*, not as
+an allocation channel.
+
+The documentation is silent on: who decides, how "successfully drive usage" is measured, the amount
+per application, the payout asset, frequency and recipient, and whether the recipient may be an EOA.
+The pages read were pre-launch and undated, and nothing says whether the 9 November mainnet changed
+any of it.
+
+One point in its favour, from the testnet blog: *"Most builder programs rely on temporary grants or
+discretionary incentives. Elysium introduces a recurring economic allocation tied to the activity
+generated on the network."* If that holds it beats a one-off grant — but with no published formula it
+is a promise, not a mechanism.
+
+**So: keep it out of `NOTES-reward-math.md`.** Nine2Five's blockspace use is low — claims, upgrades
+and refurbishes are occasional, and the publisher is one transaction a day — so it will not rank
+high on "driving blockspace usage" against a perps venue. The action here is one conversation in the
+builders Telegram asking how it is measured and paid, not an integration. If something arrives,
+treat it as a bonus that goes straight into the pool.
 
 ### 2.4 Deployment plumbing
 
@@ -253,10 +303,14 @@ paid the gas token. **Levels 3, 4 and 5 still buy nothing** — three of the fou
 
 Two consequences that were not obvious and are now recorded in `NOTES-reward-math.md` §2b:
 
-- **Two buckets have to be funded, not one.** Each releases 4% of its *own* balance. Fund only USDC
-  and the desks drawn to HYPE get nothing that epoch — the total paid is unchanged, so this is
-  variance rather than leakage, but it means being paid every other day at double instead of daily.
-  Seed $357 per bucket and let `conversionPlan()` set the split after that.
+- **Two buckets, and they are not funded equally.** Each releases 4% of its *own* balance, and
+  because HYPE is tier 2 a level-1 desk never opens it. **On day one the whole seed is USDC and no
+  HYPE is bought at all** — HYPE sent then would sit where nobody can draw it. Its share rises as
+  desks upgrade, toward a ceiling of 50% it reaches only on an all-level-2+ floor:
+  `HYPE share = (R₂₊ / 2) / (R₁ + R₂₊)`. That is `conversionPlan()`, and a dry run of
+  `publish-drops.mjs` prints it. Follow the printout, never a fixed ratio.
+- **The variance problem is therefore not a launch problem.** It only appears once the floor is split
+  across levels, and following the percentages is what keeps it away.
 - **The source story is narrative, not mechanism.** Buckets are keyed by asset, not by funder, and
   the creator fee is the smaller leg — so once enough desks reach level 2 the HYPE bucket gets
   topped from the dev's pocket like everything else.

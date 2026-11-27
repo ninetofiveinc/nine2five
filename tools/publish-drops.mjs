@@ -97,9 +97,14 @@ export function drawAssignments({ desks, stocks, tier, cardPower, blockHash, epo
 /// rated power evenly across every asset its level opens, which is the expected demand rather than
 /// any one epoch's draw - so the answer is stable enough to buy against.
 ///
-/// USDC is itself tier 1, so its share is what can simply stay as it arrived. While the catalogue
-/// is tier 1 only, every share is HYPE or USDC and this plan has nothing to convert - it earns its
-/// keep again the day an equity is registered through setAsset.
+/// USDC is itself tier 1, so its share is what can simply stay as it arrived.
+///
+/// This is also the only correct answer to "how much HYPE should I buy this week". HYPE sits at
+/// tier 2, so a level-1 desk never opens it and contributes nothing to its weight: a floor that has
+/// not upgraded yet should be paid 100% USDC, and HYPE's share climbs toward a ceiling of 50% that
+/// it reaches only when every desk is level 2 or above. Funding a fixed 50/50 would park money in a
+/// bucket nobody can draw from. The caller prints these as shares rather than amounts on purpose -
+/// turning a dollar share into HYPE needs a price, and this script has no business guessing one.
 export function conversionPlan({ desks, stocks, tier, cardPower }) {
   const weight = Object.fromEntries(stocks.map((s) => [s, 0n]));
   let total = 0n;
