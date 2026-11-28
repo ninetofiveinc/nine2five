@@ -114,69 +114,92 @@ copy change in the app, the landing page and `docs/PROTOCOL.md`, not a contract 
 
 ### 2.3 Launching `$925` on Montra
 
-**Decided: Montra**, the launchpad listed on Kinetiq's own ecosystem page. It replaces Pons, and it
-fits this project better than Pons did.
+**Decided: Montra**, at **`montramarkets.xyz`** — the official domain. Not montra.fun or
+montra.trade, which both refuse connections.
 
-Everything in this section comes from **Sumo's third-party documentation**, not from Montra's own.
-Montra's official page returned HTTP 429 and could not be read. Confirm all of it before launching.
+Read from Montra's own documentation (`/launch`, `/docs/launching`, `/docs/fees`, `/docs/contracts`,
+`/docs/anti-snipe`, `/docs/reference`, `/docs/holders`, `/docs/montra`). An earlier version of this
+section came from Sumo's third-party docs and **got three things wrong**; they are corrected below.
 
-**The supply matches exactly.** Montra fixes every launch at **1,000,000,000 tokens, 18 decimals**,
-and the creator cannot change it. `HOLD_AMOUNT = 1_000_000e18` is already documented here as "0.1%
-of a 1B supply", so **that constant needs no change at all**. The creator's only choice is the split
-between the dev buy and the bundle.
+**The token is a plain, untaxed ERC-20 — confirmed first-party.** `/launch`: *"Free to launch ·
+plain ERC-20, no owner, mint, tax or pause."* The `/docs/launching` table is explicit: owner
+**None**, minting **None**, transfer tax **None**, pause and blacklist **None**, rebasing **None**,
+decimals **18**, supply **only falls**, name and symbol **fixed**. Plus *"a transfer moves exactly
+the amount sent"*, *"transfers between wallets pay nothing"*, and *"no proxy admin and no upgrade
+path"*. Transfer hooks are not named, but `/docs/holders` says *"the bookkeeping makes no outside
+call while tokens move, so it can never stop a transfer"*. §3.4 is closed.
 
-**The creator fee survives the move, and arrives in a better shape.** Trades pay 1% by default
-(2%, 3%, 5% and 10% tiers also exist), and the creator's share at the default tier is given as
-**0.6% of volume, accruing in HYPE inside Montra's hook**. Against Pons' ~0.7%, that is the same
-funding leg at nearly the same rate — `NOTES-reward-math.md` survives with a changed figure rather
-than a missing source.
+**Correction 1 — supply is a choice, not a fixed 1B.** `/launch` offers **1B, 10B, 100B or 1T**, and
+`/docs/launching` says *"1 billion to 1 quadrillion tokens, any whole number"*. The earlier note here
+claimed Montra fixes it at 1B and that `HOLD_AMOUNT` therefore needed no change. That was wrong.
+`HOLD_AMOUNT = 1_000_000e18` is 0.1% of a 1B supply, so **choosing 1B at launch is a decision that
+has to be made deliberately** — pick anything else and that constant is wrong, and it is immutable.
 
-And it lands cleaner than the Pons plan did. The fee accrues in **HYPE**, and HYPE is the tier-1
-native slot (`address(0)`) in `StockDrop`. So the creator fee can be claimed and sent straight into
-the pool as native currency, **with no conversion step at all**. Under Pons the fee had to be sold
-into USDG first. One moving part fewer.
+**Correction 2 — the quote asset is also a choice, and it is the one that makes the tier ladder
+work.** `/launch` offers three pairs: **HYPE** (*"Buyers pay in HYPE directly, with no swap"*),
+**KNTQ** (*"Fees and holder rewards are paid in KNTQ"*) and **MONTRA**. The homepage market table
+shows live tokens on both `/HYPE` and `/KNTQ`, so the third-party claim that Montra is "HYPE only"
+and the Substack claim that it is "KNTQ instead" are both wrong — it is whichever the creator picks.
 
-Note the share is quoted only for the default 1% tier. Do not assume it scales to the other tiers.
+This matters because of how the fee is taken: *"The hook takes the creator side's and Montra's parts
+in the asset the token is paired with, such as HYPE, never in the token."* **So pair `$925` against
+HYPE.** That is what makes the creator fee arrive as HYPE, which is tier 2 in `StockDrop`, payable
+with no conversion. Pair against KNTQ and tier 2 would have to become KNTQ.
 
-**One unresolved conflict, and it is the one that could move tier 2.** Sumo says Montra quotes
-launches in HYPE only, and Montra's own page says launches settle in Uniswap v4 pools — but a
-third-party Substack claims Montra launches pair against **KNTQ**, not HYPE. Kinetiq's ecosystem
-page separately says launch revenue is routed to **kHYPE and HYPE**.
+**Correction 3 — the creator fee does scale across the tiers.** The earlier note said not to assume
+it did. `/docs/fees` gives the creator side per trade-fee tier:
 
-This matters because the whole tier ladder rests on the creator fee arriving as HYPE: that is what
-makes tier 2 payable with no conversion. **If the fee actually accrues in KNTQ, tier 2 should be
-KNTQ** — a one-line change in `Deploy.s.sol` before deploy, or a `setAsset` call after it, plus the
-ticker in `src/mining.js`, `public/watch.mjs` and the prose. Cheap to change, expensive to discover
-late. Confirm the quote asset on `montramarkets.xyz/launch` before launching.
+| Trade fee | Creator side | Protocol |
+| --- | --- | --- |
+| 1% (default) | **0.6%** | 0.4% |
+| 2% | 1.6% | 0.4% |
+| 3% | 2.6% | 0.4% |
+| 5% | 4.6% | 0.4% |
+| 10% | 9.6% | 0.4% |
 
-**Launch shape.** One atomic transaction deploys the token and its Uniswap v4 pool, locks the full
-supply in a single position, and runs the dev buy and any bundle buys. Quote asset is **HYPE only**.
-There is an optional anti-snipe window (a surcharge decaying from 99% to the fee, over 5s to 30m);
-enabling it disables bundle buys. Graduation is described as a milestone on the same pool, near
-75.6% sold.
+Montra's share is a flat 0.4% at every tier. The LP fee line is marked *"(Experimental)"*.
+`NOTES-reward-math.md` is budgeted at 0.6%, which is the default tier.
 
-**Verify before launching** — each of these can break the office:
+**How the fee is claimed.** It accrues inside the hook and is pulled by the pool's recipient:
+`claim(bytes32 poolId, address to)` — *"The pool's recipient only. Sweeps, harvests and pays the
+whole tab to `to`."* `claimTab(poolId, to, amount)` pays part without sweeping, and
+`LaunchLens.creatorClaimable(hook, poolId)` reads what a claim would pay. The default recipient is
+the creator's wallet; it can also be another address, a `FeeSplitter`, or the holders.
 
-- **Is the launched token a plain ERC-20 with no transfer tax? — ANSWERED, yes.** Montra's own
-  launch page at **`montramarkets.xyz/launch`** (the official domain; *not* montra.fun or
-  montra.trade, both of which refuse connections) states: *"Free to launch · **plain ERC-20, no
-  owner, mint, tax or pause.**"* That confirms the v4-hook reasoning — the 1–10% fee is a pool fee
-  taken in HYPE, not a token tax, because a hook cannot take HYPE from inside an ERC-20 `transfer`.
-  §3.4 is therefore a resolved risk, kept only as the record of why it mattered.
+**Claim to a wallet, not to `StockDrop`.** `StockDrop` has no `receive()` and its ERC-20 path is
+`safeTransferFrom`, so a bare transfer in emits no `Funded` event and is not what the contract
+expects. The route is: `claim(poolId, ourWallet)`, then `node tools/fund-pool.mjs hype <amount>`.
+Manual, exactly like the dev leg.
 
-  Caveat on provenance: that quote came back through a search engine's rendering of Montra's page,
-  not from loading the page here — `elysium.kinetiq.xyz` has 429'd on every attempt. Read
-  `montramarkets.xyz/launch` directly before launching, and take the contract address from that page
-  and nowhere else.
-- **What happens to the LP position after launch** — locked, burned, or creator-owned. Not stated.
-- **The official contract addresses.** At least two copycat MONTRA contracts are sitting on
-  $300–660K of liquidity with no real volume. Take addresses from Montra's own page, never from a
-  search result or an explorer token search.
-- **The rest of the fee split.** The protocol share, and the reported "70% of protocol revenue buys
-  $KNTQ, which buys and burns $MONTRA", are unconfirmed. They do not affect the office, but they do
-  affect whether the 0.6% figure is stable.
-- **Whether a Montra token can reach HyperCore spot (HIP-1)**, and what that costs. Not stated.
-  Relevant later if `$925` should be tradeable on Hyperliquid itself.
+**Worth knowing: Montra can stream the creator side to holders itself**, *"over the hour after it
+arrives"* (`/docs/holders`). That is not what this protocol wants — Nine2Five pays by desk power, not
+pro rata by balance — but it is a real alternative distribution if the office is ever dropped.
+
+**The LP is locked, not burned.** `/launch`: *"the launch liquidity is locked for good"*.
+`/docs/reference`: the seed is *"owned by the hook … The hook never calls `modifyLiquidity` with a
+negative delta for its own position, and has no function that could."* Seed fees go quote-side to the
+creator balance and the token side is burned. Liquidity added by others stays removable by them.
+
+**Anti-snipe.** The surcharge starts at **99%** in the launch second and falls linearly to the pool's
+fee within at most 30 minutes. Window choices: 5s, 10s, 30s, 1m, 5m, 15m, 30m. Sales never pay it,
+and the creator's first buy is exempt — *"the hook exempts the factory's swaps inside the transaction
+that registered the pool, and nothing else."* Montra asks for confirmation above 10%.
+
+Note: Montra's docs **never use the term "bundle buys"** and never say anti-snipe disables any kind
+of buy. The earlier claim here that enabling it disables bundle buys came from Sumo and is not
+supported first-party.
+
+**Addresses, and the impostor problem.** The registry is
+**`0xF1E2FA75422F889e565F3142bdbf60B28dce2aa7`** on chain 99901, and `/docs/contracts` says the
+address book is read live from it. The official MONTRA token is
+`0x063f7cc5339f92a5fd7baf3d22233044fda1f327`. Montra's own warning (`/docs/montra`): *"Anyone can
+launch a token called MONTRA. The official one is marked on this site, and nothing else is official,
+whatever its name, symbol or picture."* And `/docs/contracts`: *"The registry's name for it is the
+only proof: a token anywhere else under its name is a copy."*
+
+**Still unanswered: HyperCore spot (HIP-1).** No page read mentions HIP-1, HyperCore or spot listing.
+`/docs/elysium`, `/docs/trading`, `/docs/protocol` and `/docs/build` were not read and are where it
+would be, if anywhere. Only relevant if `$925` should trade on Hyperliquid itself.
 
 ### The 25% builder share — read the docs, do not budget for it
 
@@ -417,12 +440,13 @@ all of it belongs in whatever the landing page says about risk.
 
 The code is done. Everything below needs something this repo cannot supply.
 
-1. **Read `montramarkets.xyz/launch` directly.** The headline question is answered — Montra launches
-   a *"plain ERC-20, no owner, mint, tax or pause"* — so `TOKEN_925` being immutable is no longer the
-   live hazard it was. Three things still need the page itself:
-   **(a)** the quote asset, HYPE or KNTQ, which decides whether tier 2 is right (§2.3);
-   **(b)** the official contract address, since copycats with real liquidity exist;
-   **(c)** the creator-fee figure and how it is claimed.
+1. **Launch `$925` on Montra with these three settings.** §2.3 is now read from Montra's own docs,
+   so this is no longer research — it is a form with three fields that matter:
+   **(a) supply 1B**, because `HOLD_AMOUNT = 1_000_000e18` is 0.1% of it and is immutable;
+   **(b) paired against HYPE**, because the creator fee accrues in the quote asset and tier 2 is
+   HYPE;
+   **(c) trade fee 1%**, which is the tier `NOTES-reward-math.md` is budgeted at.
+   Set the fee recipient to a wallet you control, not to `StockDrop` — it has no `receive()`.
 2. **Decide the upgrade sink** (§3.1). This is the one open item that is a design question rather
    than a lookup, and the launch is weaker for every day it stays open.
 3. **Launch `$925` on Montra**, then put its address in `.env.deploy` as `TOKEN_925`.

@@ -8,7 +8,11 @@ import {StockDrop} from "../src/StockDrop.sol";
 
 /// env: TOKEN_925 (the $925 contract Montra created), OWNER_ADDRESS, PUBLISHER_ADDRESS,
 /// GUARDIAN_ADDRESS. Optional: SEATS (default 200), HOLD_AMOUNT in wei (default 1M, which is
-/// 0.1% of a 1,000,000,000 supply - the supply Montra fixes every launch at).
+/// 0.1% of a 1,000,000,000 supply).
+///
+/// That 1B is a **choice made at launch, not a given**: Montra offers 1B, 10B, 100B or 1T. Pick
+/// anything but 1B and this default is wrong by an order of magnitude or more, and it is immutable
+/// once deployed. Set HOLD_AMOUNT explicitly if the launch supply is not 1B.
 ///
 /// The office needs no funding. It emits no token and holds no reward: agents are paid by
 /// StockDrop out of a pool funded in USDC, and every $925 fee the office takes is burned.

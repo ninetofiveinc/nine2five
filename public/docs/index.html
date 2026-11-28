@@ -213,7 +213,7 @@ payout_i = pot × share_i</code></pre>
 <p>It also makes the Arbiter the card that is sensitive to the pool: upkeep is paid in $925 whatever the pool pays, so if the floor fills and each share shrinks, the high-upkeep card is the first to stop being worth running. That is a real decision, and it is the one the table was always meant to pose.</p>
 <hr />
 <h2 id="8-supply">8. Supply</h2>
-<p>$925 is a fixed-supply token launched on Montra, which fixes every launch at 1,000,000,000 tokens and 18 decimals. Nine2Five <strong>cannot mint</strong>, has no mint function, and holds no balance of it.</p>
+<p>$925 is a fixed-supply token launched on Montra at <strong>1,000,000,000 tokens, 18 decimals</strong>. Montra offers 1B, 10B, 100B or 1T, so that figure is a launch decision, not a property of the launchpad — and <code>holdAmount</code> is immutable, so it has to be the one the office was deployed against. The token itself has no owner, no mint, no transfer tax, no pause and no upgrade path, per Montra's own docs. Nine2Five <strong>cannot mint</strong>, has no mint function, and holds no balance of it.</p>
 <p>What the protocol does to supply:</p>
 <ul><li><strong>Destroys.</strong> Every upgrade, card and refurbishment is burned whole, straight to the dead address.</li></ul>
 <p>  It never touches the contract's balance, so there is nothing to withdraw and no function to   withdraw with.</p>

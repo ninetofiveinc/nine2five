@@ -290,8 +290,11 @@ being worth running. That is a real decision, and it is the one the table was al
 
 ## 8. Supply
 
-$925 is a fixed-supply token launched on Montra, which fixes every launch at 1,000,000,000 tokens
-and 18 decimals. Nine2Five **cannot mint**, has no mint function, and
+$925 is a fixed-supply token launched on Montra at **1,000,000,000 tokens, 18 decimals**. Montra
+offers 1B, 10B, 100B or 1T, so that figure is a launch decision, not a property of the launchpad —
+and `holdAmount` is immutable, so it has to be the one the office was deployed against. The token
+itself has no owner, no mint, no transfer tax, no pause and no upgrade path, per Montra's own docs.
+Nine2Five **cannot mint**, has no mint function, and
 holds no balance of it.
 
 What the protocol does to supply:

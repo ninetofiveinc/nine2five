@@ -245,10 +245,24 @@ a token anyone is trading and unreachable for one nobody is. The old Pons figure
 $12,245 — so the move to Montra costs this model about 17% more volume for the same pool. That is a
 changed figure, not a broken leg.
 
-Two caveats before relying on it. The 0.6% is from **third-party documentation**; Montra's own page
-returned HTTP 429 and has never been read, so confirm it at the source. And it is quoted only for
-the default 1% tier — Montra also offers 2%, 3%, 5% and 10%, and nothing says the creator's share
-scales proportionally.
+Both of those are now confirmed from Montra's own `/docs/fees`, and the second one the other way
+round from what this note used to say: **the creator share does scale with the trade-fee tier.**
+
+| Trade fee | Creator side | Protocol |
+| --- | --- | --- |
+| 1% (default) | **0.6%** | 0.4% |
+| 2% | 1.6% | 0.4% |
+| 3% | 2.6% | 0.4% |
+| 5% | 4.6% | 0.4% |
+| 10% | 9.6% | 0.4% |
+
+So the $14,285/day above is the **1% tier**, and a higher tier reaches the same pool on far less
+volume — a 3% pool needs about $3,300/day. That is not free: a 3% fee is a 3% toll on every trade,
+which suppresses the volume it is multiplying. Worth modelling before choosing anything above 1%,
+not worth assuming.
+
+The fee accrues in **the asset the token is paired against** — *"never in the token"* — which is why
+`$925` has to be paired against HYPE. See `docs/MIGRATION-elysium.md` §2.3.
 
 One thing genuinely improves: the fee accrues in **HYPE**, which is tier 1 in `StockDrop`. The Pons
 plan had to sell the fee into a stablecoin before it could enter the pool. This one does not.
