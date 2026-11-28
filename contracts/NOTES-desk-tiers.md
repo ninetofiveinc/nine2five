@@ -80,7 +80,9 @@ key, so nothing here can be added to a live contract.
 4. **`refurbishCost` follows the card**, not the level: it is priced per point of power restored,
    and power is now the card's.
 5. **A `fitCard` function**, shaped like `upgrade`: settle first, swap the power, spend the fee
-   through `_spend` so it keeps the 50/50 burn and vault split.
+   through the same path every other fee takes. (Written when that path was `_spend`, a 50/50 burn
+   and treasury split. It shipped as `_burn`, which burns the whole fee and keeps nothing — see
+   `NOTES-reward-math.md` §5.)
 6. **`Agent` gains `card`** so the 3D floor can still be drawn from one call with no indexer.
 
 ### The trap

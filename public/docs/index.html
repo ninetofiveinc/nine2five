@@ -173,7 +173,9 @@ payout_i = pot × share_i</code></pre>
 <h3 id="funding">Funding</h3>
 <p><strong>$200 a week, from two sources.</strong> The dev, and the creator fee that $925 earns on Montra. Neither is</p>
 <p>enforced on chain; both are manual transfers.</p>
-<p>The Montra fee accrues in HYPE, and HYPE is tier 1 — so unlike the Pons plan, which had to be sold into a stablecoin first, that leg goes into the pool as it arrives with nothing to convert.</p>
+<div class="scroll"><table><thead><tr><th>Leg</th><th>Per week</th><th>Arrives as</th><th>Funds</th></tr></thead><tbody><tr><td>Dev, out of pocket</td><td>$160</td><td>USDC</td><td>tier 1</td></tr><tr><td>Creator fee on Montra</td><td>$40</td><td>HYPE</td><td>tier 2</td></tr></tbody></table></div>
+<p>The Montra fee accrues in <strong>HYPE</strong>, which is tier 2 — so unlike the Pons plan, which had to be sold into a stablecoin first, that leg goes into the pool as it arrives with nothing to convert. It is also why the ladder works at all: the two sources happen to arrive as the two assets the two tiers pay in.</p>
+<p>The $40 figure assumes the whole creator fee is routed to the pool, which needs roughly <strong>$952 a day of trading volume</strong> at Montra's default 1% tier. Below that the dev leg has to cover more than $160. See <code>contracts/NOTES-reward-math.md</code> §4.</p>
 <p>Player fees do <strong>not</strong> fund the pool. Every $925 spent on a desk is burned outright, so the money that leaves a player's wallet leaves the supply — it does not come back as a reward.</p>
 <h3 id="why-it-does-not-run-out">Why it does not run out</h3>
 <p><code>StockDrop</code> allows at most <strong>5% of a bucket's free balance per day</strong>, but that is a cap. The</p>

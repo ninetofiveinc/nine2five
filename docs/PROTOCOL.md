@@ -162,8 +162,19 @@ hand, and is drawn down by the publisher once per epoch.
 **$200 a week, from two sources.** The dev, and the creator fee that $925 earns on Montra. Neither is
 enforced on chain; both are manual transfers.
 
-The Montra fee accrues in HYPE, and HYPE is tier 1 — so unlike the Pons plan, which had to be sold
-into a stablecoin first, that leg goes into the pool as it arrives with nothing to convert.
+| Leg | Per week | Arrives as | Funds |
+| --- | --- | --- | --- |
+| Dev, out of pocket | $160 | USDC | tier 1 |
+| Creator fee on Montra | $40 | HYPE | tier 2 |
+
+The Montra fee accrues in **HYPE**, which is tier 2 — so unlike the Pons plan, which had to be sold
+into a stablecoin first, that leg goes into the pool as it arrives with nothing to convert. It is
+also why the ladder works at all: the two sources happen to arrive as the two assets the two tiers
+pay in.
+
+The $40 figure assumes the whole creator fee is routed to the pool, which needs roughly **$952 a day
+of trading volume** at Montra's default 1% tier. Below that the dev leg has to cover more than $160.
+See `contracts/NOTES-reward-math.md` §4.
 
 Player fees do **not** fund the pool. Every $925 spent on a desk is burned outright, so the money
 that leaves a player's wallet leaves the supply — it does not come back as a reward.

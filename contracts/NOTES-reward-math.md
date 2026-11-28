@@ -11,11 +11,19 @@ The token has no price until it launches, so treat those columns as a ratio exer
 **Decided.** $200 a week into the stock pool, paid in **USDC**, topped up by hand. The dev transfers
 it and allocates it; nothing about the split is enforced on chain, and nothing needs to be.
 
+**There are two legs, not three.** An earlier version of this table had a third — "Sales, 30%,
+$60/week" — funded by what players spend on upgrades and cards. **That leg cannot exist.** The
+office burns every fee whole and keeps nothing; see the correction under this table.
+
 | Leg | Share | Per week | Per day |
 | --- | --- | --- | --- |
-| Dev, out of pocket | 50% | $100.00 | $14.29 |
-| Sales | 30% | $60.00 | $8.57 |
-| Creator fee | 20% | $40.00 | $5.71 |
+| Dev, out of pocket | 80% | $160.00 | $22.86 |
+| Creator fee on Montra | 20% | $40.00 | $5.71 |
+
+The dev leg absorbs what the sales leg was supposed to carry, so **the real out-of-pocket cost is
+$160 a week, not $100**. That is the number to agree with yourself about before launch. The
+alternative is to cut the target below $200 — which also means cutting the `$714` and `$28.57/day`
+figures on the landing page, because those are what $200 a week settles at.
 
 USDC is listed in `StockDrop` at tier 1, so the top-up can be handed out the day it lands and the
 lowest desk on the floor is always eligible for it.
@@ -30,15 +38,28 @@ have to be balanced by value, and the creator fee alone does not cover the HYPE 
 Because the whole thing is manual, the split above is an accounting intention, not a mechanism. The
 only number the protocol can see is the balance that arrives.
 
-### The "sales" leg is the office's own fees
+### Correction: there is no "sales" leg
 
-It is what players spend on upgrades and cards, arriving as $925 at `treasury` — see section 5. At
-120 $925 an upgrade and 240 a card, roughly $10 and $20, a desk that levels to the cap and fits a
-card has put about $60 in, half of which burns and half of which lands here.
+This note used to claim that player spending part-funded the pool — that a fee split, half burning
+and half landing at a `treasury` wallet, fed the top-up. **That mechanism was never built.**
 
-It arrives as $925 and the pool pays out in USDC and stock tokens, so somebody has to sell it. That
-is a manual step like the rest of the funding, and it is the one place the loop depends on a person
-rather than a contract.
+`Nine2Five.sol` has no `treasury`, no `_spend`, and no vault. It has `_burn`, and `_burn` does one
+thing:
+
+```solidity
+function _burn(uint256 amount) internal {
+    burned += amount;
+    token.safeTransferFrom(msg.sender, DEAD, amount);
+}
+```
+
+Holder straight to the dead address. The contract's own comment says it: *"$925 leaves a wallet, and
+all of it goes to the dead address. Nothing accrues here."* `test_every_fee_is_burned_whole` pins it.
+
+So every $925 a player spends leaves the supply and **nothing comes back as a reward**. That is the
+protocol's central claim and it is true — but the price of it is that the pool has one less source
+than this note used to assume, and the dev covers the difference. Section 5 below is the stale
+design that the sales leg was reasoning from; it is kept only as history.
 
 ## 2. A topped-up pool stops decaying
 
@@ -195,12 +216,20 @@ number, an order of magnitude more useful, purely because it recurs.
 
 ## 4. Each leg, checked
 
-### Dev — $8.57/day
+### Dev — $22.86/day
 
-Just money. The only note is that it is the leg that does not scale, so plan for the share of the
-pool it funds to shrink as the other two grow.
+Just money, and it is now the larger leg rather than half of three. It is also the one that does not
+scale, so plan for its share to shrink only as trading volume grows the creator fee.
 
-### Upgrade + card sinks — $8.57/day
+### Upgrade + card sinks — $0/day. **Superseded.**
+
+**This leg does not exist.** It was computed against the `_spend` design in section 5, where half of
+each fee went to a `treasury` wallet. `Nine2Five.sol` burns every fee whole, so refurbishment
+contributes **nothing** to the pool — see the correction in section 1.
+
+The arithmetic is kept below because it is still a correct model of *how much $925 the sinks pull
+out of circulation per day*, which is the burn rate. Read every "to pool" figure as "to the dead
+address" and the leg as $0.
 
 Card purchases are one-off, so they are a bonus, not a stream. The recurring sink is refurbishment,
 and it has a tidy closed form:
@@ -218,32 +247,35 @@ cancels out. Half goes to the pool, half burns.)
 | Quant 8X | 48.7 | 24.4 | $2.07 |
 | Arbiter 16 Pro | 91.1 | 45.6 | $3.87 |
 
-**Five desks cover this leg.** The 12-agent mix from the tier note produces $20.49/day — 239% of
-what the leg needs. This is the most comfortable of the three, and the better cards pay in more,
-which is the right shape: the heaviest users fund the most.
+Under the old design five desks would have covered this leg — the 12-agent mix from the tier note
+produces $20.49/day, 239% of what it needed. None of that reaches the pool now. What it does mean is
+that an active floor burns about $20/day of $925, which is the number to quote when talking about
+supply, not about rewards.
 
-It does, however, depend on agents actually refurbishing. A floor that lets its desks sit at the 35%
-condition floor contributes nothing.
+### Creator fee — $5.71/day
 
-### Creator fee — $8.57/day, at 10% of the stream
-
-If that $60/week is 10% of all creator fees, then:
-
-```
-total creator fee = $600/week = $85.71/day
-```
-
-Montra takes 1% of a trade at its default tier, and the creator's share of that is quoted as
-**0.6% of volume**:
+$40 a week, which is the leg the pool actually has besides the dev. At Montra's default tier the
+creator side is **0.6% of volume**, so:
 
 ```
-volume needed = $85.71 / 0.006 ≈ $14,285 per day
+volume needed = $5.71 / 0.006 ≈ $952 per day
 ```
 
-**That is the number to test the whole model against.** $14k/day of $925 volume is unremarkable for
-a token anyone is trading and unreachable for one nobody is. The old Pons figure was ~0.7%, needing
-$12,245 — so the move to Montra costs this model about 17% more volume for the same pool. That is a
-changed figure, not a broken leg.
+That is if the whole creator fee goes into the pool. If the dev keeps most of it and routes only a
+tenth, the requirement is ten times that:
+
+```
+total creator fee = $57.14/day   →   volume ≈ $9,523 per day
+```
+
+**$952/day is the number to test the model against**, and it is a low bar — a token with any trading
+at all clears it. Even the conservative framing, $9,523/day, is unremarkable for a token anyone is
+trading and unreachable for one nobody is. The old Pons figure was ~0.7%, so the move to Montra
+costs this leg about 17% more volume for the same money. A changed figure, not a broken leg.
+
+Note what this does **not** cover: the dev leg. No amount of trading volume reduces the $160/week
+unless the creator fee is deliberately routed in above its 20% share. The two knobs are the share
+routed to the pool and the trade-fee tier below — not the volume.
 
 Both of those are now confirmed from Montra's own `/docs/fees`, and the second one the other way
 round from what this note used to say: **the creator share does scale with the trade-fee tier.**
@@ -256,24 +288,30 @@ round from what this note used to say: **the creator share does scale with the t
 | 5% | 4.6% | 0.4% |
 | 10% | 9.6% | 0.4% |
 
-So the $14,285/day above is the **1% tier**, and a higher tier reaches the same pool on far less
-volume — a 3% pool needs about $3,300/day. That is not free: a 3% fee is a 3% toll on every trade,
-which suppresses the volume it is multiplying. Worth modelling before choosing anything above 1%,
-not worth assuming.
+So the volume figures above are the **1% tier**, and a higher tier reaches the same money on far less
+volume — at 2.6% the $5.71/day leg needs about $220/day. That is not free: a 3% fee is a 3% toll on
+every trade, which suppresses the volume it is multiplying. Worth modelling before choosing anything
+above 1%, not worth assuming.
 
 The fee accrues in **the asset the token is paired against** — *"never in the token"* — which is why
 `$925` has to be paired against HYPE. See `docs/MIGRATION-elysium.md` §2.3.
 
-One thing genuinely improves: the fee accrues in **HYPE**, which is tier 1 in `StockDrop`. The Pons
-plan had to sell the fee into a stablecoin before it could enter the pool. This one does not.
+That also means it needs no conversion: HYPE is tier 2 in `StockDrop`, so a claimed fee goes into
+the pool as it arrives. The Pons plan had to sell the fee into a stablecoin first.
 
-Worth noting what the other 90% of the fee is for. At $85.71/day the stream is ten times what this
-pool needs, so the pool is the small claim on it — that is a comfortable place to be, not a tight one.
+## 5. `_spend` sends the non-burned half out — **superseded, never built**
 
-## 5. `_spend` sends the non-burned half out — decided
+**None of this exists.** `Nine2Five.sol` has no `treasury`, no `_spend` and no `BURN_BPS`. It has
+`_burn`, which moves the whole fee from the holder to the dead address and credits nothing to
+anyone. `test_every_fee_is_burned_whole` is the proof, and §6 below reached the same conclusion from
+the emission side.
 
-What a player spends on a desk comes back as what the floor is paid. So nothing a fee pulls in stays
-in the office: half burns, and half goes to `treasury`, the wallet that tops the reward pool up.
+This section is kept because the abandoned design is why §1 used to claim a "sales" leg, and anyone
+reading that history needs to see what it was reasoning from. **Do not implement anything below.**
+
+The design was: what a player spends on a desk comes back as what the floor is paid, so nothing a
+fee pulls in stays in the office — half burns, and half goes to `treasury`, the wallet that tops the
+reward pool up.
 
 ```solidity
 uint256 burn = amount * BURN_BPS / 10_000;
@@ -340,8 +378,15 @@ once somebody has levelled into them. `tools/check-drops.mjs` pins that.
 
 ## 8. Still open
 
-- [ ] What the "sales" leg actually is — see section 1. The office's own fee income is locked.
+- [x] ~~What the "sales" leg actually is.~~ Settled, and the answer is that it is nothing: the
+      office burns every fee whole and keeps none of it. The leg was removed from section 1 and the
+      dev leg absorbed it. See the correction there.
 - [x] ~~`baseEmission`.~~ Settled by deleting it: the contract has no emission at all. See section 6.
+- [x] ~~The $925 vault.~~ There is no vault. `Nine2Five.sol` holds no $925 and cannot mint; the only
+      balance it ever touches is the holder's, on the way to the dead address.
+- [ ] **Whether the dev leg is really $160 a week.** This is the live decision. $200/week is what
+      the landing page's $714 and $28.57/day are computed from, and the creator fee covers $40 of
+      it at best until volume arrives. Either commit the $160, or cut the target and cut those two
+      figures with it.
 - [ ] Minimum drop size. At a full floor this is $0.14 per agent per day across one ticker; decide
       the dust threshold before the publisher is handed a tree full of rounding errors.
-- [ ] The $925 vault itself, which is funded in tokens and is not touched by any of the above.
