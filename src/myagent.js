@@ -92,7 +92,7 @@ const MARKUP = `
         </section>
 
         <section>
-          <div class="row"><span>Stocks mined</span><b class="me__stockTotal"></b></div>
+          <div class="row"><span>Assets mined</span><b class="me__stockTotal"></b></div>
           <ul class="holdings me__holdings"></ul>
           <div class="drops" hidden>
             <div class="row"><span>Waiting to be pulled</span><b class="me__dropTotal"></b></div>
@@ -440,7 +440,7 @@ export function createMyAgent({ onEdit, onFind } = {}) {
     parts.holdings.innerHTML = book.map((h) => `
       <li>
         <span class="tick">${h.symbol}</span>
-        <div class="hname"><b>${h.name}</b><small>${h.shares.toFixed(3)} shares</small></div>
+        <div class="hname"><b>${h.name}</b><small>${h.shares.toFixed(3)} ${h.symbol}</small></div>
         <div class="hval"><b>${usd(h.value)}</b><small class="${h.change >= 0 ? 'up' : 'down'}">${h.change >= 0 ? '+' : ''}${h.change.toFixed(2)}%</small></div>
       </li>`).join('');
 

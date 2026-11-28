@@ -726,7 +726,7 @@
 
     <div class="features rv" style="--d:.3s">
       <div>Desk mining</div>
-      <div>Tokenised stocks</div>
+      <div>Paid in USDC &amp; HYPE</div>
       <div>No deposits</div>
       <div class="is-dim">And much more</div>
     </div>
@@ -1372,7 +1372,7 @@ for (const [id, body] of Object.entries(ICONS)) {
 // The office log, typed out line by line. Sample lines, in the shape the contract emits them.
 const PROMPTS = [
   'Ava Marlow clocked in at desk 14. Dual screen, 98% condition.',
-  'Shift settled. 412.80 $925 and 0.31 NVDA paid to desk 14.',
+  'Shift settled. 1.43 USDC paid to desk 14.',
   'Desk 37 upgraded to Trading desk. 28,000 $925 spent, half burned.',
   'Epoch 1,242 closed. 100,000 $925 split across the floor.',
 ];
@@ -1394,7 +1394,7 @@ const nextPrompt = document.getElementById('nextprompt');
 // The desk ladder, then the mechanics that keep it moving. The tenth repeats the first so the
 // strip can snap back to the start unnoticed.
 const TABS = ['Hot desk', 'Single screen', 'Dual screen', 'Trading desk', 'Corner office',
-  'Desk condition', 'Refurbishing', 'Tokenised stock drops', 'The reward pool', 'Hot desk'];
+  'Desk condition', 'Refurbishing', 'Asset drops', 'The reward pool', 'Hot desk'];
 
 const track = document.getElementById('track');
 track.innerHTML = TABS.map((label, i) => `
@@ -1431,11 +1431,11 @@ if (!calm) setInterval(async () => {
 /* ===== 3: the reviews ==================================================== */
 const REVIEWS = [
   { name: 'Ilan Brooks', role: 'Founder of Halden Capital',
-    quote: 'â€œI have never had to deposit anything to earn on chain before. The desk sits in my own wallet and just works.' },
+    quote: 'I have never had to deposit anything to earn on chain before. The desk sits in my own wallet and just works.' },
   { name: 'Rhea Okafor', role: 'Co-founder of Tessel Network',
     quote: 'Watching the floor fill up is the part nobody expects. You come back to check on your agent, not your balance.' },
   { name: 'Mara Elling', role: 'CTO at Northline Labs',
-    quote: 'â€œEvery fee burned, nothing minted, and I am paid in NVDA. There is no emission schedule to argue with.' },
+    quote: 'Every fee burned, nothing minted, and I am paid in USDC and HYPE. There is no emission schedule to argue with.' },
 ];
 const fields = { name: document.getElementById('rname'), role: document.getElementById('rrole'), quote: document.getElementById('rquote') };
 const ghost = document.getElementById('rghost');
@@ -1737,7 +1737,7 @@ function quoteTexture() {
   g.font = '460px "Arial Black", Arial, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
-  g.fillText('â€œ', 256, 410);
+  g.fillText('“', 256, 410);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;

@@ -139,7 +139,7 @@ export function createUI() {
     card.dataset.tag = p.name.split(' ')[0];   // the ghost word behind the header
     parts.photo.src = portrait(agent.root);
     parts.name.textContent = p.name;
-    parts.wallet.textContent = `${p.wallet.slice(0, 6)}â€¦${p.wallet.slice(-4)}`;
+    parts.wallet.textContent = `${p.wallet.slice(0, 6)}…${p.wallet.slice(-4)}`;
     parts['desk-name'].textContent = DESK_NAMES[p.level - 1];
     parts.level.textContent = p.level;
     parts.boost.textContent = hashrate(ratedPower(p));
@@ -183,7 +183,7 @@ export function createUI() {
     parts.holdings.innerHTML = book.map((h) => `
       <li>
         <span class="tick">${h.symbol}</span>
-        <div class="hname"><b>${h.name}</b><small>${h.shares.toFixed(3)} shares</small></div>
+        <div class="hname"><b>${h.name}</b><small>${h.shares.toFixed(3)} ${h.symbol}</small></div>
         <div class="hval"><b>${usd(h.value)}</b><small class="${h.change >= 0 ? 'up' : 'down'}">${h.change >= 0 ? '+' : ''}${h.change.toFixed(2)}%</small></div>
       </li>`).join('');
 

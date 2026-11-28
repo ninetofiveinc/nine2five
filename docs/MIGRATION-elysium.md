@@ -138,6 +138,17 @@ into USDG first. One moving part fewer.
 
 Note the share is quoted only for the default 1% tier. Do not assume it scales to the other tiers.
 
+**One unresolved conflict, and it is the one that could move tier 2.** Sumo says Montra quotes
+launches in HYPE only, and Montra's own page says launches settle in Uniswap v4 pools — but a
+third-party Substack claims Montra launches pair against **KNTQ**, not HYPE. Kinetiq's ecosystem
+page separately says launch revenue is routed to **kHYPE and HYPE**.
+
+This matters because the whole tier ladder rests on the creator fee arriving as HYPE: that is what
+makes tier 2 payable with no conversion. **If the fee actually accrues in KNTQ, tier 2 should be
+KNTQ** — a one-line change in `Deploy.s.sol` before deploy, or a `setAsset` call after it, plus the
+ticker in `src/mining.js`, `public/watch.mjs` and the prose. Cheap to change, expensive to discover
+late. Confirm the quote asset on `montramarkets.xyz/launch` before launching.
+
 **Launch shape.** One atomic transaction deploys the token and its Uniswap v4 pool, locks the full
 supply in a single position, and runs the dev buy and any bundle buys. Quote asset is **HYPE only**.
 There is an optional anti-snipe window (a surcharge decaying from 99% to the fee, over 5s to 30m);
@@ -146,10 +157,17 @@ enabling it disables bundle buys. Graduation is described as a milestone on the 
 
 **Verify before launching** — each of these can break the office:
 
-- **Is the launched token a plain ERC-20 with no transfer tax?** Not stated anywhere I could read.
-  The strong hint that it is: the 1–10% fee is charged **in HYPE on pool buys and sells**, which is
-  a Uniswap v4 hook fee, and a hook cannot take HYPE from inside an ERC-20 `transfer`. That reads
-  like a swap fee, not a token tax. Confirm it anyway — see §3.4 for what a tax would do here.
+- **Is the launched token a plain ERC-20 with no transfer tax? — ANSWERED, yes.** Montra's own
+  launch page at **`montramarkets.xyz/launch`** (the official domain; *not* montra.fun or
+  montra.trade, both of which refuse connections) states: *"Free to launch · **plain ERC-20, no
+  owner, mint, tax or pause.**"* That confirms the v4-hook reasoning — the 1–10% fee is a pool fee
+  taken in HYPE, not a token tax, because a hook cannot take HYPE from inside an ERC-20 `transfer`.
+  §3.4 is therefore a resolved risk, kept only as the record of why it mattered.
+
+  Caveat on provenance: that quote came back through a search engine's rendering of Montra's page,
+  not from loading the page here — `elysium.kinetiq.xyz` has 429'd on every attempt. Read
+  `montramarkets.xyz/launch` directly before launching, and take the contract address from that page
+  and nowhere else.
 - **What happens to the LP position after launch** — locked, burned, or creator-owned. Not stated.
 - **The official contract addresses.** At least two copycat MONTRA contracts are sitting on
   $300–660K of liquidity with no real volume. Take addresses from Montra's own page, never from a
@@ -354,9 +372,13 @@ Still worth pinning down, because `NOTES-reward-math.md` assumes the weekly USDC
 into stock to fill the tiers, and that conversion needs a venue with real depth — which a v4 pool
 holding one launchpad token is not.
 
-### 3.4 What a transfer tax would do to the office
+### 3.4 What a transfer tax would do to the office — resolved, kept as the record
 
-Recorded because §2.3 cannot confirm the token is tax-free. The burn is the whole exposure:
+**Resolved by §2.3: Montra launches a plain ERC-20 with no tax.** Nothing below applies to the token
+as launched. It stays because the reasoning is the reason the question got asked, and because any
+future change of launchpad brings it straight back.
+
+The burn was the whole exposure:
 
 ```solidity
 function _burn(uint256 amount) internal {
@@ -395,10 +417,12 @@ all of it belongs in whatever the landing page says about risk.
 
 The code is done. Everything below needs something this repo cannot supply.
 
-1. **Confirm Montra's mechanics from its own page**, above all whether the launched token is a
-   plain, untaxed ERC-20 (§2.3, §3.4). `TOKEN_925` is immutable in the constructor, so a token
-   launched wrong cannot be swapped out: the office would have to be redeployed and every desk
-   re-claimed. Everything currently recorded about Montra is third-party.
+1. **Read `montramarkets.xyz/launch` directly.** The headline question is answered — Montra launches
+   a *"plain ERC-20, no owner, mint, tax or pause"* — so `TOKEN_925` being immutable is no longer the
+   live hazard it was. Three things still need the page itself:
+   **(a)** the quote asset, HYPE or KNTQ, which decides whether tier 2 is right (§2.3);
+   **(b)** the official contract address, since copycats with real liquidity exist;
+   **(c)** the creator-fee figure and how it is claimed.
 2. **Decide the upgrade sink** (§3.1). This is the one open item that is a design question rather
    than a lookup, and the launch is weaker for every day it stays open.
 3. **Launch `$925` on Montra**, then put its address in `.env.deploy` as `TOKEN_925`.
@@ -419,6 +443,22 @@ Two loose ends that are not blockers:
   `video/*-script.json`, not editing a string, and the new copy is a content decision. The scene
   files, the `say`/`sub` lines and the tier chips in `video/scene.html`, `fun-scene.html` and
   `tut-scene.html` all need changing together before a re-render.
-- **The explorer URL `https://elysium.kinetiq.xyz/explorer` has never been clicked.** `explore()`
-  builds `<url>/tx/<hash>` and `<url>/address/<addr>` from it; if that path shape is wrong, every
-  link in the app is wrong. Check one transaction link after the first deploy.
+- **The explorer URL still needs one click, and there is a known wrinkle.** `src/chain.js` holds
+  `https://elysium.kinetiq.xyz/explorer` and `explore()` builds `<url>/tx/<hash>` and
+  `<url>/address/<addr>`. Kinetiq's own `connecting-to-elysium` page gives that same base, so it is
+  left as is — but two open pull requests against the public chain lists
+  (`DefiLlama/chainlist` #3333 and `ethereum-lists/chains` #9040) argue the explorer actually sits at
+  the **host root**, and that `/explorer/tx/<hash>` resolves only through a permanent redirect. They
+  propose `https://elysium.kinetiq.xyz/tx/<hash>` as the direct form.
+
+  It was **not** changed, deliberately. A redirect still lands the user on the right page, whereas
+  moving the base to the host root would break every link if the root turns out to be the marketing
+  site — and `elysium.kinetiq.xyz` plainly serves `/docs` and `/ecosystem` from there, which argues
+  against host-root Blockscout. The API does answer at `elysium.kinetiq.xyz/api`, so it is Blockscout
+  underneath. Chainstack also documents the **testnet** serving transactions at `/transaction/<hash>`
+  rather than `/tx/`, so the two networks may not even agree.
+
+  None of this could be checked here: every fetch of `elysium.kinetiq.xyz` returned HTTP 429. Click
+  one transaction link after the first deploy and settle it in ten seconds. Ignore `elyscan.info`
+  and `elyscan.live` — third-party, and the latter says outright it is unaffiliated — and ignore
+  `docs.elysiumchain.tech` entirely, which documents an unrelated Polkadot network of the same name.

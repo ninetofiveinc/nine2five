@@ -2,8 +2,9 @@
 //
 // Nobody deposits anything. Holding $925 is what qualifies an address for one of the 200 seats on the
 // floor. After that an agent's output comes from its desk: the level it has been upgraded to, times
-// how worn that desk is. Both levers spend $925, and that spend is the only thing that refills the
-// pools everyone is paid from - half is burned, half buys the tokenised stock that drops each epoch.
+// how worn that desk is. Both levers spend $925, and every bit of that spend is **burned** - the
+// contract's `test_every_fee_is_burned_whole` is the proof. It funds nothing. The reward pool is
+// filled from outside the game, in USDC and HYPE, and the two systems never touch.
 //
 // Every figure is sample data so the interface can be judged before anything is on chain. When the
 // contracts land this file is the only one that changes.
@@ -155,15 +156,16 @@ const FIRST = ['Ava', 'Noah', 'Mia', 'Liam', 'Zoe', 'Kai', 'Iris', 'Enzo', 'Nora
 const LAST = ['Marlow', 'Vance', 'Okafor', 'Reyes', 'Halvorsen', 'Nakamura', 'Bianchi', 'Duarte',
   'Kessler', 'Amari', 'Novak', 'Strand', 'Petrov', 'Ibarra', 'Lindqvist', 'Adeyemi'];
 
+// The deployed catalogue, which on Elysium is two assets and not a shelf of equities. This is what
+// the holdings panel draws, so it has to match what StockDrop can actually send - a sample portfolio
+// of tokenised Nvidia is a picture of something the pool cannot pay.
+//
+// Prices are sample data like TOKEN_USD above. USDC is a dollar by construction; HYPE's is a round
+// placeholder, not a quote. `stable` exists so the panel does not print a daily move on a
+// stablecoin.
 const STOCKS = [
-  { symbol: 'NVDA', name: 'NVIDIA', price: 184.22 },
-  { symbol: 'TSLA', name: 'Tesla', price: 412.60 },
-  { symbol: 'AAPL', name: 'Apple', price: 238.14 },
-  { symbol: 'MSFT', name: 'Microsoft', price: 498.05 },
-  { symbol: 'GOOGL', name: 'Alphabet', price: 207.44 },
-  { symbol: 'COIN', name: 'Coinbase', price: 322.77 },
-  { symbol: 'AMZN', name: 'Amazon', price: 221.48 },
-  { symbol: 'META', name: 'Meta', price: 617.90 },
+  { symbol: 'USDC', name: 'USD Coin', price: 1, stable: true },
+  { symbol: 'HYPE', name: 'Hyperliquid', price: 35 },
 ];
 
 function rng(seed) {
@@ -253,18 +255,19 @@ export function profitSeries(p, share, frameKey, elapsed) {
 }
 
 // --- what the mining turned into -------------------------------------------
-// One stock drops per epoch, so the spread of tickers widens the longer an agent has been working.
+// One asset drops per epoch, so over a career an agent accumulates every asset its level opens.
+// With a two-asset catalogue that is simply both of them, in whatever proportion the draws fell -
+// the old version sampled a widening slice of an eight-ticker shelf, which has nothing left to
+// sample. Put the count and the shuffle back if a third asset is ever registered.
 export function stocks(p, share) {
   // Everything an agent is paid is an asset now, so the whole career is the portfolio.
   const usd = profitAt(p, share, p.shifts);
   const r = rng(p.seed * 40503 + 7);
-  const count = Math.min(6, Math.max(2, 2 + Math.floor(p.shifts / 40)));
-  const pool = STOCKS.slice().sort(() => r() - 0.5).slice(0, count);
-  const weights = pool.map(() => 0.4 + r());
+  const weights = STOCKS.map(() => 0.4 + r());
   const total = weights.reduce((a, b) => a + b, 0);
-  return pool.map((s, i) => {
+  return STOCKS.map((s, i) => {
     const value = usd * (weights[i] / total);
-    return { ...s, value, shares: value / s.price, change: (r() * 2 - 1) * 4.5 };
+    return { ...s, value, shares: value / s.price, change: s.stable ? 0 : (r() * 2 - 1) * 4.5 };
   }).sort((a, b) => b.value - a.value);
 }
 

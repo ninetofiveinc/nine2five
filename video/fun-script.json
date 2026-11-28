@@ -23,7 +23,7 @@
   "intro": {
     "word": "NINE2FIVE",
     "ticker": "$925",
-    "kicker": "DESK MINING / ROBINHOOD CHAIN"
+    "kicker": "DESK MINING / ELYSIUM"
   },
   "outro": {
     "word": "NINE2FIVE",
@@ -33,8 +33,8 @@
   "lines": [
     {
       "scene": "floor",
-      "say": "Welcome to Nine to Five. A hedge fund office, running on Robinhood Chain.",
-      "sub": "Welcome to Nine2Five — a hedge fund office running on Robinhood Chain."
+      "say": "Welcome to Nine to Five. A hedge fund office, running on Elysium.",
+      "sub": "Welcome to Nine2Five — a hedge fund office running on Elysium."
     },
     {
       "scene": "agent",
@@ -53,18 +53,18 @@
     },
     {
       "scene": "ladder",
-      "say": "Upgrade the desk. Five levels, five payouts.",
-      "sub": "Upgrade the desk. Five levels, five payouts."
+      "say": "Upgrade the desk. Five levels, and each one changes what lands in your wallet.",
+      "sub": "Upgrade the desk. Five levels — each changes what lands in your wallet."
     },
     {
       "scene": "assets",
-      "say": "Ether, U S D G, and tokenised Microsoft, Apple and Nvidia.",
-      "sub": "ETH, USDG, and tokenised Microsoft, Apple and Nvidia."
+      "say": "Dollars at the hot desk. Hype when you move up.",
+      "sub": "USDC at the hot desk. HYPE when you move up."
     },
     {
       "scene": "pool",
-      "say": "The pool pays out five percent of its balance, every single day.",
-      "sub": "The pool pays out 5% of its balance — every single day."
+      "say": "The pool pays out four percent of its balance, every single day.",
+      "sub": "The pool pays out 4% of its balance — every single day."
     },
     {
       "scene": "wear",

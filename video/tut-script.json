@@ -57,8 +57,8 @@
     },
     {
       "scene": "upgrade",
-      "say": "Upgrade the desk when you are ready. There are five levels, and every one of them unlocks another asset you get paid in.",
-      "sub": "Upgrade the desk when you're ready. Five levels, and each one unlocks another asset you get paid in."
+      "say": "Upgrade the desk when you are ready. A hot desk earns dollars. Move up and you also earn hype, the chain's own token.",
+      "sub": "Upgrade the desk when you're ready. A hot desk earns USDC — move up and you also earn HYPE."
     },
     {
       "scene": "card",
@@ -72,8 +72,8 @@
     },
     {
       "scene": "pull",
-      "say": "Then take what you mined. Real stock and real ether, paid into your wallet. Never in nine two five.",
-      "sub": "Then take what you mined. Real stock and real ETH, paid into your wallet — never in $925."
+      "say": "Then take what you mined. Real dollars and real hype, paid into your wallet. Never in nine two five.",
+      "sub": "Then take what you mined. Real USDC and real HYPE, paid into your wallet — never in $925."
     }
   ]
 }

@@ -6,7 +6,7 @@
   "intro": {
     "word": "NINE2FIVE",
     "ticker": "$925",
-    "kicker": "DESK MINING / ROBINHOOD CHAIN"
+    "kicker": "DESK MINING / ELYSIUM"
   },
   "outro": {
     "word": "NINE2FIVE",
@@ -16,8 +16,8 @@
   "lines": [
     {
       "scene": "isogrid",
-      "say": "Nine to Five is a hedge fund office that runs on Robinhood Chain.",
-      "sub": "Nine2Five is a hedge fund office that runs on Robinhood Chain."
+      "say": "Nine to Five is a hedge fund office that runs on Elysium.",
+      "sub": "Nine2Five is a hedge fund office that runs on Elysium."
     },
     {
       "scene": "seats",
@@ -36,13 +36,13 @@
     },
     {
       "scene": "paidin",
-      "say": "And you are never paid in the token itself. Desks earn U S D G, ether, and tokenised stock.",
-      "sub": "And you are never paid in $925. Desks earn USDG, ETH and tokenised stock."
+      "say": "And you are never paid in the token itself. Desks earn U S D C, and hype once you upgrade.",
+      "sub": "And you are never paid in $925. Desks earn USDC, and HYPE once you upgrade."
     },
     {
       "scene": "pool",
-      "say": "It comes from a funded pool that releases five percent of its balance every day, split by the power on the floor.",
-      "sub": "It comes from a funded pool that releases 5% of its balance a day, split by the power on the floor."
+      "say": "It comes from a funded pool that releases four percent of its balance every day, split by the power on the floor.",
+      "sub": "It comes from a funded pool that releases 4% of its balance a day, split by the power on the floor."
     },
     {
       "scene": "burn",

@@ -104,7 +104,7 @@
 <div id="grain"></div>
 <div id="chrome">
   <div class="mark" id="mark"><i></i><span>NINE2FIVE</span><span class="chip">$925</span></div>
-  <div class="meta" id="meta">ROBINHOOD CHAIN<br>CHAIN ID 4663</div>
+  <div class="meta" id="meta">ELYSIUM<br>CHAIN ID 99901</div>
 </div>
 <div id="stage"><div class="wrap" id="wrap"></div></div>
 <div id="subs"><div class="rule" id="subrule"></div><div id="subtext"></div></div>
@@ -167,7 +167,7 @@ const SCENES = {
           ${rise('A hedge fund office', seg(p, .04, .5), 'big')}
           <div style="margin-top:10px">${rise('that runs on chain.', seg(p, .16, .62), 'big')}</div>
           <div style="margin-top:38px;opacity:${outC(seg(p, .5, .8)).toFixed(3)}">
-            <span class="chip" style="font-size:16px">ROBINHOOD CHAIN</span>
+            <span class="chip" style="font-size:16px">ELYSIUM</span>
             <span class="chip" style="font-size:16px;margin-left:8px">200 DESKS</span>
           </div>
         </div>
@@ -245,11 +245,14 @@ const SCENES = {
 
   // The tier ladder: every level opens exactly one more asset.
   ladder(p) {
+    // Laddered by funding source: tier 1 is the dev's USDC, tier 2 the Montra creator fee, which
+    // arrives as HYPE. Tiers 3 to 5 are held for sources that do not exist yet - shown as reserved
+    // rather than naming a ticker the pool cannot actually pay out.
     const rows = [
-      { l: 1, n: 'Hot desk', a: 'USDG &middot; ETH' },
-      { l: 2, n: 'Single screen', a: 'MSFTx' },
-      { l: 3, n: 'Dual screen', a: 'AAPLx' },
-      { l: 4, n: 'Trading desk', a: 'NVDAx' },
+      { l: 1, n: 'Hot desk', a: 'USDC' },
+      { l: 2, n: 'Single screen', a: 'HYPE' },
+      { l: 3, n: 'Dual screen', a: 'reserved' },
+      { l: 4, n: 'Trading desk', a: 'reserved' },
       { l: 5, n: 'Corner office', a: 'new listings, first' },
     ];
     return `
@@ -277,7 +280,7 @@ const SCENES = {
   // The token struck out, and what actually arrives instead.
   paidin(p) {
     const strike = outQ(seg(p, .16, .4));
-    const chips = ['USDG', 'ETH', 'MSFTx', 'AAPLx', 'NVDAx'];
+    const chips = ['USDC', 'HYPE'];
     return `
       <div style="text-align:center">
         <div style="display:inline-block;position:relative;opacity:${outC(seg(p, 0, .16)).toFixed(3)}">
@@ -300,7 +303,9 @@ const SCENES = {
       </div>`;
   },
 
-  // Where the money comes from, and the 5% that leaves every day.
+  // Where the money comes from, and the 4% that leaves every day. 4%, not 5%: the contract caps at
+  // 5% but the publisher commits DROP_BPS = 400, so a pool settles at 25 days of its income ($714),
+  // not 20 ($571). The $28.57/day is the same either way, which is how the old figure survived.
   pool(p) {
     const fill = outQ(seg(p, .08, .5));
     const slice = outC(seg(p, .46, .72));
@@ -310,17 +315,17 @@ const SCENES = {
       <div>
         <div class="eyebrow" style="opacity:${outC(seg(p, 0, .18)).toFixed(3)}">THE POOL &middot; FUNDED, NOT MINTED</div>
         <div style="display:flex;align-items:flex-end;gap:26px;margin-top:26px">
-          <div class="num" style="font-size:96px;letter-spacing:-.035em">$${fmt(fill * 571)}</div>
+          <div class="num" style="font-size:96px;letter-spacing:-.035em">$${fmt(fill * 714)}</div>
           <div style="font-family:var(--mono);font-size:18px;color:var(--dim);padding-bottom:20px">IN THE POOL</div>
         </div>
         <div style="margin-top:28px;height:76px;border-radius:4px;background:var(--paper-deep);position:relative;overflow:hidden">
           <div style="position:absolute;inset:0 auto 0 0;width:${(fill * 100).toFixed(1)}%;
                       background:linear-gradient(90deg,rgba(20,20,20,.86),rgba(20,20,20,.74))"></div>
-          <div style="position:absolute;top:0;bottom:0;left:0;width:${(slice * 5).toFixed(2)}%;
+          <div style="position:absolute;top:0;bottom:0;left:0;width:${(slice * 4).toFixed(2)}%;
                       background:linear-gradient(90deg,var(--gold),var(--ember))"></div>
         </div>
         <div style="display:flex;gap:80px;margin-top:40px;align-items:flex-start">
-          ${stat('RELEASED EACH DAY', '5%', seg(p, .5, .7), 'var(--ember)')}
+          ${stat('RELEASED EACH DAY', '4%', seg(p, .5, .7), 'var(--ember)')}
           ${stat('WHICH IS', '$' + day.toFixed(2), seg(p, .58, .78))}
           ${stat('TOPPED UP WEEKLY', '$200', seg(p, .66, .86))}
           <div style="flex:1;opacity:${outC(seg(p, .72, .95)).toFixed(3)}">
