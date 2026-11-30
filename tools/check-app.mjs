@@ -79,30 +79,44 @@ await tap('.hud__statsBtn');
 await page.waitForSelector('.statsheet:not([hidden])', { timeout: 20000 });
 await page.waitForTimeout(500);
 const sheet = await page.evaluate(() => {
-  const count = (s) => document.querySelectorAll(`${s} .tile`).length;
-  const read = (s, i) => document.querySelectorAll(`${s} .tile`)[i]?.querySelector('b')?.textContent ?? '';
-  // Each card tile carries its share of the floor's power in its own note; together they are the
-  // whole floor, so this is the one figure on the sheet that has to close.
-  const shares = [...document.querySelectorAll('.st-cards .tile small')]
+  const count = (s) => document.querySelectorAll(s).length;
+  // Each card row carries its share of the floor's power at the end of its bar; together they are
+  // the whole floor, so this is the one figure on the sheet that has to close.
+  const shares = [...document.querySelectorAll('.st-cardlist .st-bar__pct')]
     .map((n) => parseFloat(n.textContent.match(/([\d.]+)%/)?.[1] ?? '0'));
+  // A bar whose track is empty while its figure is not is the failure mode of a chart built from
+  // one number and drawn from another.
+  const widths = [...document.querySelectorAll('.statsheet__body .st-bar__track i')]
+    .map((i) => parseFloat(i.style.width) || 0);
   return {
-    rows: { floor: count('.st-floor'), cards: count('.st-cards'), tiers: count('.st-tiers'),
-      paid: count('.st-paid'), sinks: count('.st-sinks'), emission: count('.st-emission') },
-    agents: read('.st-floor', 0),
-    volume: read('.st-sinks', 0),
-    claimed: read('.st-paid', 0),
+    rows: {
+      heroes: count('.st-heroes .st-hero'),
+      cards: count('.st-cardlist .st-bar'),
+      tiers: count('.st-tiers .st-bar'),
+      sinks: count('.st-sinks .st-col'),
+      rings: count('.st-rings .st-ring'),
+      gpus: count('.st-cardlist .st-gpu'),
+    },
+    // Hero order is network, agents, paid, burned - the agent count is the second one.
+    agents: document.querySelectorAll('.st-heroes .st-hero__v')[1]?.textContent ?? '',
     cardShare: shares.reduce((a, b) => a + b, 0),
-    blank: [...document.querySelectorAll('.statsheet__body .tile b')].filter((b) => !b.textContent.trim()).length,
-    bars: document.querySelectorAll('.statsheet__body .bar').length,
+    blank: [...document.querySelectorAll('.st-hero__v, .st-bar__text b, .st-col b')]
+      .filter((b) => !b.textContent.trim()).length,
+    barsDrawn: widths.filter((w) => w > 0).length,
+    bars: widths.length,
+    // Every card render must actually decode; a renamed card id leaves a broken image here and
+    // nothing else would say so.
+    brokenGpus: [...document.querySelectorAll('.st-cardlist .st-gpu')].filter((i) => !i.naturalWidth).length,
   };
 });
-for (const [name, want] of [['floor', 6], ['cards', 3], ['tiers', 5], ['paid', 4], ['sinks', 4], ['emission', 4]]) {
-  if (sheet.rows[name] !== want) problems.push(`stats "${name}" has ${sheet.rows[name]} tiles, expected ${want}`);
+for (const [name, want] of [['heroes', 4], ['cards', 3], ['tiers', 5], ['sinks', 3], ['rings', 2], ['gpus', 3]]) {
+  if (sheet.rows[name] !== want) problems.push(`stats "${name}" has ${sheet.rows[name]} items, expected ${want}`);
 }
 if (sheet.blank) problems.push(`${sheet.blank} figures on the stats sheet are empty`);
-if (sheet.bars) problems.push(`${sheet.bars} bars left on a sheet that is meant to be all tiles`);
+if (sheet.brokenGpus) problems.push(`${sheet.brokenGpus} card renders did not load`);
+if (!sheet.barsDrawn) problems.push('every bar on the sheet has zero width');
 if (Math.abs(sheet.cardShare - 100) > 1) problems.push(`card power shares sum to ${sheet.cardShare.toFixed(1)}%, expected 100`);
-if (sheet.agents !== `${floor.agents} / 200`) problems.push(`stats says ${sheet.agents} agents, floor has ${floor.agents}`);
+if (!sheet.agents.startsWith(`${floor.agents}`)) problems.push(`stats says ${sheet.agents} agents, floor has ${floor.agents}`);
 if (shots) await page.screenshot({ path: `${shots}/stats.png`, clip: await page.locator('.statsheet__box').boundingBox() });
 await page.$eval('.stats__close', (el) => el.click());
 if (!await page.evaluate(() => document.querySelector('.statsheet').hidden)) problems.push('the stats sheet would not close');
@@ -176,7 +190,8 @@ if (!after.disabled) problems.push('the fit button stayed live on the card alrea
 console.log(JSON.stringify({
   floor: `${floor.tagged}/${floor.agents} agents tagged`,
   sound: `${quiet.state} -> ${sound.state}, clock ${sound.time.toFixed(2)}s, ${sound.chords} chord(s), ${sound.room} room, ${uiSounds} ui, gain ${sound.gain.toFixed(5)}`,
-  stats: `${sheet.agents} agents, volume ${sheet.volume}, claimed ${sheet.claimed}, card shares ${sheet.cardShare.toFixed(1)}%`,
+  stats: `${sheet.agents.replace(/\s+/g, ' ')} agents, ${sheet.rows.cards} cards, ${sheet.rows.tiers} tiers, `
+    + `${sheet.rows.sinks} sinks, ${sheet.barsDrawn}/${sheet.bars} bars drawn, card shares ${sheet.cardShare.toFixed(1)}%`,
   cards: seen.map((s) => `${s.fit} | ${s.speed} | ${s.wear}`),
   fitted: `${before.power} -> ${after.power}, share ${before.share} -> ${after.share}, ${after.name}`,
   problems,

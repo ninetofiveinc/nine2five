@@ -2,20 +2,101 @@
 // what has been paid out, what has been spent to earn it, and how far through its own schedule the
 // protocol is.
 //
-// Laid out as tiles rather than bars. A bar spends a whole row saying one thing, and most of these
-// figures want to be read against the figure beside them, not against a track.
-//
 // It reads the roster rather than any stored total, so nothing here can drift from what the office
 // is actually showing. The one exception is the sink volume, which has to be a running count:
 // spent $925 leaves no trace on the floor once it is spent.
+//
+// This sheet is dark while the rest of the app is paper. That is deliberate and it is the only
+// screen that does it: it covers the office completely, it is the one place the game talks about
+// itself in aggregate, and the three things it has to show off - the cards, the agents, the colour
+// coding - all disappear against cream. Every accent below is taken from the object it describes:
+// the card bars use each card's own LED colour out of CARDS, so the chart and the thing on the desk
+// cannot drift apart.
 import {
   stats, dropUsd, protocol, totalSpent, SINK_NAMES, hashrate, money, usd, compact, percent,
-  TOKEN, TOKEN_USD, POOL_PER_WEEK, POOL_STEADY_STATE, SEATS,
+  TOKEN, POOL_PER_WEEK, POOL_STEADY_STATE, SEATS, CARDS, TIER_ASSETS, CONDITION_FLOOR,
 } from './mining.js';
 import { SOURCE_NOTE } from './ui.js';
 import { sfx } from './sfx.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+
+const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
+/// A card's accent is its own LED. The Ledger has none - it is the cupboard card - so it gets steel.
+const cardTint = (c) => (c.led ? hex(c.led) : '#8b96a8');
+
+// Tier accents run cool to warm as the ladder climbs, so the tier chart reads as a progression
+// rather than five arbitrary colours.
+const TIER_TINT = ['#4ef0a0', '#7ad6ff', '#a78bfa', '#ff9ad6', '#ffc96b'];
+const SINK_TINT = { refurbish: '#ff6b35', upgrade: '#a78bfa', card: '#7ad6ff' };
+
+// --- icons ------------------------------------------------------------------
+// One line each, currentColor, 20px. Drawn rather than imported: eight glyphs is not a font.
+const I = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}${extra}</svg>`;
+const ICONS = {
+  network: I('<path d="M3 12h3l2.5-7 3.5 14 3-9 2 2h4"/>'),
+  agents: I('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.5a3.2 3.2 0 010 5.6M18 20c0-2.6-1-4.4-2.6-5.3"/>'),
+  paid: I('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M14.8 9.4C14.2 8.5 13.2 8 12 8c-1.6 0-2.7.8-2.7 2s1.1 1.8 2.7 2 2.7.8 2.7 2-1.1 2-2.7 2c-1.2 0-2.2-.5-2.8-1.4"/>'),
+  burn: I('<path d="M12 3c.6 3.2 2.4 4.3 3.8 6A7 7 0 1 1 6.6 17 7.6 7.6 0 0 0 9 11c1.6 1 2.2 2.1 2.2 2.1S9.9 9.2 12 3z"/>'),
+  card: I('<rect x="2.5" y="7" width="19" height="10" rx="2"/><circle cx="8" cy="12" r="2.4"/><circle cx="15" cy="12" r="2.4"/><path d="M5 17v3"/>'),
+  tier: I('<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5M3 17.5l9 5 9-5"/>'),
+  sink: I('<path d="M4 6h16M9 6V4h6v2M6.5 6l1 14h9l1-14"/><path d="M10.5 10v6M13.5 10v6"/>'),
+  pool: I('<path d="M3 8.5l9-4.5 9 4.5-9 4.5-9-4.5z"/><path d="M3 13l9 4.5 9-4.5"/><circle cx="12" cy="8.5" r="1.6"/>'),
+  condition: I('<path d="M12 3l7.5 3.4v5.1c0 4.4-3.1 8.1-7.5 9.5-4.4-1.4-7.5-5.1-7.5-9.5V6.4L12 3z"/><path d="M9 12l2.2 2.2L15.5 10"/>'),
+  epoch: I('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3 1.8"/>'),
+};
+
+// --- chart primitives -------------------------------------------------------
+// Hand-written SVG. There is no chart library in this project and these are three shapes; adding
+// one to draw a ring and some rectangles would be the heaviest dependency in the app.
+
+/// A progress ring. `value` is 0..1, and the gap at the end keeps the cap off its own tail.
+function ring(value, tint, centre, under) {
+  const R = 42;
+  const C = 2 * Math.PI * R;
+  const on = Math.max(0, Math.min(1, value)) * C;
+  return `<svg class="st-ring" viewBox="0 0 110 110" role="img" aria-label="${percent(value)}">
+    <circle cx="55" cy="55" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="11" />
+    <circle cx="55" cy="55" r="${R}" fill="none" stroke="${tint}" stroke-width="11" stroke-linecap="round"
+      stroke-dasharray="${on.toFixed(1)} ${(C - on).toFixed(1)}" transform="rotate(-90 55 55)" />
+    <text class="st-ring__v" x="55" y="52" text-anchor="middle">${centre}</text>
+    <text class="st-ring__u" x="55" y="68" text-anchor="middle">${under}</text>
+  </svg>`;
+}
+
+/// One row of a horizontal bar chart: a label, a track, and the figure at the end.
+const barRow = (label, value, share, tint, lead = '') => `
+  <div class="st-bar">
+    ${lead}
+    <div class="st-bar__text"><span>${label}</span><b>${value}</b></div>
+    <div class="st-bar__track"><i style="width:${(share * 100).toFixed(1)}%;background:${tint}"></i></div>
+    <div class="st-bar__pct" style="color:${tint}">${percent(share)}</div>
+  </div>`;
+
+/// A column chart. Values are drawn against the largest of them, so a small series still fills
+/// the box rather than hugging the floor of it.
+function columns(items) {
+  const top = Math.max(...items.map((i) => i.value), 1);
+  return `<div class="st-cols">${items.map((i) => `
+    <div class="st-col">
+      <b style="color:${i.tint}">${i.figure}</b>
+      <div class="st-col__bar"><i style="height:${Math.max(4, i.value / top * 100).toFixed(1)}%;background:${i.tint}"></i></div>
+      <span>${i.label}</span>
+    </div>`).join('')}</div>`;
+}
+
+/// The hero tiles across the top. Big figure, its own colour, an icon that is not decoration -
+/// it is how the eye finds the tile again on the second visit.
+const hero = (icon, label, value, note, tint) => `
+  <div class="st-hero" style="--tint:${tint}">
+    <span class="st-hero__ico">${icon}</span>
+    <span class="st-hero__label">${label}</span>
+    <b class="st-hero__v">${value}</b>
+    <small>${note}</small>
+  </div>`;
+
+const head = (icon, title, note = '') =>
+  `<h4><span class="st-h4__ico">${icon}</span>${title}${note ? `<em>${note}</em>` : ''}</h4>`;
 
 const MARKUP = `
 <div class="sheet statsheet" hidden>
@@ -26,39 +107,40 @@ const MARKUP = `
       <p class="statsheet__sub">Everything the office is doing, read off the floor rather than stored.</p>
     </header>
     <div class="statsheet__body">
-      <section class="statsheet__first">
-        <h4>The floor</h4>
-        <div class="tiles tiles--6 st-floor"></div>
+      <div class="st-heroes"></div>
+
+      <div class="st-split">
+        <section class="st-panel st-panel--cards">
+          ${head(ICONS.card, 'Mining power, by card', 'each card&rsquo;s share of the floor')}
+          <div class="st-cardlist"></div>
+        </section>
+        <section class="st-panel st-panel--floor">
+          ${head(ICONS.condition, 'The floor')}
+          <div class="st-rings"></div>
+        </section>
+      </div>
+
+      <section class="st-panel">
+        ${head(ICONS.tier, 'Desks, by tier', 'and what each one may be paid in')}
+        <div class="st-tiers"></div>
       </section>
-      <section>
-        <h4>Mining power, by card</h4>
-        <div class="tiles tiles--3 st-cards"></div>
-      </section>
-      <section>
-        <h4>Desks, by tier &mdash; what each one may be paid in</h4>
-        <div class="tiles tiles--5 st-tiers"></div>
-      </section>
-      <section>
-        <h4>Paid out</h4>
-        <div class="tiles tiles--4 st-paid"></div>
-      </section>
-      <section>
-        <h4>Volume through the sinks</h4>
-        <div class="tiles tiles--4 st-sinks"></div>
-      </section>
-      <section>
-        <h4>The reward pool</h4>
-        <div class="tiles tiles--4 st-emission"></div>
-        <p class="st-note"></p>
-      </section>
+
+      <div class="st-split">
+        <section class="st-panel">
+          ${head(ICONS.sink, 'Volume through the sinks', 'every token of it destroyed')}
+          <div class="st-sinks"></div>
+        </section>
+        <section class="st-panel">
+          ${head(ICONS.pool, 'The reward pool')}
+          <div class="st-pool"></div>
+        </section>
+      </div>
+
+      <p class="st-note"></p>
       <p class="card__note st-source"></p>
     </div>
   </div>
 </div>`;
-
-/// One tile: what it is, the figure, and the line that puts the figure in context.
-const tile = (label, value, note = '') =>
-  `<div class="tile"><span>${label}</span><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
 
 export function createStats() {
   const wrap = el(MARKUP);
@@ -77,56 +159,85 @@ export function createStats() {
     if (wrap.hidden) return;
     const s = stats(roster.map((a) => a.profile).filter(Boolean), elapsed);
 
-    fill('.st-floor', [
-      tile('Agents seated', `${s.agents} / ${s.seats}`, `${percent(s.agents / SEATS)} of the floor`),
-      tile('Network', hashrate(s.network), 'every desk, worn as it stands'),
-      tile('Average condition', s.agents ? percent(s.condition) : '—', 'below 100% is output nobody is paid'),
-      tile('Epoch', money(Math.floor(protocol.epoch)), 'one a day since launch'),
-      tile('Paid this epoch', usd(dropUsd()), 'in real assets, not in tokens'),
-      tile('Supply burned', `${compact(protocol.burned)} $${TOKEN}`, 'and none was ever minted'),
+    fill('.st-heroes', [
+      hero(ICONS.network, 'Network', hashrate(s.network), 'every desk, worn as it stands', '#7ad6ff'),
+      hero(ICONS.agents, 'Agents seated', `${s.agents}<small class="st-of">/ ${s.seats}</small>`,
+        `${percent(s.agents / SEATS)} of the floor`, '#a78bfa'),
+      hero(ICONS.paid, 'Paid this epoch', usd(dropUsd()), 'in real assets, not in tokens', '#4ef0a0'),
+      hero(ICONS.burn, 'Supply burned', `${compact(protocol.burned)}<small class="st-of">$${TOKEN}</small>`,
+        'and none was ever minted', '#ff6b35'),
     ].join(''));
 
     // Share of the floor's power, not of the headcount: one Arbiter desk is worth two Ledgers, and
-    // a count alone would hide exactly that.
-    fill('.st-cards', s.byCard.map((c) => tile(
-      c.name,
-      hashrate(c.power),
-      `${c.count} desk${c.count === 1 ? '' : 's'} · ${s.network ? percent(c.power / s.network) : '0%'} of power`,
-    )).join(''));
+    // a count alone would hide exactly that. The card is pictured because this is the one table
+    // where the object and the number are the same decision.
+    fill('.st-cardlist', s.byCard.map((c, i) => {
+      const spec = CARDS[i];
+      const tint = cardTint(spec);
+      return barRow(
+        `${c.name} <em>${c.count} desk${c.count === 1 ? '' : 's'}</em>`,
+        hashrate(c.power),
+        s.network ? c.power / s.network : 0,
+        tint,
+        `<img class="st-gpu" src="/gpu/${spec.id}.png" alt="" loading="lazy" decoding="async" />`,
+      );
+    }).join(''));
 
-    fill('.st-tiers', s.byTier.map((t) => tile(
-      `L${t.level} · ${t.name}`,
-      `${t.count}`,
-      `${s.agents ? percent(t.count / s.agents) : '0%'} of the floor`,
-    )).join(''));
+    fill('.st-rings', [
+      ring(s.agents / SEATS, '#a78bfa', `${s.agents}`, `of ${s.seats} seats`),
+      ring(s.agents ? s.condition : 0, '#4ef0a0', s.agents ? percent(s.condition) : '—', 'condition'),
+    ].join('') + `
+      <div class="st-ringnote">
+        <p><b style="color:#a78bfa">Seats</b> fill once and free only when a holder sells below the threshold.</p>
+        <p><b style="color:#4ef0a0">Condition</b> falls from the moment a desk is refurbished and stops at
+        ${percent(CONDITION_FLOOR)}. Anything below 100% is output nobody is paid.</p>
+        <p class="st-epoch">${ICONS.epoch}<span>Epoch ${money(Math.floor(protocol.epoch))} &middot; one a day since launch</span></p>
+      </div>`);
 
-    fill('.st-paid', [
-      tile('Paid to date', usd(s.claimed), 'in assets, across every desk'),
-      tile('Owed right now', usd(s.unclaimed), 'earned, not yet pulled'),
-      tile('Stock dropped', usd(protocol.stockPaid), 'tokenised equities, at cost'),
-      tile('Stock pool on hand', usd(protocol.stockPool), 'what the next drops come out of'),
-    ].join(''));
+    // Every level above the first holds exactly one more asset, so the row shows what it buys as
+    // well as how many desks took it - a level that unlocks nothing is visible as an empty slot.
+    fill('.st-tiers', s.byTier.map((t) => {
+      const assets = TIER_ASSETS.slice(0, t.level).flat();
+      const chips = assets.map((a, i) => {
+        const real = a.length <= 5;
+        return `<span class="st-chip${real ? ' is-real' : ''}" style="${real ? `--c:${TIER_TINT[i]}` : ''}">${real ? a : '&mdash;'}</span>`;
+      }).join('');
+      return barRow(
+        `L${t.level} &middot; ${t.name}`,
+        `${t.count} desk${t.count === 1 ? '' : 's'}`,
+        s.agents ? t.count / s.agents : 0,
+        TIER_TINT[t.level - 1],
+        `<div class="st-bar__chips">${chips}</div>`,
+      );
+    }).join(''));
 
     const volume = totalSpent();
     const sinks = Object.entries(protocol.spent).sort((a, b) => b[1] - a[1]);
-    fill('.st-sinks', [
-      tile('All time', `${compact(volume)} $${TOKEN}`, 'every token of it destroyed'),
-      ...sinks.map(([kind, amount]) => tile(
-        SINK_NAMES[kind] ?? kind,
-        `${compact(amount)} $${TOKEN}`,
-        `${volume ? percent(amount / volume) : '0%'} of volume`,
-      )),
-    ].join(''));
+    fill('.st-sinks', columns(sinks.map(([kind, amount]) => ({
+      label: SINK_NAMES[kind] ?? kind,
+      figure: `${compact(amount)}`,
+      value: amount,
+      tint: SINK_TINT[kind] ?? '#8b96a8',
+    }))) + `<p class="st-sinktotal"><b>${compact(volume)} $${TOKEN}</b> all time, every token of it destroyed</p>`);
 
-    fill('.st-emission', [
-      tile('This epoch', usd(dropUsd()), 'shared across the floor, in real assets'),
-      tile('Pool on hand', usd(protocol.stockPool), 'USDC and stock, waiting to drop'),
-      tile('Topped up', `${usd(POOL_PER_WEEK)} / wk`, 'by hand, in USDC'),
-      tile('Burned to date', `${compact(protocol.burned)} $${TOKEN}`, 'every fee ever paid, destroyed'),
-    ].join(''));
+    // The pool is drawn at a fixed share a day and refilled at a fixed rate, so it does not run
+    // out - it settles. Saying where it settles is more use than any balance on any one day.
+    // Figures, not bars. Three of these four are not a share of anything - a track drawn for them
+    // would sit at 100% every time it was looked at, which is a chart that cannot say no.
+    const full = Math.min(1, protocol.stockPool / POOL_STEADY_STATE);
+    const mini = (label, value, note, tint) =>
+      `<div class="st-mini"><span>${label}</span><b style="color:${tint}">${value}</b><small>${note}</small></div>`;
+    fill('.st-pool', `
+      <div class="st-poolrow">
+        ${ring(full, '#ffc96b', usd(protocol.stockPool).replace('.00', ''), 'on hand')}
+        <div class="st-poolgrid">
+          ${mini('Settles at', usd(POOL_STEADY_STATE).replace('.00', ''), `${percent(full)} of the way there`, '#ffc96b')}
+          ${mini('Topped up', `${usd(POOL_PER_WEEK).replace('.00', '')}`, 'a week, by hand', '#4ef0a0')}
+          ${mini('Paid to date', usd(s.claimed), 'in assets, across every desk', '#7ad6ff')}
+          ${mini('Owed right now', usd(s.unclaimed), 'earned, not yet pulled', '#a78bfa')}
+        </div>
+      </div>`);
 
-    // The pool is drained at a fixed 5% a day and refilled at a fixed rate, so it does not run out -
-    // it settles. Saying where it settles is more use than any balance on any one day.
     $('.st-note').textContent = `The office emits nothing. It holds no reward and cannot mint: `
       + `agents are paid out of this pool, and every $${TOKEN} spent on a desk is burned. `
       + `At ${usd(POOL_PER_WEEK)} a week the pool settles around ${usd(POOL_STEADY_STATE)} `

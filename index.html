@@ -579,38 +579,126 @@
     .gpu__note { margin: 10px 0 0; font-size: 11px; line-height: 1.55; color: var(--muted); }
 
     /* --- the floor, in numbers ------------------------------------------------ */
-    /* Wide, because the whole sheet is tiles read against each other. A bar spends a full row
-       saying one thing; six tiles in that row say six. */
-    .statsheet__box { width: min(1160px, 100%); max-height: min(calc(100vh - 48px), 880px); }
-    .statsheet__head { padding: 20px 24px 15px; border-bottom: 1px solid var(--line); }
-    .statsheet__head h2 { margin: 0; font: 600 20px var(--font-display); letter-spacing: -.01em; }
-    .statsheet__sub { margin: 5px 0 0; font-size: 12.5px; color: var(--muted); }
+    /* The one dark screen in a cream app, and deliberately so: it covers the office completely,
+       it is where the game talks about itself in aggregate, and the three things it exists to show
+       off - the cards, the agents, the colour coding - all die against paper. Every accent is
+       passed in from src/stats.js, taken from the object it describes. */
+    .statsheet {
+      --st-panel: #161b22; --st-line: rgba(255,255,255,.085);
+      --st-text: #e8edf4; --st-dim: rgba(232,237,244,.5);
+    }
+    .statsheet__box {
+      width: min(1240px, 100%); max-height: min(calc(100vh - 48px), 900px);
+      background: radial-gradient(120% 90% at 50% -20%, #1b2330, #0e1116 62%) !important;
+      border-color: rgba(255,255,255,.1) !important; color: var(--st-text);
+    }
+    .statsheet__head { padding: 20px 24px 16px; border-bottom: 1px solid var(--st-line); }
+    .statsheet__head h2 { margin: 0; font: 600 21px var(--font-display); letter-spacing: -.01em; color: #fff; }
+    .statsheet__sub { margin: 5px 0 0; font-size: 12.5px; color: var(--st-dim); }
+    .statsheet .sheet__close { color: var(--st-dim); }
+    .statsheet .sheet__close:hover { color: #fff; }
     /* min-height:0 is what lets this scroll instead of stretching the box past the viewport. */
-    .statsheet__body { min-height: 0; padding: 4px 24px 24px; overflow-y: auto; }
-    .statsheet__body section { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
-    .statsheet__first { border-top: 0 !important; padding-top: 0 !important; margin-top: 18px; }
+    .statsheet__body { min-height: 0; padding: 18px 24px 24px; overflow-y: auto; }
     .statsheet__body h4 {
-      margin: 0 0 11px; font: 600 10px var(--font-display); letter-spacing: .1em;
-      text-transform: uppercase; color: var(--muted);
+      display: flex; align-items: center; gap: 8px; margin: 0 0 13px;
+      font: 600 10.5px var(--font-display); letter-spacing: .11em;
+      text-transform: uppercase; color: var(--st-text);
     }
+    .statsheet__body h4 em {
+      font: 400 10px var(--font-mono); letter-spacing: 0; text-transform: none; color: var(--st-dim);
+    }
+    .st-h4__ico { display: grid; place-items: center; width: 17px; height: 17px; color: var(--st-dim); }
+    .st-h4__ico svg { width: 17px; height: 17px; }
 
-    .tiles { display: grid; gap: 9px; }
-    .tiles--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .tiles--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .tiles--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-    .tiles--6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-    .tile {
-      display: flex; flex-direction: column; gap: 3px; min-width: 0;
-      padding: 11px 13px 12px; border-radius: var(--r-md);
-      background: rgba(20, 20, 20, .04); border: 1px solid var(--line);
+    .st-panel {
+      padding: 16px 17px 17px; border-radius: var(--r-lg);
+      background: var(--st-panel); border: 1px solid var(--st-line);
     }
-    .tile span { font: 600 9.5px var(--font-display); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
-    .tile b { font: 600 18px var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-    .tile small { font: 400 10px var(--font-mono); line-height: 1.45; color: var(--muted); }
-    .st-note { margin: 12px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
-    /* Six across needs roughly 170px a tile before the figures start wrapping mid-number. */
+    .st-split { display: grid; grid-template-columns: 1.3fr 1fr; gap: 12px; margin-top: 12px; }
+    .st-split > * { margin-top: 0; }
+    .statsheet__body > section { margin-top: 12px; }
+
+    /* The four figures the sheet is about, each with its own colour and a glow behind it so the
+       row reads as four lit panels rather than four boxes. */
+    .st-heroes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .st-hero {
+      position: relative; overflow: hidden; min-width: 0;
+      padding: 15px 16px 16px; border-radius: var(--r-lg);
+      background:
+        radial-gradient(130% 100% at 100% 0, color-mix(in srgb, var(--tint) 16%, transparent), transparent 62%),
+        var(--st-panel);
+      border: 1px solid color-mix(in srgb, var(--tint) 24%, var(--st-line));
+    }
+    .st-hero__ico {
+      display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 11px;
+      border-radius: 9px; color: var(--tint);
+      background: color-mix(in srgb, var(--tint) 15%, transparent);
+    }
+    .st-hero__ico svg { width: 18px; height: 18px; }
+    .st-hero__label {
+      display: block; font: 600 9.5px var(--font-display); letter-spacing: .1em;
+      text-transform: uppercase; color: var(--st-dim);
+    }
+    .st-hero__v {
+      display: block; margin-top: 4px; font: 700 27px var(--font-display);
+      font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--tint);
+    }
+    /* Direct child only. As `.st-hero small` this also caught the unit riding inside the figure,
+       and "24 / 200" came out as "24" with "/ 200" on the line below it. */
+    .st-hero > small { display: block; margin-top: 5px; font: 400 10.5px var(--font-mono); line-height: 1.5; color: var(--st-dim); }
+    .st-of { margin-left: 5px; white-space: nowrap; font: 500 12px var(--font-mono); color: var(--st-dim); }
+
+    /* One bar row. Flex rather than a grid, because the lead cell is a card render here, five
+       asset chips there, and nothing at all in the pool list. */
+    .st-bar { display: flex; align-items: center; gap: 13px; padding: 9px 0; border-bottom: 1px solid var(--st-line); }
+    .st-bar:last-child { border-bottom: 0; padding-bottom: 0; }
+    .st-cardlist .st-bar { padding: 7px 0; }
+    .st-gpu { width: 76px; height: auto; flex: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
+    .st-bar__text { flex: none; width: 184px; min-width: 0; }
+    .st-bar__text span { display: block; font: 600 12px var(--font-display); color: var(--st-text); }
+    .st-bar__text span em { font: 400 10px var(--font-mono); font-style: normal; color: var(--st-dim); }
+    .st-bar__text b { display: block; margin-top: 2px; font: 500 11px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--st-dim); }
+    .st-bar__track { flex: 1; min-width: 40px; height: 9px; border-radius: 99px; background: rgba(255,255,255,.07); overflow: hidden; }
+    .st-bar__track i { display: block; height: 100%; border-radius: 99px; transition: width .4s ease; }
+    .st-bar__pct { flex: none; width: 60px; text-align: right; font: 600 12px var(--font-display); font-variant-numeric: tabular-nums; }
+    .st-bar__chips { display: flex; flex-wrap: wrap; gap: 4px; flex: none; width: 168px; }
+    .st-chip {
+      padding: 3px 7px; border-radius: 5px; font: 600 9px var(--font-mono); letter-spacing: .04em;
+      background: rgba(255,255,255,.05); color: rgba(232,237,244,.3);
+    }
+    .st-chip.is-real { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+
+    .st-rings { display: grid; grid-template-columns: auto auto; gap: 10px 16px; justify-content: start; align-items: start; }
+    .st-ring { width: 108px; height: 108px; }
+    .st-ring__v { font: 700 19px var(--font-display); fill: var(--st-text); }
+    .st-ring__u { font: 400 8px var(--font-mono); fill: var(--st-dim); letter-spacing: .04em; }
+    .st-ringnote { grid-column: 1 / -1; }
+    .st-ringnote p { margin: 0 0 7px; font-size: 11px; line-height: 1.55; color: var(--st-dim); }
+    .st-epoch { display: flex; align-items: center; gap: 7px; margin-top: 10px !important; padding-top: 10px; border-top: 1px solid var(--st-line); }
+    .st-epoch svg { width: 15px; height: 15px; flex: none; }
+
+    /* A column chart for the sinks: three bars that only mean anything against each other. */
+    .st-cols { display: flex; align-items: flex-end; gap: 14px; height: 138px; }
+    .st-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; height: 100%; min-width: 0; }
+    .st-col b { font: 700 15px var(--font-display); font-variant-numeric: tabular-nums; }
+    .st-col__bar { flex: 1; width: 100%; display: flex; align-items: flex-end; border-radius: 7px 7px 0 0; background: rgba(255,255,255,.04); }
+    .st-col__bar i { display: block; width: 100%; border-radius: 7px 7px 0 0; transition: height .45s ease; }
+    .st-col span { font: 500 9.5px var(--font-mono); color: var(--st-dim); text-align: center; line-height: 1.3; }
+    .st-sinktotal { margin: 13px 0 0; padding-top: 11px; border-top: 1px solid var(--st-line); font: 400 11px var(--font-mono); color: var(--st-dim); }
+    .st-sinktotal b { color: #ff6b35; font-family: var(--font-display); font-size: 13px; }
+
+    .st-poolrow { display: flex; align-items: center; gap: 20px; }
+    .st-poolgrid { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+    .st-mini span { display: block; font: 600 9px var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--st-dim); }
+    .st-mini b { display: block; margin-top: 3px; font: 700 17px var(--font-display); font-variant-numeric: tabular-nums; }
+    .st-mini small { display: block; margin-top: 2px; font: 400 9.5px var(--font-mono); color: var(--st-dim); }
+
+    .st-note { margin: 14px 0 0; font-size: 12px; line-height: 1.65; color: var(--st-dim); }
+    .statsheet .st-source { color: rgba(232,237,244,.34); }
+
     @media (max-width: 1080px) {
-      .tiles--5, .tiles--6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .st-heroes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .st-split { grid-template-columns: minmax(0, 1fr); }
     }
 
     @media (max-width: 700px) {
@@ -619,11 +707,23 @@
       .menu-btn span { display: none; }                   /* the label is the first thing to go */
       .menu-btn { padding: 0 9px; }
       .statsheet__head { padding: 16px 16px 12px; }
-      .statsheet__body { padding: 4px 16px calc(20px + env(safe-area-inset-bottom)); }
+      .statsheet__body { padding: 14px 14px calc(20px + env(safe-area-inset-bottom)); }
       .statsheet__box { max-height: 92vh; }
-      .tiles { gap: 7px; }
-      .tiles--3, .tiles--4, .tiles--5, .tiles--6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .tile b { font-size: 16px; }
+      .st-heroes { gap: 8px; }
+      .st-hero { padding: 12px 13px 13px; }
+      .st-hero__v { font-size: 21px; }
+      .st-panel { padding: 13px 13px 14px; }
+      /* The card render and the asset chips are the first things to go: a bar that has lost its
+         track says nothing, and these two are both captioned by the row beside them anyway. */
+      .st-gpu, .st-bar__chips { display: none; }
+      .st-bar { gap: 9px; }
+      .st-bar__text { width: 128px; }
+      .st-bar__pct { width: 48px; font-size: 11px; }
+      .st-poolrow { flex-direction: column; align-items: stretch; gap: 12px; }
+      .st-rings { justify-content: space-around; }
+      /* The note belongs under the heading here, not wedged beside a title that has itself wrapped. */
+      .statsheet__body h4 { flex-wrap: wrap; }
+      .statsheet__body h4 em { width: 100%; margin-left: 25px; }
       .hud { top: 10px; left: 10px; right: 10px; }
       .hud__bar { grid-template-columns: auto auto; justify-content: space-between; gap: 10px; }
       .hud__stats { display: none; }
