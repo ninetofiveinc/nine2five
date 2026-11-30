@@ -3,15 +3,60 @@
 // Elysium is EVM, so a browser wallet is asked for an address the standard way, then asked to be
 // on the right chain: a signature sent to the wrong network is simply lost. A wallet is the only
 // way in - the floor is a list of holders, so there is nothing to show an address-less visitor.
-import { elysium } from './chain.js';
+//
+// `window.ethereum` is one slot that every installed extension writes to, and the last one to load
+// wins. On a machine with both Phantom and MetaMask the page reaches whichever got there first and
+// the person clicking has no say - which is the bug this module exists to not have. EIP-6963 is the
+// fix and it is two events: the page asks, wallets announce themselves, the page lists them. No
+// library; wagmi and the modal kits solve this, but they solve a hundred other things too.
+import { elysium, setSigner } from './chain.js';
 
 const KEY = 'nine2five.wallet';
 const CHAIN_HEX = `0x${elysium.id.toString(16)}`;   // 0x1863d
 
 export const short = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : '');
 
-const provider = () => (typeof window !== 'undefined' ? window.ethereum : null);
-export const hasWallet = () => Boolean(provider());
+// --- discovery --------------------------------------------------------------
+
+const found = new Map();            // rdns -> { info, provider }
+const watchers = new Set();
+let chosen = null;                  // the provider the person picked, once they have
+
+const pick = (rdns) => {
+  chosen = found.get(rdns)?.provider ?? null;
+  setSigner(chosen);                // so chain.js signs with the same wallet, not window.ethereum
+  return chosen;
+};
+
+/// Ask again. Harmless to repeat: announcements are de-duplicated by rdns.
+export const rescan = () => window.dispatchEvent(new Event('eip6963:requestProvider'));
+
+/// Call `fn` whenever a new wallet announces itself. Returns an unsubscribe.
+export function onWallets(fn) {
+  watchers.add(fn);
+  return () => watchers.delete(fn);
+}
+
+/// Everything installed, for the picker.
+///
+/// `name` and `icon` come from an extension, so they are untrusted: the caller escapes the name,
+/// and the icon is dropped unless it is a data: URI, which is what EIP-6963 requires anyway. An
+/// extension too old to announce has no name at all and appears as one generic entry.
+export function wallets() {
+  const list = [...found.values()].map(({ info }) => ({
+    rdns: info.rdns,
+    name: info.name || 'Wallet',
+    icon: /^data:image\//.test(info.icon ?? '') ? info.icon : '',
+  }));
+  if (!list.length && typeof window !== 'undefined' && window.ethereum) {
+    list.push({ rdns: '', name: 'Browser wallet', icon: '' });
+  }
+  return list;
+}
+
+// --- the session ------------------------------------------------------------
+
+const provider = () => chosen ?? (typeof window !== 'undefined' ? window.ethereum : null);
 
 const remember = (session) => {
   try { localStorage.setItem(KEY, JSON.stringify(session)); } catch { /* private mode */ }
@@ -23,6 +68,8 @@ export const remembered = () => {
 };
 
 export function forget() {
+  chosen = null;
+  setSigner(null);
   try { localStorage.removeItem(KEY); } catch { /* private mode */ }
 }
 
@@ -51,21 +98,35 @@ export async function ensureChain() {
   }
 }
 
-export async function connect() {
-  const eth = provider();
+/// `rdns` names which installed wallet to use, from `wallets()`. Empty means the lone injected
+/// provider, for an extension that does not announce.
+export async function connect(rdns) {
+  const eth = (rdns && pick(rdns)) || provider();
   if (!eth) throw new Error('no-wallet');
+  chosen = eth;
+  setSigner(eth);
   const accounts = await eth.request({ method: 'eth_requestAccounts' });
   const address = accounts?.[0];
   if (!address) throw new Error('no-account');
   await ensureChain();
-  return remember({ address, kind: 'wallet' });
+  return remember({ address, kind: 'wallet', rdns: rdns || null });
 }
 
-// If the person switches accounts in their wallet, the page should not keep showing the old one.
-export function onAccountChange(fn) {
-  provider()?.on?.('accountsChanged', (accounts) => fn(accounts?.[0] ?? null));
-}
+// --- wiring -----------------------------------------------------------------
+// Last, not beside the Map it fills. The initial request below is answered synchronously by every
+// wallet already loaded, so the handler runs during this module's own evaluation - and anything it
+// touches that is declared further down the file is still in its temporal dead zone. That is not a
+// hypothetical: `remembered` was below, and it threw on the first announcement of every page load.
 
-export function onChainChange(fn) {
-  provider()?.on?.('chainChanged', (id) => fn(id === CHAIN_HEX));
+if (typeof window !== 'undefined') {
+  window.addEventListener('eip6963:announceProvider', (e) => {
+    const { info, provider } = e.detail ?? {};
+    if (!info?.rdns || !provider || found.has(info.rdns)) return;
+    found.set(info.rdns, { info, provider });
+    // A wallet can announce after the page has already restored a session. Re-attach, or the next
+    // signature goes to whatever owns window.ethereum - the whole bug again, one reload later.
+    if (!chosen && remembered()?.rdns === info.rdns) pick(info.rdns);
+    for (const fn of watchers) fn();
+  });
+  rescan();
 }

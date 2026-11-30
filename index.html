@@ -291,6 +291,20 @@
     .gate__need { margin: 0 0 20px; font-size: 12px; line-height: 1.65; color: var(--muted); }
     .gate__need b { color: var(--accent); font-family: var(--font-display); }
     .gate__connectBox .btn { width: 100%; }
+    /* One row per installed wallet. Two extensions is the common case, not the odd one, so these
+       are list rows rather than calls to action: a stack of solid accent buttons has no hierarchy
+       and asks the person to choose between three equally loud things. */
+    .gate__wallets { display: grid; gap: 7px; }
+    .gate__walletBtn {
+      display: flex; align-items: center; gap: 10px; padding: 11px 13px; text-align: left;
+    }
+    .gate__walletBtn img { width: 20px; height: 20px; border-radius: 5px; flex: none; }
+    /* Keeps the names in a column when only some wallets ship an icon. */
+    .gate__walletBtn:not(:has(img))::before {
+      content: ''; width: 20px; height: 20px; flex: none; border-radius: 5px;
+      background: rgba(20, 20, 20, .07);
+    }
+    .gate__none { margin: 0; font-size: 12px; line-height: 1.65; color: var(--muted); }
     .gate__who { margin: 0 0 14px; font: 400 11px var(--font-mono); color: var(--muted); }
     .gate__held {
       margin: -6px 0 14px; padding: 8px 10px; border-radius: var(--r-sm);

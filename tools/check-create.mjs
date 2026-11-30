@@ -24,19 +24,72 @@ const fakeWallet = `window.ethereum = {
 
 // --- no wallet at all -------------------------------------------------------
 // Its own context, deliberately without the stub: the one thing that must still work for a visitor
-// with no wallet is being told so, rather than a button that does nothing.
+// with no wallet is being told so. They are now told before clicking rather than after, because
+// the gate lists the wallets it found and an empty list says so in place of a button.
 {
   const bare = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   bare.setDefaultTimeout(150000);
   const p = await bare.newPage();
   await p.goto('http://localhost:5174/?fresh=1&people=12&dbg=1');
   await p.waitForSelector('.gate:not([hidden])', { timeout: 30000 });
-  await p.click('.gate__connectBtn');
   await p.waitForTimeout(500);
-  if (await p.locator('.gate__err').isHidden()) problems.push('no message when there is no wallet to connect');
+  if (await p.locator('.gate__none').isHidden()) problems.push('no message when there is no wallet to connect');
+  if (await p.locator('.gate__walletBtn').count()) problems.push('offered a wallet button with no wallet installed');
   if (await p.locator('.gate__cols').isVisible()) problems.push('character step opened without a wallet');
-  out.noWallet = (await p.textContent('.gate__err')).trim();
+  out.noWallet = (await p.textContent('.gate__none')).trim();
   await bare.close();
+}
+
+// --- two wallets installed --------------------------------------------------
+// The case this gate exists for. window.ethereum holds the *wrong* wallet, the way it does when a
+// second extension loads after the first and overwrites the slot; both announce themselves over
+// EIP-6963; the page must sign with the one that was clicked, not the one in the slot.
+{
+  const HIJACKER = '0xbad0000000000000000000000000000000000bad';
+  const PICKED = '0x9250000000000000000000000000000000000925';
+  const two = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  two.setDefaultTimeout(150000);
+  await two.addInitScript(`
+    const mk = (address) => ({
+      request: async ({ method }) => {
+        if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [address];
+        if (method === 'eth_chainId') return '0x1863d';
+        return null;
+      },
+      on: () => {},
+    });
+    const squatter = mk('${HIJACKER}'), picked = mk('${PICKED}');
+    window.ethereum = squatter;                       // the slot holds the wrong one, as in life
+    const announce = () => {
+      for (const [rdns, name, provider] of [
+        ['app.squatter', 'Squatter Wallet', squatter],
+        ['io.metamask', 'MetaMask', picked],
+      ]) {
+        window.dispatchEvent(new CustomEvent('eip6963:announceProvider', {
+          detail: Object.freeze({ info: { uuid: rdns, name, icon: '', rdns }, provider }),
+        }));
+      }
+    };
+    window.addEventListener('eip6963:requestProvider', announce);
+    announce();
+  `);
+  const p = await two.newPage();
+  p.on('pageerror', (e) => problems.push(`two-wallet pageerror: ${e.message}`));
+  await p.goto('http://localhost:5174/?fresh=1&people=12&dbg=1');
+  await p.waitForSelector('.gate:not([hidden])', { timeout: 30000 });
+  await p.waitForTimeout(600);
+
+  const names = await p.locator('.gate__walletBtn').allTextContents();
+  out.walletsOffered = names.map((n) => n.trim());
+  if (names.length !== 2) problems.push(`expected 2 wallet buttons, got ${names.length}`);
+
+  await p.click('.gate__walletBtn[data-rdns="io.metamask"]');
+  await p.waitForSelector('.gate__cols:not([hidden])', { timeout: 15000 });
+  const who = (await p.textContent('.gate__who')).trim();
+  out.pickedWallet = who;
+  // short() renders 0x9250â€¦0925; the squatter would render 0xbad0â€¦0bad.
+  if (!who.includes('0x9250')) problems.push(`clicked MetaMask but connected as ${who}`);
+  await two.close();
 }
 
 // One context throughout: a new page per context would start with empty storage, and the point of the
@@ -69,7 +122,7 @@ if (await page.locator('.hud').isVisible()) problems.push('office chrome showed 
 // Step one is the wallet, and it is the only way in.
 if (await page.locator('.gate__connect').isHidden()) problems.push('connect step did not show first');
 if (await page.locator('.gate__cols').isVisible()) problems.push('character step showed before connecting');
-await page.click('.gate__connectBtn');
+await page.click('.gate__walletBtn');
 await page.waitForSelector('.gate__cols:not([hidden])', { timeout: 15000 });
 out.connected = (await page.textContent('.gate__who')).trim();
 await page.waitForTimeout(900);
@@ -151,7 +204,7 @@ page.on('pageerror', (e) => problems.push(`phone pageerror: ${e.message}`));
 await page.goto('http://localhost:5174/?people=12&dbg=1');
 await page.waitForSelector('.gate:not([hidden])', { timeout: 30000 });
 await page.waitForTimeout(800);
-await page.click('.gate__connectBtn');                     // the preview only exists past the connect step
+await page.click('.gate__walletBtn');                     // the preview only exists past the connect step
 await page.waitForSelector('.gate__cols:not([hidden])', { timeout: 15000 });
 await page.waitForTimeout(1200);
 const fits = await page.evaluate(() => {

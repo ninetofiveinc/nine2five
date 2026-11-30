@@ -238,8 +238,16 @@ export const readRefurbishCost = (account) => read('refurbishCost', [account]);
 // --- writes -----------------------------------------------------------------
 // Every one of these asks the wallet to sign. None of them moves $925 out of the holder's control
 // except the upgrade and refurbish fees, which are the two sinks.
+
+// The wallet the person actually picked, handed over by wallet.js once they connect. Deliberately
+// not window.ethereum: with two extensions installed that slot holds whichever loaded last, so
+// reading it here would sign with a different wallet than the one that was chosen. Falls back to
+// it only when nothing has been picked.
+let signer = null;
+export const setSigner = (p) => { signer = p; };
+
 const wallet = (account) =>
-  createWalletClient({ chain: elysium, transport: custom(window.ethereum), account });
+  createWalletClient({ chain: elysium, transport: custom(signer ?? window.ethereum), account });
 
 async function send(account, functionName, args = []) {
   const client = wallet(account);
