@@ -76,7 +76,10 @@ await page.click('.tab-btn[data-pane="assets"]');
 await page.waitForTimeout(400);
 const rows = await page.locator('.holdings li').count();
 const portfolio = await num('.card__portfolio');
-if (rows < 3) problems.push(`expected at least 3 holdings, got ${rows}`);
+// Two is the whole catalogue on Elysium - USDC at tier 1, HYPE at tier 2 - so a level-4 desk lists
+// two and cannot list more until tiers 3 to 5 are filled through setAsset. This was 3, written when
+// the floor still paid tokenised equities, and could not pass after the catalogue was cut.
+if (rows < 2) problems.push(`expected at least 2 holdings, got ${rows}`);
 if (!(portfolio > 0)) problems.push(`portfolio value is ${portfolio}`);
 
 // 6. clicking empty floor closes the card

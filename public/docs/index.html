@@ -78,6 +78,134 @@
   }
   li.task.is-done::before { content: '\2713'; display: grid; place-items: center; font-size: 10px; border-color: var(--signal); color: var(--signal); }
 
+  .fig {
+    margin: 26px 0 28px; padding: 16px 16px 0; border: 1px solid var(--line); border-radius: 7px;
+    background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,0));
+  }
+  .fig img, .fig svg { display: block; width: 100%; height: auto; border-radius: 4px; }
+  .fig img { max-width: 560px; margin: 0 auto; }
+  .fig.is-wide img { max-width: 100%; }
+  .fig .scroll { margin: 0; }
+  .fig .scroll svg { min-width: 600px; }
+  figcaption {
+    margin: 0; padding: 13px 2px 15px; max-width: 74ch;
+    font-size: 12.5px; line-height: 1.6; color: var(--dim);
+  }
+  figcaption strong { color: var(--ink); font-weight: 500; }
+  .hint { display: none; }
+  @media (max-width: 760px) {
+    .hint {
+      display: block; margin-top: 7px; font-family: var(--mono); font-size: 10px;
+      letter-spacing: .06em; text-transform: uppercase; opacity: .65;
+    }
+  }
+  /* 1280, not 1100: .wrap tops out at 1180, so below 1180 + 2x46 the bleed pushes past the
+     viewport and the whole page scrolls sideways. */
+  @media (min-width: 1280px) { .fig.is-wide { margin-left: -46px; margin-right: -46px; } }
+
+
+  .f2l-h { font: 500 10px var(--mono); letter-spacing: .09em; fill: #141414; }
+  .f2l-sub, .f2l-note { font: 400 10px var(--mono); fill: rgba(20,20,20,.5); }
+  .f2l-name { font: 500 11px var(--sans); fill: #141414; }
+  .f2l-val { font: 400 10px var(--mono); fill: rgba(20,20,20,.5); }
+  .f2l-money { font: 500 13px var(--sans); fill: #141414; }
+  .f2l-tick { font: 500 9px var(--mono); letter-spacing: .04em; fill: #141414; }
+  .f2l-guide { stroke: #e0531f; stroke-width: 1; stroke-dasharray: 3 3; }
+  .f2l-guide-l { font: 400 9px var(--mono); letter-spacing: .07em; fill: #e0531f; }
+  .f2l-pip { fill: rgba(20,20,20,.14); }
+  .f2l-pip0, .f2l-pip1 { fill: #e0531f; }
+  .f2l-chip { opacity: .28; }
+  .f2l-chip0, .f2l-chip1 { opacity: 1; }
+  .f2l-tick.is-real { fill: #e0531f; }
+
+  .f2l-pip, .f2l-chip { animation: 10s linear infinite both; }
+  .f2l-pip0 { animation-name: f2l-on; }
+  .f2l-pip1 { animation-name: f2l-on; animation-delay: 2s; }
+  .f2l-pip2 { animation-name: f2l-on; animation-delay: 4s; }
+  .f2l-pip3 { animation-name: f2l-on; animation-delay: 6s; }
+  .f2l-pip4 { animation-name: f2l-on; animation-delay: 8s; }
+  .f2l-chip0 { animation-name: f2l-lit; }
+  .f2l-chip1 { animation-name: f2l-lit; animation-delay: 2s; }
+  .f2l-chip2 { animation-name: f2l-lit; animation-delay: 4s; }
+  .f2l-chip3 { animation-name: f2l-lit; animation-delay: 6s; }
+  .f2l-chip4 { animation-name: f2l-lit; animation-delay: 8s; }
+
+  @keyframes f2l-on  { 0%, 1% { fill: rgba(20,20,20,.14); } 2%, 100% { fill: #e0531f; } }
+  @keyframes f2l-lit { 0%, 1% { opacity: .28; } 2%, 100% { opacity: 1; } }
+
+  .fwc-grid { stroke: rgba(20,20,20,.14); }
+  .fwc-floor { stroke: rgba(20,20,20,.5); stroke-dasharray: 4 4; }
+  .fwc-floorl { font: 400 9px var(--mono); letter-spacing: .06em; fill: rgba(20,20,20,.5); }
+  .fwc-ax { font: 400 10px var(--mono); fill: rgba(20,20,20,.5); }
+  .fwc-key text { font: 400 10px var(--mono); fill: rgba(20,20,20,.5); }
+  .fwc-line { fill: none; stroke-width: 2; stroke-linejoin: round; animation: fwc-draw 4.5s ease-out both; }
+  .fwc-a { stroke: rgba(20,20,20,.5); animation-delay: .5s; }
+  .fwc-b { stroke: #ff9a3d; animation-delay: .25s; }
+  .fwc-c { stroke: #e0531f; }
+  @keyframes fwc-draw {
+    from { stroke-dasharray: 1200; stroke-dashoffset: 1200; }
+    to   { stroke-dasharray: 1200; stroke-dashoffset: 0; }
+  }
+
+  .fpr-ceil { stroke: #e0531f; stroke-dasharray: 4 4; }
+  .fpr-ceill { font: 400 10px var(--mono); letter-spacing: .04em; fill: #e0531f; }
+  .fpr-axis { stroke: rgba(20,20,20,.14); }
+  .fpr-ax { font: 400 10px var(--mono); fill: rgba(20,20,20,.5); }
+  .fpr-area { fill: #ffc96b; opacity: .3; animation: fpr-fade 3.6s ease-out both; }
+  .fpr-line { fill: none; stroke: #ff9a3d; stroke-width: 2.5; stroke-linejoin: round; animation: fpr-draw 3.2s ease-out both; }
+  .fpr-mark { stroke: rgba(20,20,20,.14); }
+  .fpr-dot { fill: #e0531f; animation: fpr-pop 3.2s ease-out both; }
+  .fpr-ml { font: 400 9px var(--mono); letter-spacing: .06em; fill: rgba(20,20,20,.5); }
+  .fpr-mv { font: 500 12px var(--sans); fill: #141414; }
+  @keyframes fpr-draw {
+    from { stroke-dasharray: 900; stroke-dashoffset: 900; }
+    to   { stroke-dasharray: 900; stroke-dashoffset: 0; }
+  }
+  @keyframes fpr-fade { 0%, 40% { opacity: 0; } to { opacity: .3; } }
+  @keyframes fpr-pop  { 0%, 80% { opacity: 0; } to { opacity: 1; } }
+
+  .fel-rail { stroke: rgba(20,20,20,.14); stroke-width: 2; }
+  .fel-wait { stroke: rgba(20,20,20,.5); stroke-width: 1; stroke-dasharray: 3 4; }
+  .fel-n { fill: var(--paper-lit); stroke: rgba(20,20,20,.5); stroke-width: 1.5; }
+  .fel-tag { font: 500 10px var(--mono); letter-spacing: .08em; fill: #141414; }
+  .fel-sub { font: 400 9px var(--mono); fill: rgba(20,20,20,.5); }
+  .fel-win { font: 400 9px var(--mono); letter-spacing: .06em; fill: rgba(20,20,20,.5); }
+  .fel-veto { fill: none; stroke: rgba(20,20,20,.14); stroke-dasharray: 2 3; }
+  .fel-vt { font: 400 9px var(--mono); fill: rgba(20,20,20,.5); }
+  .fel-foot { font: 400 10px var(--mono); fill: rgba(20,20,20,.5); }
+  .fel-pulse { fill: #e0531f; animation: fel-run 9s linear infinite; }
+  .fel-n { animation: fel-hit 9s linear infinite; }
+  .fel-n0 { animation-delay: 0s; }
+  .fel-n1 { animation-delay: 1.2s; }
+  .fel-n2 { animation-delay: 2.4s; }
+  .fel-n3 { animation-delay: 3.6s; }
+  /* LIVE is the one node that stays lit once reached, and green rather than ember - it is a state,
+     not a step. Its own keyframes, because an animation overrides a plain stroke declaration. */
+  .fel-n4 { stroke: #2fbd77; animation-name: fel-live; animation-delay: 7s; }
+  @keyframes fel-live {
+    0%, 4% { stroke: rgba(20,20,20,.5); }
+    6%, 100% { stroke: #2fbd77; }
+  }
+  @keyframes fel-run {
+    0%    { transform: translateX(0); }
+    13.3% { transform: translateX(135px); }
+    26.6% { transform: translateX(270px); }
+    40%   { transform: translateX(405px); }
+    77.7% { transform: translateX(540px); }
+    100%  { transform: translateX(540px); }
+  }
+  @keyframes fel-hit {
+    0%, 4% { stroke: rgba(20,20,20,.5); }
+    6%, 16% { stroke: #e0531f; }
+    22%, 100% { stroke: rgba(20,20,20,.5); }
+  }
+
+  /* Every drawing is already complete standing still - the animations only replay how it got
+     there - so switching them off loses nothing but the motion. */
+  @media (prefers-reduced-motion: reduce) {
+    .fig * { animation: none !important; }
+  }
+
   .foot { padding: 26px 20px 40px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
   .foot a { border: 0; }
   .foot a:hover { color: var(--ink); }
@@ -110,6 +238,7 @@
 <h1 id="nine2five-how-it-works">Nine2Five — how it works</h1>
 <p>An office on Elysium. Hold $925, take one of 200 desks, and your agent works the shift whether or not you are watching. It is paid in real assets — USDC and HYPE — out of a pool that is topped up by hand.</p>
 <p>The protocol mints nothing. Every $925 that passes through it is destroyed.</p>
+<figure class="fig is-wide"><img src="/office-plan.png" alt="The Nine2Five floor seen from directly above: desks, meeting rooms and walkways." loading="lazy" decoding="async" /><figcaption>The floor, from above. Two hundred desks, and an agent at each one that is taken.</figcaption></figure>
 <hr />
 <h2 id="1-the-one-paragraph-version">1. The one-paragraph version</h2>
 <p>Holding 1,000,000 $925 qualifies an address for a desk. A desk has a <strong>graphics card</strong>, which decides how fast it mines, and a <strong>level</strong>, which decides which assets it may be paid in. Each epoch — one day — the whole floor shares a pool of real assets, split by mining power. Desks wear out and have to be refurbished. Upgrading, fitting a card and refurbishing all cost $925, and all of it is burned.</p>
@@ -122,11 +251,76 @@
 <p><strong>Breadth is not zero-sum.</strong> A level-4 desk being paid in its own ticker takes nothing from the desk beside</p>
 <p>it. Levelling up buys a *different* reward, not a bigger slice of the same one.</p>
 <p>So a level-1 desk with the top card out-earns a level-5 desk with the stock card. That is not a bug; it is the whole point. <code>test_level_buys_breadth_not_power</code> pins it.</p>
+<figure class="fig is-wide"><div class="scroll"><svg viewBox="0 0 660 290" role="img" aria-labelledby="f2l-t">
+  <title id="f2l-t">Two levers: the card changes how much a desk is paid, the level changes only which assets it arrives as.</title>
+
+  <text class="f2l-h" x="0" y="16">LEVER 1 &#183; THE CARD</text>
+  <text class="f2l-sub" x="0" y="34">decides how much</text>
+
+  
+    <rect class="" x="16" y="138" width="54" height="52" rx="3" fill="rgba(20,20,20,.5)" />
+    <text class="f2l-name" x="43" y="206" text-anchor="middle">Ledger 4</text>
+    <text class="f2l-val" x="43" y="222" text-anchor="middle">1,000</text>
+    <text class="f2l-money" x="43" y="246" text-anchor="middle">$1.13</text>
+    <rect class="" x="92" y="114" width="54" height="76" rx="3" fill="#ff9a3d" />
+    <text class="f2l-name" x="119" y="206" text-anchor="middle">Quant 8X</text>
+    <text class="f2l-val" x="119" y="222" text-anchor="middle">1,450</text>
+    <text class="f2l-money" x="119" y="246" text-anchor="middle">$1.63</text>
+    <rect class="" x="168" y="80" width="54" height="110" rx="3" fill="#e0531f" />
+    <text class="f2l-name" x="195" y="206" text-anchor="middle">Arbiter 16 Pro</text>
+    <text class="f2l-val" x="195" y="222" text-anchor="middle">2,100</text>
+    <text class="f2l-money" x="195" y="246" text-anchor="middle">$2.37</text>
+  <text class="f2l-note" x="16" y="272">a day, at the worked floor of 20</text>
+
+  <line x1="296" y1="0" x2="296" y2="290" stroke="rgba(20,20,20,.14)" />
+
+  <text class="f2l-h" x="330" y="16">LEVER 2 &#183; THE LEVEL</text>
+  <text class="f2l-sub" x="330" y="34">decides what it arrives as</text>
+
+  <line class="f2l-guide" x1="330" y1="114" x2="484" y2="114" />
+  <text class="f2l-guide-l" x="330" y="106">never moves</text>
+  
+    <rect class="" x="396" y="114" width="54" height="76" rx="3" fill="#ff9a3d" />
+    <text class="f2l-name" x="423" y="206" text-anchor="middle">Quant 8X</text>
+    <text class="f2l-val" x="423" y="222" text-anchor="middle">1,450</text>
+    <text class="f2l-money" x="423" y="246" text-anchor="middle">$1.63</text>
+
+  <rect class="f2l-pip f2l-pip0" x="375" y="252" width="16" height="6" rx="3" /><rect class="f2l-pip f2l-pip1" x="397" y="252" width="16" height="6" rx="3" /><rect class="f2l-pip f2l-pip2" x="419" y="252" width="16" height="6" rx="3" /><rect class="f2l-pip f2l-pip3" x="441" y="252" width="16" height="6" rx="3" /><rect class="f2l-pip f2l-pip4" x="463" y="252" width="16" height="6" rx="3" />
+  <text class="f2l-note" x="375" y="274">one slot a level, 120 $925 a step</text>
+
+  
+    <g class="f2l-chip f2l-chip0">
+      <rect x="500" y="64" width="54" height="22" rx="4" fill="rgba(20,20,20,.07)" />
+      <text class="f2l-tick is-real" x="527" y="79" text-anchor="middle">USDC</text>
+      <text class="f2l-note" x="566" y="79">dev top-up</text>
+    </g>
+    <g class="f2l-chip f2l-chip1">
+      <rect x="500" y="94" width="54" height="22" rx="4" fill="rgba(20,20,20,.07)" />
+      <text class="f2l-tick is-real" x="527" y="109" text-anchor="middle">HYPE</text>
+      <text class="f2l-note" x="566" y="109">creator fee</text>
+    </g>
+    <g class="f2l-chip f2l-chip2">
+      <rect x="500" y="124" width="54" height="22" rx="4" fill="rgba(20,20,20,.07)" />
+      <text class="f2l-tick" x="527" y="139" text-anchor="middle">&#8212;</text>
+      <text class="f2l-note" x="566" y="139">no source yet</text>
+    </g>
+    <g class="f2l-chip f2l-chip3">
+      <rect x="500" y="154" width="54" height="22" rx="4" fill="rgba(20,20,20,.07)" />
+      <text class="f2l-tick" x="527" y="169" text-anchor="middle">&#8212;</text>
+      <text class="f2l-note" x="566" y="169">no source yet</text>
+    </g>
+    <g class="f2l-chip f2l-chip4">
+      <rect x="500" y="184" width="54" height="22" rx="4" fill="rgba(20,20,20,.07)" />
+      <text class="f2l-tick" x="527" y="199" text-anchor="middle">&#8212;</text>
+      <text class="f2l-note" x="566" y="199">new listings</text>
+    </g>
+</svg></div><figcaption>The card moves the bar. The level never does — it only adds tickers the same amount may arrive as.<span class="hint">drag sideways for the rest</span></figcaption></figure>
 <hr />
 <h2 id="3-the-numbers">3. The numbers</h2>
 <h3 id="cards">Cards</h3>
 <div class="scroll"><table><thead><tr><th>Card</th><th>Power</th><th>Wear / epoch</th><th>Cost</th><th>Upkeep</th></tr></thead><tbody><tr><td>Ledger 4</td><td>1,000</td><td>2.0%</td><td>issued with the desk</td><td>117 $925 every 33 days (~$9.95)</td></tr><tr><td>Quant 8X</td><td>1,450</td><td>2.4%</td><td>240 $925 (~$20)</td><td>170 $925 every 27 days (~$14.42)</td></tr><tr><td>Arbiter 16 Pro</td><td>2,100</td><td>3.94%</td><td>240 $925 (~$20)</td><td>246 $925 every 16 days (~$20.88)</td></tr></tbody></table></div>
 <p>Both paid cards cost the same deliberately: what separates them is upkeep, not price. The Arbiter's wear is set so that its *net* lands on the Quant's — see section 7.</p>
+<figure class="fig"><img src="/figures/ui-card.png" alt="The graphics card panel, with the Arbiter 16 Pro selected." loading="lazy" decoding="async" /><figcaption>Fitting a card. The three numbers that matter are rated speed, desk wear and what it costs to feed.</figcaption></figure>
 <h3 id="levels">Levels</h3>
 <p><strong>The ladder is laddered by funding source.</strong> Each source happens to arrive as a different asset, so</p>
 <p>the tier mechanism — which gates by asset — can express it without a single contract change.</p>
@@ -134,6 +328,7 @@
 <p>Each tier is cumulative, and every level above the first holds exactly one slot. An upgrade costs a flat 120 $925 and buys breadth rather than power, so a level that unlocks nothing is a purchase with no product.</p>
 <p>**What level 2 actually buys is the difference between being paid dollars and being paid an asset</p>
 <p>that can move.** A hot desk earns USDC. A single screen also earns HYPE — the gas token, and the thing the creator fee arrives as. That is a real product without needing an equity to exist.</p>
+<figure class="fig"><img src="/figures/ui-desk.png" alt="The desk panel at level 4, listing USDC, HYPE and two unlisted sources." loading="lazy" decoding="async" /><figcaption>A level-4 desk. Two of its four slots are real assets; the other two are reserved for sources that do not exist yet.</figcaption></figure>
 <p><strong>Levels 3 to 5 are still empty, and that is three of the four upgrade steps buying nothing.</strong> Those</p>
 <p>slots were written for tokenised equities. Equities are reachable — xStocks are wrapped as ERC-20 on HyperEVM and Elysium's ERC-20 gateway accepts standard HyperEVM ERC-20s permissionlessly — but none is registered yet, so they fill through <code>setAsset</code> later with no redeploy. See</p>
 <p><code>docs/MIGRATION-elysium.md</code> section 3.1.</p>
@@ -153,12 +348,48 @@ REFURB_RATE       0.18 $925 per point of power restored</code></pre>
 <pre><code>condition(t) = max(0.35, 1 − wear_card × (t − refurbishedAt) / EPOCH)
 power        = cardPower(card) × condition</code></pre>
 <p>Condition falls continuously from the moment a desk is refurbished, and stops at 35%. A desk left at the floor still mines — at just over a third of what it could.</p>
+<figure class="fig is-wide"><div class="scroll"><svg viewBox="0 0 660 272" role="img" aria-labelledby="fwc-t">
+  <title id="fwc-t">Desk condition falling from 100 per cent to the 35 per cent floor: the Ledger takes 33 epochs, the Quant 27, the Arbiter 16.</title>
+
+  <line class="fwc-grid" x1="60" y1="30.0" x2="610" y2="30.0" />
+    <text class="fwc-ax" x="52" y="33.5" text-anchor="end">100%</text>
+  <line class="fwc-grid" x1="60" y1="101.4" x2="610" y2="101.4" />
+    <text class="fwc-ax" x="52" y="104.9" text-anchor="end">75%</text>
+  <line class="fwc-grid" x1="60" y1="172.9" x2="610" y2="172.9" />
+    <text class="fwc-ax" x="52" y="176.4" text-anchor="end">50%</text>
+  <line class="fwc-floor" x1="60" y1="215.7" x2="610" y2="215.7" />
+  <text class="fwc-ax" x="52" y="219.2" text-anchor="end">35%</text>
+  <text class="fwc-floorl" x="614" y="219.2">floor</text>
+
+  <path class="fwc-line fwc-a" d="M 60.0,30.0 L 585.7,215.7 L 610.0,215.7" />
+  <path class="fwc-line fwc-b" d="M 60.0,30.0 L 498.1,215.7 L 610.0,215.7" />
+  <path class="fwc-line fwc-c" d="M 60.0,30.0 L 326.9,215.7 L 610.0,215.7" />
+
+  <text class="fwc-ax" x="60.0" y="248" text-anchor="middle">0</text>
+  <text class="fwc-ax" x="221.8" y="248" text-anchor="middle">10</text>
+  <text class="fwc-ax" x="383.5" y="248" text-anchor="middle">20</text>
+  <text class="fwc-ax" x="545.3" y="248" text-anchor="middle">30</text>
+  <text class="fwc-ax" x="60" y="266">epochs since refurbishment</text>
+
+  <g class="fwc-key">
+    
+    <rect x="335.0" y="26" width="10" height="2.5" rx="1.25" fill="#e0531f" />
+    <text x="349.6" y="31">Arbiter 16 Pro &#183; 3.94% &#183; floor at 16</text>
+    
+    <rect x="335.0" y="44" width="10" height="2.5" rx="1.25" fill="#ff9a3d" />
+    <text x="349.6" y="49">Quant 8X &#183; 2.4% &#183; floor at 27</text>
+    
+    <rect x="335.0" y="62" width="10" height="2.5" rx="1.25" fill="rgba(20,20,20,.5)" />
+    <text x="349.6" y="67">Ledger 4 &#183; 2.0% &#183; floor at 33</text>
+  </g>
+</svg></div><figcaption>Condition falls from the moment a desk is refurbished and stops at 35%. The Arbiter 16 Pro gets there in 16 days, which is why it is the card that needs watching.<span class="hint">drag sideways for the rest</span></figcaption></figure>
 <h3 id="what-a-refurbishment-costs">What a refurbishment costs</h3>
 <pre><code>refurbishCost = cardPower × REFURB_RATE × (1 − condition)</code></pre>
 <p>Priced per point of power restored, so there is no clever moment to do it: the cost per point never changes. What changes is whether it is worth it, which depends entirely on the floor.</p>
 <p>A tidy consequence: the recurring upkeep of a desk per day is</p>
 <pre><code>cardPower × REFURB_RATE × wear</code></pre>
 <p>The <code>(1 − condition)</code> and the cycle length cancel out. That is where the upkeep column above comes from.</p>
+<figure class="fig"><img src="/figures/ui-wear.png" alt="A desk at 59 per cent condition, with the cost to refurbish it." loading="lazy" decoding="async" /><figcaption>A desk at 59%. The panel prices the refurbishment against the floor, so it can say whether it is worth doing.</figcaption></figure>
 <h3 id="your-share-of-a-drop">Your share of a drop</h3>
 <pre><code>share_i  = cardPower_i × condition_i / Σ cardPower_j
 payout_i = pot × share_i</code></pre>
@@ -186,8 +417,36 @@ payout_i = pot × share_i</code></pre>
 <p>pays <strong>$28.57/day forever</strong>.</p>
 <div class="scroll"><table><thead><tr><th>Week</th><th>Pool</th><th>Paid that week</th></tr></thead><tbody><tr><td>1</td><td>$177.54</td><td>$29.56 (15%)</td></tr><tr><td>2</td><td>$310.95</td><td>$71.93 (36%)</td></tr><tr><td>4</td><td>$486.53</td><td>$127.68 (64%)</td></tr><tr><td>8</td><td>$641.66</td><td>$176.94 (88%)</td></tr></tbody></table></div>
 <p>Two months to within 12% of the ceiling. Week one pays a sixth of what a steady week pays, and that is the mechanism working, not a shortfall. Seed the pool with $714 up front if you want it full on day one.</p>
+<figure class="fig is-wide"><div class="scroll"><svg viewBox="0 0 660 258" role="img" aria-labelledby="fpr-t">
+  <title id="fpr-t">The pool climbing toward its $714 ceiling: two months reaches within twelve per cent of it.</title>
+
+  <line class="fpr-ceil" x1="60" y1="41.3" x2="640" y2="41.3" />
+  <text class="fpr-ceill" x="60" y="34.3">$714 ceiling &#183; 25 days of its own income</text>
+
+  <polygon class="fpr-area" points="60,215 60.0,215.0 90.6,182.9 121.1,156.8 151.7,135.5 182.2,118.1 212.8,103.9 243.3,92.3 273.9,82.9 304.4,75.2 335.0,69.0 365.6,63.9 396.1,59.7 426.7,56.3 487.8,51.3 548.9,47.9 610.0,45.7 610,215" />
+  <polyline class="fpr-line" points="60.0,215.0 90.6,182.9 121.1,156.8 151.7,135.5 182.2,118.1 212.8,103.9 243.3,92.3 273.9,82.9 304.4,75.2 335.0,69.0 365.6,63.9 396.1,59.7 426.7,56.3 487.8,51.3 548.9,47.9 610.0,45.7" />
+
+  
+    <line class="fpr-mark" x1="102.8" y1="171.8" x2="102.8" y2="215" />
+    <circle class="fpr-dot" cx="102.8" cy="171.8" r="3.5" />
+    <text class="fpr-ml" x="102.8" y="161.8" text-anchor="middle">week 1</text>
+    <text class="fpr-mv" x="102.8" y="148.8" text-anchor="middle">$178</text>
+  
+    <line class="fpr-mark" x1="402.2" y1="59" x2="402.2" y2="215" />
+    <circle class="fpr-dot" cx="402.2" cy="59" r="3.5" />
+    <text class="fpr-ml" x="402.2" y="78.0" text-anchor="middle">week 8</text>
+    <text class="fpr-mv" x="402.2" y="91.0" text-anchor="middle">$642</text>
+
+  <line class="fpr-axis" x1="60" y1="215" x2="640" y2="215" />
+  <text class="fpr-ax" x="60" y="232">day 0</text>
+  <text class="fpr-ax" x="243.3" y="232" text-anchor="middle">30</text>
+  <text class="fpr-ax" x="426.7" y="232" text-anchor="middle">60</text>
+  <text class="fpr-ax" x="610.0" y="232" text-anchor="middle">90</text>
+  <text class="fpr-ax" x="60" y="250">$28.57 a day in &#183; 4% of the balance out &#183; settles where they meet</text>
+</svg></div><figcaption>Funded at $28.57 a day and drawn at 4% of its balance, a bucket settles at 25 days of its own income. Seeding it to $714 skips the ramp.<span class="hint">drag sideways for the rest</span></figcaption></figure>
 <p><strong>That $714 is two buckets, but not two equal buckets.</strong> USDC and HYPE are separate, each releasing</p>
 <p>4% of its own balance. Because HYPE is tier 2, a level-1 desk never opens it — so <strong>on day one the whole $714 goes into USDC and no HYPE is bought at all.</strong></p>
+<figure class="fig"><img src="/figures/ui-holdings.png" alt="Assets mined: 43.264 USDC and 1.216 HYPE." loading="lazy" decoding="async" /><figcaption>The two buckets as a holder sees them. USDC does not move; HYPE does, which is the whole of what level 2 buys.</figcaption></figure>
 <p>The HYPE share grows as desks upgrade, toward a ceiling of 50% that it reaches only if every desk on the floor is level 2 or higher:</p>
 <pre><code>HYPE share = (rated power at level 2+ ÷ 2) ÷ (total rated power)</code></pre>
 <p><code>conversionPlan()</code> in <code>tools/publish-drops.mjs</code> is that formula, and a dry run prints the split every</p>
@@ -200,6 +459,7 @@ payout_i = pot × share_i</code></pre>
 <p>7 × L1 Ledger, 3 × L1 Quant, 4 × L2 Ledger, 2 × L3 Quant, 2 × L4 Quant, 1 × L4 Arbiter, 1 × L5 Arbiter. Total rated power <strong>25,350</strong>. Pool at steady state, paying $28.57/day.</p>
 <div class="scroll"><table><thead><tr><th>Desk</th><th>Share</th><th>Per day</th><th>Per month</th></tr></thead><tbody><tr><td>Ledger 4</td><td>3.945%</td><td>$1.13</td><td>$33.81</td></tr><tr><td>Quant 8X</td><td>5.720%</td><td>$1.63</td><td>$49.03</td></tr><tr><td>Arbiter 16 Pro</td><td>8.284%</td><td>$2.37</td><td>$71.01</td></tr></tbody></table></div>
 <p>Note that <strong>level does not appear</strong>. The L1 Quant and the L4 Quant earn exactly the same amount — they differ only in which tickers that amount can arrive as.</p>
+<figure class="fig"><img src="/figures/ui-profit.png" alt="Total profit of $85.83, with the last twenty-four hours charted." loading="lazy" decoding="async" /><figcaption>What a desk has been paid, in dollars at the time each drop landed.</figcaption></figure>
 <h3 id="net-of-upkeep">Net of upkeep</h3>
 <div class="scroll"><table><thead><tr><th>Card</th><th>Income</th><th>Upkeep</th><th>Net</th></tr></thead><tbody><tr><td>Ledger 4</td><td>$1.13</td><td>$0.31</td><td><strong>$0.82</strong></td></tr><tr><td>Quant 8X</td><td>$1.63</td><td>$0.53</td><td><strong>$1.10</strong></td></tr><tr><td>Arbiter 16 Pro</td><td>$2.37</td><td>$1.26</td><td><strong>$1.11</strong></td></tr></tbody></table></div>
 <h3 id="payback-on-a-card">Payback on a card</h3>
@@ -248,9 +508,44 @@ OFFICE=0x… DROPS=0x… PUBLISHER_KEY=0x… node tools/publish-drops.mjs --publ
 <p>less than the last one did, <code>publish()</code> refuses the lower total, and anyone mid-claim is stranded.</p>
 <p><code>.github/workflows/drops.yml</code> runs this daily and commits the ledger back for exactly that reason —</p>
 <p>do not swap it for a cache that can be evicted.</p>
+<figure class="fig is-wide"><div class="scroll"><svg viewBox="0 0 660 200" role="img" aria-labelledby="fel-t">
+  <title id="fel-t">One epoch: read the floor, draw an asset per desk, split each bucket, commit the root, then a thirty minute window before it goes live.</title>
+
+  <line class="fel-rail" x1="60" y1="70" x2="465" y2="70" />
+  <line class="fel-wait" x1="465" y1="70" x2="600" y2="70" />
+
+  
+    <circle class="fel-n fel-n0" cx="60" cy="70" r="13" />
+    <text class="fel-tag" x="60" y="104" text-anchor="middle">FLOOR</text>
+    <text class="fel-sub" x="60" y="120" text-anchor="middle">read on chain</text>
+  
+    <circle class="fel-n fel-n1" cx="195" cy="70" r="13" />
+    <text class="fel-tag" x="195" y="104" text-anchor="middle">DRAW</text>
+    <text class="fel-sub" x="195" y="120" text-anchor="middle">one asset per desk</text>
+  
+    <circle class="fel-n fel-n2" cx="330" cy="70" r="13" />
+    <text class="fel-tag" x="330" y="104" text-anchor="middle">SPLIT</text>
+    <text class="fel-sub" x="330" y="120" text-anchor="middle">by mining power</text>
+  
+    <circle class="fel-n fel-n3" cx="465" cy="70" r="13" />
+    <text class="fel-tag" x="465" y="104" text-anchor="middle">ROOT</text>
+    <text class="fel-sub" x="465" y="120" text-anchor="middle">committed</text>
+  
+    <circle class="fel-n fel-n4" cx="600" cy="70" r="13" />
+    <text class="fel-tag" x="600" y="104" text-anchor="middle">LIVE</text>
+    <text class="fel-sub" x="600" y="120" text-anchor="middle">claimable</text>
+
+  <circle class="fel-pulse" cx="60" cy="70" r="4.5" />
+
+  <text class="fel-win" x="532" y="56" text-anchor="middle">30 min</text>
+  <path class="fel-veto" d="M 532,70 L 532,150" />
+  <text class="fel-vt" x="524" y="154" text-anchor="end">guardian may veto, here and nowhere else</text>
+
+  <text class="fel-foot" x="60" y="182">daily at 01:20 UTC &#183; the draw is reproducible from the recorded block hash</text>
+</svg></div><figcaption>One epoch. A root is not claimable when it is committed — it is claimable thirty minutes later, and that gap is the only moment it can be withdrawn.<span class="hint">drag sideways for the rest</span></figcaption></figure>
 <h3 id="watching-a-desk-from-a-terminal">Watching a desk from a terminal</h3>
 <p>A holder does not have to open the app to see their agent. The panel gives them one line to paste:</p>
-<pre><code>curl -fsSL https://nine2five-sigma.vercel.app/watch.mjs -o watch.mjs &amp;&amp; node watch.mjs n25_&lt;key&gt;</code></pre>
+<pre><code>curl -fsSL https://nine2five.studio/watch.mjs -o watch.mjs &amp;&amp; node watch.mjs n25_&lt;key&gt;</code></pre>
 <p>It prints the desk, its energy, mining power, share of the floor, what it earns a day, what is waiting to be pulled, and the state of the floor — refreshing on a timer until stopped.</p>
 <p><strong>The key is the holder's public address</strong>, base64url'd so it is short enough to paste. It is not a</p>
 <p>secret and it cannot sign: <code>watch.mjs</code> makes <code>eth_call</code> reads and nothing else, has no wallet code in it at all, and never prompts for anything. Nothing in Nine2Five will ever ask a holder to paste a private key, and the script says so in its own header.</p>

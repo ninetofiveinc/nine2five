@@ -6,6 +6,8 @@ pool that is topped up by hand.
 
 The protocol mints nothing. Every $925 that passes through it is destroyed.
 
+<!-- fig: office-plan -->
+
 ---
 
 ## 1. The one-paragraph version
@@ -36,6 +38,8 @@ it. Levelling up buys a *different* reward, not a bigger slice of the same one.
 So a level-1 desk with the top card out-earns a level-5 desk with the stock card. That is not a bug;
 it is the whole point. `test_level_buys_breadth_not_power` pins it.
 
+<!-- fig: two-levers -->
+
 ---
 
 ## 3. The numbers
@@ -50,6 +54,8 @@ it is the whole point. `test_level_buys_breadth_not_power` pins it.
 
 Both paid cards cost the same deliberately: what separates them is upkeep, not price. The Arbiter's
 wear is set so that its *net* lands on the Quant's — see section 7.
+
+<!-- fig: ui-card -->
 
 ### Levels
 
@@ -71,6 +77,8 @@ no product.
 **What level 2 actually buys is the difference between being paid dollars and being paid an asset
 that can move.** A hot desk earns USDC. A single screen also earns HYPE — the gas token, and the
 thing the creator fee arrives as. That is a real product without needing an equity to exist.
+
+<!-- fig: ui-desk -->
 
 **Levels 3 to 5 are still empty, and that is three of the four upgrade steps buying nothing.** Those
 slots were written for tokenised equities. Equities are reachable — xStocks are wrapped as ERC-20 on
@@ -114,6 +122,8 @@ power        = cardPower(card) × condition
 Condition falls continuously from the moment a desk is refurbished, and stops at 35%. A desk left at
 the floor still mines — at just over a third of what it could.
 
+<!-- fig: wear-curve -->
+
 ### What a refurbishment costs
 
 ```
@@ -131,6 +141,8 @@ cardPower × REFURB_RATE × wear
 
 The `(1 − condition)` and the cycle length cancel out. That is where the upkeep column above comes
 from.
+
+<!-- fig: ui-wear -->
 
 ### Your share of a drop
 
@@ -206,9 +218,13 @@ Two months to within 12% of the ceiling. Week one pays a sixth of what a steady 
 is the mechanism working, not a shortfall. Seed the pool with $714 up front if you want it full on
 day one.
 
+<!-- fig: pool-ramp -->
+
 **That $714 is two buckets, but not two equal buckets.** USDC and HYPE are separate, each releasing
 4% of its own balance. Because HYPE is tier 2, a level-1 desk never opens it — so **on day one the
 whole $714 goes into USDC and no HYPE is bought at all.**
+
+<!-- fig: ui-holdings -->
 
 The HYPE share grows as desks upgrade, toward a ceiling of 50% that it reaches only if every desk on
 the floor is level 2 or higher:
@@ -247,6 +263,8 @@ Arbiter. Total rated power **25,350**. Pool at steady state, paying $28.57/day.
 
 Note that **level does not appear**. The L1 Quant and the L4 Quant earn exactly the same amount —
 they differ only in which tickers that amount can arrive as.
+
+<!-- fig: ui-profit -->
 
 ### Net of upkeep
 
@@ -386,12 +404,14 @@ less than the last one did, `publish()` refuses the lower total, and anyone mid-
 `.github/workflows/drops.yml` runs this daily and commits the ledger back for exactly that reason —
 do not swap it for a cache that can be evicted.
 
+<!-- fig: epoch-loop -->
+
 ### Watching a desk from a terminal
 
 A holder does not have to open the app to see their agent. The panel gives them one line to paste:
 
 ```
-curl -fsSL https://nine2five-sigma.vercel.app/watch.mjs -o watch.mjs && node watch.mjs n25_<key>
+curl -fsSL https://nine2five.studio/watch.mjs -o watch.mjs && node watch.mjs n25_<key>
 ```
 
 It prints the desk, its energy, mining power, share of the floor, what it earns a day, what is

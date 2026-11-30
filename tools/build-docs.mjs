@@ -7,9 +7,10 @@
 // visible rather than silently wrong.
 //
 //   node tools/build-docs.mjs
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FIGURES } from './figures.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(root, 'docs', 'PROTOCOL.md');
@@ -34,6 +35,7 @@ function render(md) {
   const lines = md.split('\n');
   const html = [];
   const toc = [];
+  const figs = [];
   let i = 0;
 
   const table = () => {
@@ -50,6 +52,30 @@ function render(md) {
     const line = lines[i];
 
     if (!line.trim()) { i++; continue; }
+
+    // <!-- fig: name --> on a line of its own. A comment rather than a syntax of its own so the
+    // source stays plain Markdown everywhere else that reads it; the figure is presentation and
+    // belongs to this page, not to the specification.
+    const fig = line.match(/^<!--\s*fig:\s*([a-z0-9-]+)\s*-->\s*$/);
+    if (fig) {
+      const name = fig[1];
+      const f = FIGURES[name];
+      if (!f) throw new Error(`${SRC}:${i + 1}  unknown figure "${name}". Known: ${Object.keys(FIGURES).join(', ')}`);
+      figs.push(name);
+      // A drawing goes in the same scrolling box the wide tables use. Left to shrink to a phone's
+      // width its 10px labels land around 5px, which is not small so much as absent; it would
+      // rather be scrolled than squinted at. Photographs reflow fine and are left alone.
+      const art = f.draw
+        ? `<div class="scroll">${f.draw().svg}</div>`
+        : `<img src="${f.img}" alt="${esc(f.alt)}" loading="lazy" decoding="async" />`;
+      // On a narrow screen a drawing is cut off by its scrolling box, which reads as broken rather
+      // than as scrollable the way a cut-off table does. The hint only renders below 760px.
+      const hint = f.draw ? '<span class="hint">drag sideways for the rest</span>' : '';
+      html.push(`<figure class="fig${f.wide ? ' is-wide' : ''}">${art}`
+        + `<figcaption>${inline(f.caption)}${hint}</figcaption></figure>`);
+      i++;
+      continue;
+    }
 
     if (line.startsWith('```')) {
       i++;
@@ -89,16 +115,32 @@ function render(md) {
 
     // Anything else is a paragraph, which runs until a blank line.
     const buf = [];
-    while (i < lines.length && lines[i].trim() && !/^[|#`\-*]/.test(lines[i])) buf.push(lines[i++]);
+    while (i < lines.length && lines[i].trim() && !/^[|#`\-*<]/.test(lines[i])) buf.push(lines[i++]);
     if (!buf.length) { html.push(`<p>${inline(lines[i++])}</p>`); continue; }
     html.push(`<p>${inline(buf.join(' '))}</p>`);
   }
 
-  return { body: html.join('\n'), toc };
+  return { body: html.join('\n'), toc, figs };
 }
 
 const md = await readFile(SRC, 'utf8');
-const { body, toc } = render(md);
+const { body, toc, figs } = render(md);
+
+// A figure that points at a file nobody shipped renders as a broken image, which is the kind of
+// thing that survives a glance at the page. Fail here instead.
+for (const name of new Set(figs)) {
+  const f = FIGURES[name];
+  if (!f.img) continue;
+  await access(join(root, 'public', f.img)).catch(() => {
+    throw new Error(`figure "${name}" wants public${f.img}, which does not exist`);
+  });
+}
+
+// Only the drawings that are actually used, so an unreferenced one costs nothing.
+const figCss = [...new Set(figs)]
+  .map((n) => FIGURES[n].draw?.().css)
+  .filter(Boolean)
+  .join('\n');
 
 const page = `<!doctype html>
 <html lang="en">
@@ -180,6 +222,39 @@ const page = `<!doctype html>
   }
   li.task.is-done::before { content: '\\2713'; display: grid; place-items: center; font-size: 10px; border-color: var(--signal); color: var(--signal); }
 
+  .fig {
+    margin: 26px 0 28px; padding: 16px 16px 0; border: 1px solid var(--line); border-radius: 7px;
+    background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,0));
+  }
+  .fig img, .fig svg { display: block; width: 100%; height: auto; border-radius: 4px; }
+  .fig img { max-width: 560px; margin: 0 auto; }
+  .fig.is-wide img { max-width: 100%; }
+  .fig .scroll { margin: 0; }
+  .fig .scroll svg { min-width: 600px; }
+  figcaption {
+    margin: 0; padding: 13px 2px 15px; max-width: 74ch;
+    font-size: 12.5px; line-height: 1.6; color: var(--dim);
+  }
+  figcaption strong { color: var(--ink); font-weight: 500; }
+  .hint { display: none; }
+  @media (max-width: 760px) {
+    .hint {
+      display: block; margin-top: 7px; font-family: var(--mono); font-size: 10px;
+      letter-spacing: .06em; text-transform: uppercase; opacity: .65;
+    }
+  }
+  /* 1280, not 1100: .wrap tops out at 1180, so below 1180 + 2x46 the bleed pushes past the
+     viewport and the whole page scrolls sideways. */
+  @media (min-width: 1280px) { .fig.is-wide { margin-left: -46px; margin-right: -46px; } }
+
+${figCss.split('\n').map((l) => (l ? `  ${l}` : l)).join('\n')}
+
+  /* Every drawing is already complete standing still - the animations only replay how it got
+     there - so switching them off loses nothing but the motion. */
+  @media (prefers-reduced-motion: reduce) {
+    .fig * { animation: none !important; }
+  }
+
   .foot { padding: 26px 20px 40px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
   .foot a { border: 0; }
   .foot a:hover { color: var(--ink); }
@@ -212,4 +287,6 @@ ${body}
 
 await mkdir(dirname(OUT), { recursive: true });
 await writeFile(OUT, page);
-console.log(`${OUT}  ${(page.length / 1024).toFixed(1)} kB, ${toc.length} sections`);
+const drawn = new Set(figs.filter((n) => FIGURES[n].draw));
+console.log(`${OUT}  ${(page.length / 1024).toFixed(1)} kB, ${toc.length} sections, `
+  + `${figs.length} figures (${drawn.size} drawn, ${new Set(figs).size - drawn.size} photographed)`);
