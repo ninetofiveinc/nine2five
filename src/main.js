@@ -228,6 +228,13 @@ function frame(bounds) {
   // debug: focus a spot with ?cx=&cz=&r= (already in Three space)
   if (params.has('cx')) { center = new THREE.Vector3(+params.get('cx'), 0, +params.get('cz')); radius = +(params.get('r') ?? 8); }
   const aspect = innerWidth / innerHeight;
+  // The radius is the half-height of the view, and the width follows from the aspect. On a phone held
+  // upright that width is less than half the height, and the floor - wider than it is tall from this
+  // angle - came out with both ends cut off: the first thing anyone opening the app on a phone saw
+  // was part of an office. Backing off by the aspect keeps the same width in view that a square
+  // screen gets, so the whole floor fits across; tried a gentler power of it first and both ends
+  // were still cut. A landscape screen is untouched, and an explicit ?r= is left alone.
+  if (!params.has('cx') && aspect < 1) radius /= aspect;
   camera.left = -radius * aspect; camera.right = radius * aspect;
   camera.top = radius; camera.bottom = -radius;
   const topDown = params.get('top') === '1'; // debug: plan view

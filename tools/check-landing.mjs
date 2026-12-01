@@ -72,19 +72,29 @@ async function settle(target) {
   return (await page.evaluate(() => window.novaDebug())).p;
 }
 
+// 3b. blocks arrive as they reach the screen, not a whole section ahead of time. At the top only the
+// first screen's blocks may be in; the rest must still be waiting, or there is nothing to watch.
+const atTop = await page.evaluate(() => ({
+  shown: document.querySelectorAll('.rv.is-in').length, total: document.querySelectorAll('.rv').length,
+  words: document.querySelectorAll('.split .w').length, labelled: document.querySelectorAll('.split[aria-label]').length,
+}));
+if (atTop.shown >= atTop.total / 2) problems.push(`${atTop.shown} of ${atTop.total} blocks were already in before scrolling`);
+if (atTop.words < 30) problems.push(`headings split into ${atTop.words} words`);
+if (atTop.labelled < 8) problems.push(`${atTop.labelled} split headings kept their accessible name`);
+
 // The four full-height sections ride the 3D canvas; the rest sit on paper over it.
 const RIDING = [['intro', 0], ['how', 1], ['product', 2], ['reviews', 3]];
-const seen = [];
 for (const [name, n] of RIDING) {
-  await page.evaluate((i) => scrollTo({ top: i * innerHeight, behavior: 'instant' }), n);
+  // To the section's own top, not scrollIntoView: that honours scroll-margin and stops a nav-height
+  // short, which reads as the camera never quite arriving.
+  await page.evaluate((id) => scrollTo({ top: document.getElementById(id).offsetTop, behavior: 'instant' }), name);
   const p = await settle(n);
   if (Math.abs(p - n) > .03) problems.push(`camera never reached ${name} (p stopped at ${p.toFixed(2)})`);
   await page.waitForTimeout(600);    // the panel cross-fade runs after the camera lands
-  seen.push(await page.textContent('#railname'));
   if (shots) await page.screenshot({ path: `${shots}/landing-${name}.png` });
 }
-if (seen.join() !== 'Intro,How,Desks,Reviews') problems.push(`rail labels read ${seen.join(' / ')}`);
 if (!await barUp()) problems.push('announcement bar did not retract after scrolling');
+if (await page.evaluate(() => document.querySelector('.rail'))) problems.push('the section rail is still on the page');
 
 // 4. the quote panel is in at the reviews and gone again back at the top
 const quoted = await page.evaluate(() => window.novaDebug().quoteMix);
@@ -130,17 +140,16 @@ if (broken) problems.push(`${broken} images failed to load`);
 const marks = await page.evaluate(() => document.querySelectorAll('.brand img, .foot__mark img').length);
 if (marks !== 2) problems.push(`found ${marks} brand marks, expected 2`);
 
-for (const name of ['floor', 'loop', 'cast']) {
+for (const name of ['floor', 'loop', 'cast', 'faq']) {
   await page.evaluate((id) => document.getElementById(id).scrollIntoView({ behavior: 'instant', block: 'center' }), name);
-  // Poll for the label rather than waiting a fixed moment for it: the rail is driven by an
-  // observer, and under software rendering its callback can land several frames late.
-  const want = name[0].toUpperCase() + name.slice(1);
-  let got = null;
-  for (let waited = 0; waited < 8000 && got !== want; waited += 250) {
+  // The section's own blocks arrive once it is on screen. Polled: the observer's callback can land
+  // several frames late under software rendering.
+  let arrived = false;
+  for (let waited = 0; waited < 8000 && !arrived; waited += 250) {
     await page.waitForTimeout(250);
-    got = await page.textContent('#railname');
+    arrived = await page.evaluate((id) => document.querySelector(`#${id} .sheet__head`).classList.contains('is-in'), name);
   }
-  if (got !== want) problems.push(`rail did not follow into ${name} (reads ${got})`);
+  if (!arrived) problems.push(`the ${name} heading never arrived on screen`);
 
   // The agents have to actually cross the floor, not just be placed on it. Sampled over a long
   // window: they pause at a desk for several seconds, and software rendering here runs at single
@@ -177,13 +186,56 @@ for (let waited = 0; waited < 6000 && after === before; waited += 200) {
 }
 if (before === after) problems.push(`review arrow did not advance (${before})`);
 
-// 7. phone layout drops the desktop-only furniture
-await page.setViewportSize({ width: 390, height: 844 });
-await page.waitForTimeout(600);
-const hidden = await page.evaluate(() => ['.rail', '.features', '.menu', '.ghostq', '#office']
-  .filter((s) => getComputedStyle(document.querySelector(s)).display !== 'none'));
-if (hidden.length) problems.push(`still visible on a phone: ${hidden.join(', ')}`);
-if (shots) await page.screenshot({ path: `${shots}/landing-phone.png` });
+// 6b. a question opens, says so to assistive tech, and closes the one that was open before it
+await page.evaluate(() => document.getElementById('faq').scrollIntoView({ behavior: 'instant' }));
+await page.waitForTimeout(400);
+await page.click('[aria-controls="faq-1"]');
+await page.waitForTimeout(900);
+await page.click('[aria-controls="faq-3"]');
+// Long enough for the close to finish its tail. Opening the first one glides the page to show it,
+// and a click waits for the page to be still before it lands, so the close starts late.
+await page.waitForTimeout(1800);
+const acc = await page.evaluate(() => {
+  const one = document.getElementById('faq-1'), three = document.getElementById('faq-3');
+  return {
+    threeOpen: three.closest('.acc').classList.contains('is-open'),
+    threeSaid: document.querySelector('[aria-controls="faq-3"]').getAttribute('aria-expanded'),
+    threeTall: Math.round(three.getBoundingClientRect().height),
+    threeInert: three.inert,
+    oneClosed: !one.closest('.acc').classList.contains('is-open') && one.inert,
+    oneTall: Math.round(one.getBoundingClientRect().height),
+  };
+});
+if (!acc.threeOpen || acc.threeSaid !== 'true' || acc.threeInert || acc.threeTall < 30) problems.push(`a question did not open (${JSON.stringify(acc)})`);
+if (!acc.oneClosed || acc.oneTall > 1) problems.push(`opening a question left the previous one open (${JSON.stringify(acc)})`);
+const levers = await page.evaluate(() => document.querySelectorAll('.levers .acc').length);
+if (levers !== 2) problems.push(`the levers have ${levers} open-and-close rows, expected 2`);
+
+// 7. a phone: nothing pokes past the edge, the desktop-only furniture is gone, and the office is
+// behind the hero as a still. A fresh context with a real phone profile, because the layout
+// viewport only widens itself on a touch device with the viewport meta honoured.
+const phoneCtx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true });
+const phone = await phoneCtx.newPage();
+watch(phone);
+await phone.goto(base, { waitUntil: 'load', timeout: 90000 });
+await phone.waitForFunction(() => window.novaDebug?.().officeLit > .95, null, { timeout: 60000 })
+  .catch(() => problems.push('phone: the office still never came up behind the hero'));
+const ph = await phone.evaluate(() => ({
+  inner: innerWidth, client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth,
+  shownOnPhone: ['.features', '.menu', '.ghostq', '.guides', '#officeframe']
+    .filter((s) => getComputedStyle(document.querySelector(s)).display !== 'none'),
+  still: (() => { const i = document.getElementById('officestill'); return getComputedStyle(i).display !== 'none' && i.naturalWidth > 0; })(),
+}));
+if (ph.scroll > ph.client || ph.inner > ph.client) problems.push(`phone: the page is ${ph.scroll}px wide in a ${ph.client}px screen`);
+if (ph.shownOnPhone.length) problems.push(`still visible on a phone: ${ph.shownOnPhone.join(', ')}`);
+if (!ph.still) problems.push('phone: the office still is not behind the hero');
+// Every screen-height section has its copy inside the screen, not run off the side of it.
+const spill = await phone.evaluate(() => [...document.querySelectorAll('main *')]
+  .filter((el) => !el.closest('.deck, .strip, .cycle') && el.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
+  .map((el) => el.className || el.tagName).slice(0, 5));
+if (spill.length) problems.push(`phone: these run off the right edge: ${spill.join(', ')}`);
+if (shots) await phone.screenshot({ path: `${shots}/landing-phone.png` });
+await phoneCtx.close();
 
 // 8. reduced motion: the figures are built with no SMIL in them at all, which has to leave the
 // solids standing rather than a blank frame. A fresh tab rather than a reload of this one: the page
@@ -204,7 +256,8 @@ if (still.solids < 20 || still.icons < 8) problems.push(`reduced motion lost the
 if (still.anims) problems.push(`reduced motion still emitted ${still.anims} animations`);
 
 console.log(JSON.stringify({
-  typed: typed2.slice(0, 44), rail: seen.join(' / '), review: `${before} -> ${after}`,
+  typed: typed2.slice(0, 44), reveal: `${atTop.shown}/${atTop.total} in at the top, ${atTop.words} words split`,
+  phone: `${ph.scroll}px in ${ph.client}px, still ${ph.still}`, review: `${before} -> ${after}`,
   floor: `${built.walkers} agents, grid ${built.facts}`, cast: built.cast,
   figures: `${built.solids} solids, ${built.moving} animations, icons ${built.icons.join('/')}`, problems,
 }, null, 1));

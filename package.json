@@ -11,6 +11,7 @@
     "shot": "node tools/shot.mjs",
     "cards": "node tools/render-cards.mjs",
     "gpus": "node tools/render-gpus.mjs",
+    "hero": "node tools/render-hero.mjs",
     "drops": "node tools/publish-drops.mjs",
     "contracts": "cd contracts && forge test",
     "landing": "node landing/build.mjs",

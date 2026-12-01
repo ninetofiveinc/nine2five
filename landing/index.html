@@ -6,6 +6,13 @@
 <title>Nine2Five</title>
 <meta name="description" content="Nine2Five - put an agent on the trading floor. Hold $925, take a desk, and let your agent work the shift." />
 <link rel="icon" href="./mark.png" />
+<!-- Set before the first paint, so the blocks that will be revealed never flash up and vanish again.
+     If the motion script has not checked in four seconds later, the class comes off and the page
+     is shown as it is: a reveal that never runs must not leave the copy hidden. -->
+<script>
+  document.documentElement.classList.add('js');
+  setTimeout(() => { if (!window.__motion) document.documentElement.classList.remove('js'); }, 4000);
+</script>
 
 <!-- build.mjs swaps these four src() values for base64 data URIs to make the single file. -->
 <style>
@@ -41,23 +48,34 @@
     --sans: 'Schibsted Grotesk', system-ui, sans-serif;
     --mono: 'IBM Plex Mono', ui-monospace, monospace;
     --ease: cubic-bezier(.6, 0, .2, 1);
+    /* What everything that arrives uses: fast off the mark and a long, soft landing. A curve that
+       decelerates this hard is what makes a 30px move read as settling rather than sliding. */
+    --out: cubic-bezier(.16, 1, .3, 1);
     --topbar: 30px;
     --nav: 52px;
   }
 
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  /* Clip, on both. A phone measured this page at 428px inside a 412px screen: anything that pokes
+     past the edge makes Chrome widen the layout to fit it, and from then on the page slides sideways
+     under a thumb. `clip` rather than `hidden` because it does not turn the body into a scroll
+     container, which would break the sticky and fixed pieces. The real offenders are fixed too;
+     this is what stops the next one from bringing it back. */
+  html { scroll-behavior: smooth; overflow-x: clip; }
   body {
-    /* Not one flat sheet of paper: a low sun off the top right and the shade it leaves at the
-       foot, fixed so it stays put while the page scrolls past it. */
-    margin: 0; color: var(--ink);
+    margin: 0; color: var(--ink); background: var(--paper);
+    font-family: var(--sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+    overflow-x: clip; overscroll-behavior-x: none;
+  }
+  /* Not one flat sheet of paper: a low sun off the top right and the shade it leaves at the foot.
+     On its own fixed layer rather than background-attachment: fixed, which phone browsers either
+     ignore - stretching the sun down a ten-thousand-pixel page until it is invisible - or repaint
+     on every frame of a scroll. */
+  body::before {
+    content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
     background:
       radial-gradient(78% 52% at 88% -8%, rgba(255, 184, 92, .5), rgba(255, 184, 92, 0) 72%),
-      radial-gradient(64% 40% at 2% 106%, rgba(196, 92, 36, .18), rgba(196, 92, 36, 0) 72%),
-      var(--paper);
-    background-attachment: fixed;
-    font-family: var(--sans); -webkit-font-smoothing: antialiased;
-    overflow-x: hidden;
+      radial-gradient(64% 40% at 2% 106%, rgba(196, 92, 36, .18), rgba(196, 92, 36, 0) 72%);
   }
   a { color: inherit; text-decoration: none; }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
@@ -79,8 +97,13 @@
   /* The hero's backdrop is the office itself, running: the app in ?bare=1, framed on the desk block.
      Opacity is driven from the scroll, so it belongs to the first screen and hands over to paper. */
   #office { position: fixed; inset: 0; z-index: 0; opacity: 0; pointer-events: none; }
-  /* A touch of sepia is the late sun on the floor: the app renders it at midday. */
-  #office iframe { display: block; width: 100%; height: 100%; border: 0; filter: saturate(.92) brightness(1.04) contrast(.96) sepia(.26); }
+  /* A touch of sepia is the late sun on the floor: the app renders it at midday. The phone's still
+     is the same floor, so it gets the same light. */
+  #office iframe, #office img {
+    display: block; width: 100%; height: 100%; border: 0;
+    filter: saturate(.92) brightness(1.04) contrast(.96) sepia(.26);
+  }
+  #office img { display: none; object-fit: cover; object-position: 50% 44%; }
   /* The app lights its floor for midday, which is not the hour this page is set at. A warm layer
      multiplied over it puts the sun low without touching the app, and the wash goes on top. */
   #office::before {
@@ -161,24 +184,6 @@
     clip-path: polygon(0 0, 54% 0, 54% 2px, 2px 2px, 2px 100%, 0 100%);
   }
   .launch:hover::before { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
-
-  .rail {
-    position: fixed; z-index: 18; right: 18px; top: 50%; height: 270px; width: 128px;
-    transform: translateY(-50%); pointer-events: none;
-  }
-  .rail__dots { position: absolute; right: 0; top: 0; height: 100%; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; }
-  .rail__dots i { width: 3px; height: 3px; border-radius: 50%; background: var(--faint); }
-  .rail__tag {
-    position: absolute; right: 14px; top: 0; display: flex; align-items: center; gap: 7px;
-    padding: 5px 9px; border: 1px solid var(--line); border-radius: 3px; background: rgba(236, 228, 214, .9);
-    font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase;
-    transition: top .7s var(--ease);
-  }
-  .rail__tag svg { display: block; color: var(--signal); }
-  .rail__menu {
-    position: absolute; right: 0; top: calc(100% + 16px);
-    font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim);
-  }
 
   /* --- sections ----------------------------------------------------------- */
   main { position: relative; z-index: 2; }
@@ -307,8 +312,7 @@
   .arrows button { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 3px; display: grid; place-items: center; font-size: 13px; }
   .arrows button:hover { border-color: rgba(20, 20, 20, .3); }
 
-  /* Bounded by the viewport rather than a fixed 20vw, which cut the ghost mid-word. It runs behind
-     the rail's dots, which is fine at 10% ink - pulling it clear of them leaves one word per line. */
+  /* Bounded by the viewport rather than a fixed 20vw, which cut the ghost mid-word. */
   .ghostq { position: absolute; left: calc(100% - var(--col) + 20px); right: 16px; top: 26%; margin: 0; color: var(--ghost); font-size: clamp(15px, 1.4vw, 22px); line-height: 1.25; letter-spacing: -.01em; }
 
   /* --- footer --------------------------------------------------------------- */
@@ -489,12 +493,17 @@
     border-left: 2px solid var(--ember); font: 12.5px/1.6 var(--mono); overflow-x: auto;
   }
 
-  .levers { display: grid; gap: clamp(20px, 2.4vw, 40px); margin: clamp(30px, 4vh, 52px) 0 0; }
+  /* start, not stretch: opening one lever's explanation would otherwise pull its neighbour down to
+     the same height and leave a tall empty card beside it. */
+  .levers { display: grid; gap: clamp(20px, 2.4vw, 40px); margin: clamp(30px, 4vh, 52px) 0 0; align-items: start; }
   @media (min-width: 900px) { .levers { grid-template-columns: 1fr 1fr; } }
   .levers > div { padding: 20px 22px 22px; border: 1px solid var(--line); background: var(--paper-lit); }
   .levers h3 { margin: 0 0 8px; font-size: 17px; font-weight: 400; letter-spacing: -.01em; }
   .levers p { margin: 0; font-size: 13.5px; line-height: 1.62; color: rgba(20, 20, 20, .72); }
-  .levers b { display: block; margin-bottom: 10px; font: 500 10px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--ember); }
+  /* The card's label only. As `.levers b` this also caught a bold word in the middle of a sentence
+     and turned it into a block-level orange heading, so the paragraph broke in two around it. */
+  .levers > div > b { display: block; margin-bottom: 10px; font: 500 10px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--ember); }
+  .levers strong { font-weight: 500; color: var(--ink); }
 
   /* --- 7: the cast --------------------------------------------------------- */
   /* One dark band in an otherwise paper page, so the colour on the cards is the loudest thing on
@@ -567,48 +576,206 @@
   .tones i { display: block; height: 46px; margin-bottom: 7px; border-radius: 4px; border: 1px solid var(--line); background: var(--t); }
   .tones p:last-child { margin: 15px 0 0; max-width: 52ch; font-size: 13.5px; line-height: 1.6; color: rgba(236, 228, 214, .62); }
 
-  /* --- reveal ------------------------------------------------------------- */
-  .rv { opacity: 0; transform: translateY(26px); }
-  .rv.is-in { opacity: 1; transform: none; transition: opacity 1s cubic-bezier(.2, .7, .2, 1) var(--d, 0s), transform 1s cubic-bezier(.2, .7, .2, 1) var(--d, 0s); }
+  /* --- motion ------------------------------------------------------------- */
+  /* Everything below is hidden only once the script has put .js on the root and promised to reveal
+     it. Without the script - or before it runs - every word on the page is simply there.
+
+     Each block arrives on its own, when it reaches the screen. It used to be a whole section at a
+     time, keyed off the section's top edge, and on a phone all thirty-two blocks had already
+     arrived before anyone could see them: the page looked still because it was. */
+  .js .rv { opacity: 0; transform: translate3d(0, 34px, 0); }
+  .js .rv.is-in {
+    opacity: 1; transform: none;
+    transition: opacity .9s var(--out) var(--d, 0s), transform 1.2s var(--out) var(--d, 0s);
+  }
+
+  /* Headings come in a word at a time, each one rising out of a mask the height of its own line.
+     The mask is padded below and pulled back by the same amount, so the descender of a g or a y is
+     not clipped off the bottom of it. Only transform moves, so all of it runs on the compositor. */
+  .js .split .w {
+    display: inline-block; overflow: hidden; vertical-align: top;
+    padding: 0 .02em .14em; margin: 0 -.02em -.14em;
+  }
+  .js .split .w > i {
+    display: inline-block; font-style: normal;
+    transform: translate3d(0, 112%, 0) rotate(5deg); transform-origin: 0 100%;
+  }
+  .js .split.is-in .w > i, .js .is-in .split .w > i {
+    transform: none;
+    transition: transform 1.15s var(--out) calc(var(--d, 0s) + var(--k, 0) * 60ms);
+  }
+
+  /* Rows inside a block follow it in, one after another, rather than landing as one slab. */
+  .js .cascade > * { opacity: 0; transform: translate3d(0, 16px, 0); }
+  .js .is-in .cascade > *, .js .cascade.is-in > * {
+    opacity: 1; transform: none;
+    transition: opacity .7s var(--out) calc(var(--d, 0s) + .18s + var(--k, 0) * 70ms),
+      transform .9s var(--out) calc(var(--d, 0s) + .18s + var(--k, 0) * 70ms);
+  }
+
+  /* A figure that has counted up is the one place a number should not jitter as it changes. */
+  .facts dd, .ledger dd { font-variant-numeric: tabular-nums; }
+
+  /* Where the browser can tie motion to the scroll itself, the big pictures ease up and in as they
+     cross the screen, at the speed of the thumb moving them. It is a finish, not the reveal: the
+     blocks above arrive the same way everywhere, and an engine without scroll timelines simply shows
+     these at rest. Only on elements that are not themselves reveal blocks - an animation owns the
+     transform it runs on, and would take the rise away from a block that has one.
+
+     Headings do not drift. Tried: moving a heading against its own label put the two on top of
+     each other for half of every section. */
+  @supports (animation-timeline: view()) {
+    .plan__stage, .cycle svg, .atlas svg {
+      animation: lift linear both; animation-timeline: view(); animation-range: entry 0% cover 30%;
+    }
+    @keyframes lift { from { transform: translate3d(0, 42px, 0) scale(.96); } to { transform: none; } }
+  }
+
+  /* --- open and close ------------------------------------------------------ */
+  /* Rows that open in place. The height runs from 0fr to 1fr on a one-row grid, which every engine
+     can animate; animating to height: auto still needs interpolate-size, which they do not all
+     have. Closed rows are inert, so a keyboard does not tab into text nobody can see. */
+  .acc { border-bottom: 1px solid var(--line); }
+  .acc:first-child { border-top: 1px solid var(--line); }
+  .acc__q {
+    width: 100%; display: flex; align-items: center; gap: 16px; padding: 18px 2px; text-align: left;
+    font-size: clamp(16px, 1.25vw, 19px); letter-spacing: -.01em; line-height: 1.3;
+    transition: color .3s;
+  }
+  .acc__q:hover { color: var(--ember); }
+  .acc__q:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 3px; }
+  .acc__n { flex: none; width: 28px; font: 400 10px var(--mono); letter-spacing: .07em; color: var(--dim); }
+  .acc__q > span:not(.acc__n) { flex: 1; }
+  /* A plus whose vertical stroke folds away into a minus. Two strokes, one rotation. */
+  .acc__i { position: relative; flex: none; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 50%; transition: background .4s var(--out), border-color .4s; }
+  .acc__i::before, .acc__i::after {
+    content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 1.5px; margin: -.75px 0 0 -5px;
+    background: currentColor; border-radius: 1px; transition: transform .55s var(--out);
+  }
+  .acc__i::after { transform: rotate(90deg); }
+  .acc.is-open .acc__i { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .acc.is-open .acc__i::after { transform: rotate(0deg); }
+  .acc__a { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .6s var(--out); }
+  .acc.is-open .acc__a { grid-template-rows: 1fr; }
+  .acc__a > div { min-height: 0; overflow: hidden; }
+  .acc__a p {
+    margin: 0; padding: 0 0 20px 44px; max-width: 68ch; font-size: 14px; line-height: 1.65; color: rgba(20, 20, 20, .72);
+    opacity: 0; transform: translate3d(0, -8px, 0); transition: opacity .3s, transform .5s var(--out);
+  }
+  .acc.is-open .acc__a p { opacity: 1; transform: none; transition-delay: .14s; }
+
+  /* The two levers keep their own cards; the long explanation inside each is what opens. */
+  .levers .acc { border: 0; }
+  .levers .acc__q { padding: 14px 0 0; font-size: 13px; font-family: var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .levers .acc__q:hover { color: var(--ember); }
+  .levers .acc__a p { padding: 12px 0 0; }
+
+  /* --- 8: questions ------------------------------------------------------- */
+  #faq { --paper-lit: #f4ecdc; --paper: #ece4d6; --paper-deep: #e4d9c5; }
+  .faq__row { display: grid; gap: clamp(28px, 3.4vw, 64px); align-items: start; }
+  /* Side by side on a wide screen, with the heading holding its place while the answers open under
+     it, so the way back to the office stays in reach however far down the list someone has read. */
+  @media (min-width: 1100px) {
+    .faq__row { grid-template-columns: minmax(260px, .8fr) minmax(0, 1.6fr); }
+    #faq .sheet__head { position: sticky; top: calc(var(--nav) + 36px); }
+  }
+  .faq__list { margin: 0; }
+  .faq__cta { display: inline-flex; align-items: center; margin-top: 22px; }
+  .sheet__head .kicker { margin-bottom: 14px; }
 
   /* --- mobile ------------------------------------------------------------- */
   @media (max-width: 900px) {
-    .guides i:nth-child(1), .guides i:nth-child(3) { display: none; }
-    /* The live office is a desktop backdrop: a phone gets the paper hero rather than the download. */
-    .menu, .pad, .rail, .features, .ghostq, .rule--intro, #office { display: none; }
-    .nav { grid-template-columns: 1fr auto; }
-    .topbar { padding-left: 14px; }
+    /* One gutter for every edge on a phone. There were three - 14px on the bars, 16px on the copy,
+       and the desktop's percentages leaking through on the rest - which is what made the left edge
+       of the page look like it had been set by three people. */
+    :root { --g: 20px; }
 
-    .prompt { left: 16px; right: 16px; width: auto; top: 18%; }
-    .hero { left: 16px; right: 16px; bottom: 16%; }
-    .sub { left: 16px; right: 16px; max-width: none; bottom: 8%; }
-    .scroll { right: 16px; bottom: 3%; }
-    .strip { left: 16px; }
-    .tab { flex-basis: 78vw; }
-    .gateway { left: 16px; right: 16px; }
-    .tstm { left: 16px; right: 16px; flex-wrap: wrap; height: auto; padding: 12px 0; }
-    .tstm__role { margin-left: 0; flex-basis: 100%; }
-    .quote { left: 16px; right: 16px; width: auto; top: 34%; }
-    .arrows { left: 16px; }
+    /* The guides are a desktop grid. On a phone the one that survived ran straight down the middle
+       of every headline and through the agent's face. */
+    .guides, .menu, .pad, .features, .ghostq, .rule { display: none; }
+    .nav { grid-template-columns: 1fr auto; padding: 0; }
+    .brand { padding-left: var(--g); gap: 8px; }
+    .brand img { width: 28px; }
+    .brand b { font-size: 16px; }
+    .navbtn { padding-right: var(--g); }
+    .launch { height: 32px; padding: 0 12px; font-size: 10.5px; }
+    /* One line or none: it wrapped to two inside a 30px bar and spilled out of the bottom of it. */
+    .topbar { padding: 0 6px 0 var(--g); }
+    .topbar span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
 
-    /* The robot fills a phone screen, so the copy needs something to sit on. */
-    .hero h1 span, .hero__kicker, .sub, .gateway h2 span, .quote p, .quote__try {
-      background: rgba(236, 228, 214, .88);
+    /* The office comes back on a phone, as a photograph of itself: the live frame is the whole app,
+       which is too much to ask a phone to download for a backdrop. Same floor, same framing, same
+       late sun. */
+    #office img { display: block; }
+    #office iframe { display: none; }
+
+    /* The four sections that ride the agent were placed by percentages of a desktop screen. On a
+       phone that left two thirds of every screen empty and stacked the copy on the agent's face, so
+       here they go back into the flow: content from the top, the closing lines at the foot, and
+       nothing ever sitting on top of anything else. svh, not vh, so the address bar does not push
+       the foot of each one off the bottom. */
+    section:not(.sheet) {
+      height: auto; min-height: 100svh; display: flex; flex-direction: column;
+      padding: calc(var(--topbar) + var(--nav) + 26px) var(--g) 40px;
     }
-    .hero__kicker, .sub, .quote__try { padding: 4px 8px; width: max-content; max-width: 100%; }
-    .quote p { padding: 6px 10px; }
-    .arrows button { background: rgba(236, 228, 214, .88); }
+    /* The announcement bar is gone by the time anyone reaches these, so they clear the nav alone. */
+    #how, #product, #reviews { padding-top: calc(var(--nav) + 30px); }
+    .prompt, .hero, .sub, .scroll, .strip, .gateway, .tstm, .quote, .arrows, .steps {
+      position: relative; left: auto; right: auto; top: auto; bottom: auto; width: auto; transform: none;
+    }
+    /* What closes each screen sits at its foot, with the agent standing in the space above it. */
+    .hero, .gateway, .quote { margin-top: auto; }
+    /* A paper wash from the foot of the screen up, behind the copy and in front of the agent, so the
+       words read on their own instead of on patches of paper stuck over a face. */
+    #intro::after, #product::after, #reviews::after {
+      content: ''; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 58%; pointer-events: none;
+      background: linear-gradient(to top, rgba(236, 228, 214, .97) 18%, rgba(236, 228, 214, .82) 46%, rgba(236, 228, 214, 0));
+    }
+    /* Past the hero the agent is a close-up, its face at the height this wash reached; kept below the
+       chin there, so the copy reads and the face is not bleached out from behind it. */
+    #product::after, #reviews::after {
+      height: 40%;
+      background: linear-gradient(to top, rgba(236, 228, 214, .96) 30%, rgba(236, 228, 214, .7) 62%, rgba(236, 228, 214, 0));
+    }
 
-    /* Only the centre guide survives, so the painted-on ones follow. */
-    .sheetbg { background: linear-gradient(var(--line), var(--line)) 50% 0 / 1px 100% no-repeat, var(--paper); }
-    .sheet__in, .foot__in { padding: 0 16px; }
-    .foot__bar { margin-left: 16px; margin-right: 16px; }
-    .steps { left: 16px; right: 16px; top: auto; bottom: 7%; transform: none; }
+    .prompt__box { min-height: 0; }
+    .hero__kicker { margin-bottom: 12px; }
+    .hero h1 { font-size: clamp(46px, 14vw, 64px); }
+    .hero h1 span + span { margin-top: 8px; }
+    .sub { margin: 18px 0 0; font-size: 16px; line-height: 1.5; max-width: 34ch; }
+    .scroll { align-self: flex-end; margin-top: 18px; }
+
+    .steps { padding-top: 0; }
+    .steps__head h2 { font-size: clamp(34px, 10vw, 44px); }
     .steps__list { grid-template-columns: 1fr; }
     .steps__list li { padding: 16px 16px 18px; }
-    .steps__list p { font-size: 12.5px; }
-    .loopicon { width: 34px; height: 34px; }
+    .steps__list b { margin-top: 10px; }
+    .steps__list p { font-size: 13.5px; }
+    .loopicon { width: 40px; height: 38px; }
+
+    .strip { height: 60px; }
+    .tab { flex-basis: 74vw; }
+    .gateway h2 { font-size: clamp(34px, 10vw, 46px); }
+
+    .tstm { flex-wrap: wrap; height: auto; gap: 10px 14px; padding: 0 0 14px; }
+    .tstm__who svg { width: 44px; height: 44px; }
+    .tstm__role { margin-left: 0; flex-basis: 100%; }
+    .quote p { font-size: clamp(22px, 6.4vw, 28px); line-height: 1.22; }
+    .quote__try { margin-top: 18px; }
+    .arrows { margin-top: 20px; }
+
+    .sheetbg { background: linear-gradient(174deg, var(--paper-lit), var(--paper) 46%, var(--paper-deep)); }
+    .sheet { padding: 72px 0; }
+    .sheet__in, .foot__in { padding: 0 var(--g); }
+    .sheet__head h2 { font-size: clamp(30px, 8.6vw, 40px); }
+    .sheet__lead { font-size: 15px; }
+    .foot__bar { margin-left: var(--g); margin-right: var(--g); }
     .facts { grid-template-columns: repeat(2, 1fr); }
+    .facts > div { padding: 14px 14px 16px; }
+    .acc__a p { padding-left: 0; }
+    /* The loop figure's labels hang off its edges by design on a wide screen; on a narrow one that
+       is exactly what pushed the page wider than the phone. */
+    .cycle { overflow: hidden; }
 
     /* The loop figure keeps its own units but is drawn a third of the width, so its labels have to
        grow in those units to come out the same size on the glass. */
@@ -637,8 +804,10 @@
     /* The figures are built without their SMIL at all, so only the CSS animations are left here. */
     .prompt__box i, .scroll__arrow { animation: none; }
     .hcard { transition: none; }
-    .rv { opacity: 1; transform: none; }
-    .rv.is-in { transition: none; }
+    /* Everything arrives already in place: no rise, no mask, no cascade, no scroll-tied drift. */
+    .js .rv, .js .cascade > *, .js .split .w > i { opacity: 1; transform: none; transition: none !important; }
+    .plan__stage, .cycle svg, .atlas svg { animation: none !important; }
+    .acc__a, .acc__a p, .acc__i::before, .acc__i::after { transition: none; }
   }
 </style>
 
@@ -653,7 +822,10 @@
 </head>
 
 <body>
-<div id="office" aria-hidden="true"><iframe id="officeframe" title="The Nine2Five office floor" tabindex="-1"></iframe></div>
+<div id="office" aria-hidden="true">
+  <iframe id="officeframe" title="The Nine2Five office floor" tabindex="-1"></iframe>
+  <img id="officestill" alt="" decoding="async" />
+</div>
 <canvas id="bot"></canvas>
 
 <div class="guides" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -700,19 +872,8 @@
   <div class="navbtn"><button class="launch" type="button">&bull;&bull; Enter the office</button></div>
 </nav>
 
-<aside class="rail" aria-hidden="true">
-  <div class="rail__dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="rail__tag" id="railtag">
-    <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" stroke-width="1.1">
-      <circle cx="5.5" cy="5.5" r="4.6" /><path d="M5.5 5.5V2.2" stroke-linecap="round" />
-    </svg>
-    <span id="railname">Intro</span>
-  </div>
-  <div class="rail__menu">&#8801; Menu</div>
-</aside>
-
 <main>
-  <section id="intro" data-rail="Intro">
+  <section id="intro">
     <div class="prompt rv" style="--d:.1s">
       <div class="prompt__tab"><span>&ldquo;</span></div>
       <div class="prompt__box">
@@ -754,7 +915,7 @@
     <div class="rule rule--foot"></div>
   </section>
 
-  <section id="how" data-rail="How">
+  <section id="how">
     <div class="steps">
       <header class="steps__head rv" style="--d:.1s">
         <p class="mono kicker">Three steps</p>
@@ -783,7 +944,7 @@
     </div>
   </section>
 
-  <section id="product" data-rail="Desks">
+  <section id="product">
     <div class="strip rv" style="--d:.1s">
       <div class="strip__track" id="track"></div>
     </div>
@@ -796,7 +957,7 @@
     </div>
   </section>
 
-  <section id="reviews" data-rail="Reviews">
+  <section id="reviews">
     <div class="tstm rv" style="--d:.1s">
       <div class="tstm__k">
         <span>TSTMNL</span>
@@ -831,7 +992,7 @@
     <p class="ghostq" id="rghost" aria-hidden="true"></p>
   </section>
 
-  <section id="floor" data-rail="Floor" class="sheet sheetbg">
+  <section id="floor" class="sheet sheetbg">
     <div class="sheet__in">
       <header class="sheet__head rv" style="--d:.1s">
         <p class="mono kicker">The floor</p>
@@ -858,7 +1019,7 @@
     </div>
   </section>
 
-  <section id="loop" data-rail="Loop" class="sheet sheetbg">
+  <section id="loop" class="sheet sheetbg">
     <div class="sheet__in">
       <header class="sheet__head rv" style="--d:.1s">
         <p class="mono kicker">The loop</p>
@@ -889,7 +1050,7 @@
     </div>
   </section>
 
-  <section id="pool" data-rail="Pool" class="sheet sheetbg">
+  <section id="pool" class="sheet sheetbg">
     <div class="sheet__in">
       <header class="sheet__head rv" style="--d:.1s">
         <p class="mono kicker">The pool</p>
@@ -934,21 +1095,37 @@
       </div>
 
       <div class="levers">
-        <div class="rv" style="--d:.4s">
+        <div class="rv">
           <b>Lever one &mdash; the card</b>
           <h3>How much arrives</h3>
-          <p>Your share is your card&rsquo;s power times its condition, over the rated power of the whole floor.
-            Three cards: 1,000, 1,450 and 2,100. A faster card wears faster, so the one that earns most also costs
-            most to keep running &mdash; that is the whole trade.</p>
+          <p>Your card&rsquo;s power times its condition, over the whole floor.</p>
+          <div class="acc">
+            <button class="acc__q" type="button" aria-expanded="false" aria-controls="lever-1">
+              <span>How the card decides it</span><i class="acc__i" aria-hidden="true"></i>
+            </button>
+            <div class="acc__a" id="lever-1" inert><div>
+              <p>Your share is your card&rsquo;s power times its condition, over the rated power of the whole floor.
+                Three cards: 1,000, 1,450 and 2,100. A faster card wears faster, so the one that earns most also costs
+                most to keep running &mdash; that is the whole trade.</p>
+            </div></div>
+          </div>
         </div>
-        <div class="rv" style="--d:.45s">
+        <div class="rv">
           <b>Lever two &mdash; the desk level</b>
           <h3>What it arrives as</h3>
-          <p>A level buys breadth, never speed. The ladder follows the money: level 1 is paid in USDC, the dev's
-            weekly top-up. Level 2 is also paid in <b>HYPE</b> &mdash; the gas token, and what the creator fee arrives
-            as. So a hot desk earns dollars and a single screen also earns something that can move. Two desks on the
-            same card earn the identical amount at level 1 and at level 5 &mdash; only what it arrives as changes.
-            Levels 3 to 5 are held for revenue sources that do not exist yet and pay nothing today.</p>
+          <p>A level changes what you are paid in, never how much.</p>
+          <div class="acc">
+            <button class="acc__q" type="button" aria-expanded="false" aria-controls="lever-2">
+              <span>How the ladder follows the money</span><i class="acc__i" aria-hidden="true"></i>
+            </button>
+            <div class="acc__a" id="lever-2" inert><div>
+              <p>A level buys breadth, never speed. The ladder follows the money: level 1 is paid in USDC, the dev's
+                weekly top-up. Level 2 is also paid in <strong>HYPE</strong> &mdash; the gas token, and what the creator fee
+                arrives as. So a hot desk earns dollars and a single screen also earns something that can move. Two desks
+                on the same card earn the identical amount at level 1 and at level 5 &mdash; only what it arrives as
+                changes. Levels 3 to 5 are held for revenue sources that do not exist yet and pay nothing today.</p>
+            </div></div>
+          </div>
         </div>
       </div>
 
@@ -956,7 +1133,7 @@
     </div>
   </section>
 
-  <section id="cast" data-rail="Cast" class="sheet sheetbg">
+  <section id="cast" class="sheet sheetbg">
     <div class="sheet__in">
       <header class="sheet__head rv" style="--d:.1s">
         <p class="mono kicker">The cast</p>
@@ -989,6 +1166,90 @@
     </div>
   </section>
 
+  <!-- Every answer here is a figure already stated somewhere above, said once more in the shape of
+       the question someone actually arrives with. Nothing new is claimed in this section. -->
+  <section id="faq" class="sheet sheetbg">
+    <div class="sheet__in faq__row">
+      <header class="sheet__head rv">
+        <p class="mono kicker">Questions</p>
+        <h2>Before You Clock In</h2>
+        <p class="sheet__lead">The short answers to what people ask first. Open any of them; every number is the
+          same one the rest of this page uses.</p>
+        <button class="launch faq__cta" type="button">&bull;&bull; Enter the office</button>
+      </header>
+
+      <div class="faq__list rv">
+        <div class="acc">
+          <button class="acc__q" type="button" aria-expanded="false" aria-controls="faq-1">
+            <span class="acc__n">01</span><span>Do I have to deposit anything?</span><i class="acc__i" aria-hidden="true"></i>
+          </button>
+          <div class="acc__a" id="faq-1" inert><div>
+            <p>No. You hold 1,000,000 $925 &mdash; a tenth of a percent of supply &mdash; in your own wallet. Nothing is
+              deposited, nothing is locked, and no contract ever holds your balance.</p>
+          </div></div>
+        </div>
+        <div class="acc">
+          <button class="acc__q" type="button" aria-expanded="false" aria-controls="faq-2">
+            <span class="acc__n">02</span><span>Do I need a wallet just to look around?</span><i class="acc__i" aria-hidden="true"></i>
+          </button>
+          <div class="acc__a" id="faq-2" inert><div>
+            <p>No. The office opens straight onto the floor for everyone, on any browser, phone included. Walk it,
+              open the leaderboard, read the statistics. A wallet is only asked for when you take a desk.</p>
+          </div></div>
+        </div>
+        <div class="acc">
+          <button class="acc__q" type="button" aria-expanded="false" aria-controls="faq-3">
+            <span class="acc__n">03</span><span>What does a desk pay, and in what?</span><i class="acc__i" aria-hidden="true"></i>
+          </button>
+          <div class="acc__a" id="faq-3" inert><div>
+            <p>Every 24-hour epoch pays a share of the reward pool. USDC at any desk, and HYPE as well once the desk
+              reaches level 2. Never $925. Nothing expires, so you can claim on the hour or once a month.</p>
+          </div></div>
+        </div>
+        <div class="acc">
+          <button class="acc__q" type="button" aria-expanded="false" aria-controls="faq-4">
+            <span class="acc__n">04</span><span>How big is my share?</span><i class="acc__i" aria-hidden="true"></i>
+          </button>
+          <div class="acc__a" id="faq-4" inert><div>
+            <p>Your card&rsquo;s power times its condition, over the rated power of the whole floor. The three cards
+              rate 1,000, 1,450 and 2,100. Condition wears 2&ndash;3.94% an epoch and stops at 35%; a refurbish puts it
+              back. The desk level changes what you are paid in, never how much.</p>
+          </div></div>
+        </div>
+        <div class="acc">
+          <button class="acc__q" type="button" aria-expanded="false" aria-controls="faq-5">
+            <span class="acc__n">05</span><span>Where does the pool&rsquo;s money come from &mdash; and can it run dry?</span><i class="acc__i" aria-hidden="true"></i>
+          </button>
+          <div class="acc__a" id="faq-5" inert><div>
+            <p>It is filled by hand: the dev&rsquo;s weekly USDC, and the creator fee $925 earns on Montra, in HYPE. It
+              releases 4% of its balance a day, so it settles where what comes in equals what goes out &mdash; at
+              $200 a week, around $714, paying about $28.57 a day indefinitely. It pays at the rate it is funded, so
+              no run on it can empty it.</p>
+          </div></div>
+        </div>
+        <div class="acc">
+          <button class="acc__q" type="button" aria-expanded="false" aria-controls="faq-6">
+            <span class="acc__n">06</span><span>What happens to the $925 I spend?</span><i class="acc__i" aria-hidden="true"></i>
+          </button>
+          <div class="acc__a" id="faq-6" inert><div>
+            <p>It is burned, all of it. Upgrading a desk, fitting a card and refurbishing a worn one are the only ways
+              $925 leaves a wallet, and every one of those fees goes to the dead address. The office cannot mint, has
+              no emission and no admin key.</p>
+          </div></div>
+        </div>
+        <div class="acc">
+          <button class="acc__q" type="button" aria-expanded="false" aria-controls="faq-7">
+            <span class="acc__n">07</span><span>What if I sell?</span><i class="acc__i" aria-hidden="true"></i>
+          </button>
+          <div class="acc__a" id="faq-7" inert><div>
+            <p>The desk is yours for as long as you hold. Sell below the 1,000,000 $925 threshold and the seat frees up
+              for someone else; there are 200 on the floor.</p>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <footer class="foot sheetbg">
     <div class="foot__in">
       <div>
@@ -1012,6 +1273,7 @@
           <li><a href="#pool">The reward pool</a></li>
           <li><a href="#floor">The floor plan</a></li>
           <li><a href="#cast">The cast</a></li>
+          <li><a href="#faq">Questions</a></li>
           <li><a href="/docs/">Docs &mdash; every number</a></li>
           <li><a href="/">Open the app &#8599;</a></li>
         </ul>
@@ -1052,6 +1314,168 @@
   </footer>
 </main>
 
+<script>
+/* ===== motion ============================================================ */
+// A plain script, and a separate one. The module below imports three.js; if that ever fails to load,
+// the copy on this page still has to arrive, so nothing in here depends on it. It runs as soon as the
+// parser reaches it - before the deferred module - which is what lets the first screen start
+// moving without waiting on a 3D library.
+(() => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // --- headings, a word at a time -------------------------------------------
+  // Words, not lines: a line break moves with the width of the screen and the font that arrives, a
+  // word never does, so this needs no waiting on fonts and no re-split on resize. The heading keeps
+  // its whole sentence as its accessible name; the pieces are hidden from screen readers.
+  for (const h of document.querySelectorAll('.hero h1, .gateway h2, .steps__head h2, .sheet__head h2')) {
+    h.classList.add('split');
+    h.setAttribute('aria-label', h.textContent.replace(/\s+/g, ' ').trim());
+    let k = 0;
+    const walk = (node) => {
+      for (const n of [...node.childNodes]) {
+        if (n.nodeType === 1) { walk(n); continue; }
+        if (n.nodeType !== 3 || !n.nodeValue.trim()) continue;
+        const frag = document.createDocumentFragment();
+        for (const part of n.nodeValue.split(/(\s+)/)) {
+          if (!part) continue;
+          if (!part.trim()) { frag.append(' '); continue; }
+          const w = document.createElement('span');
+          w.className = 'w';
+          w.setAttribute('aria-hidden', 'true');
+          const i = document.createElement('i');
+          i.textContent = part;
+          i.style.setProperty('--k', k++);
+          w.append(i);
+          frag.append(w);
+        }
+        n.replaceWith(frag);
+      }
+    };
+    walk(h);
+  }
+
+  // --- rows that follow their block in ---------------------------------------
+  const CASCADE = '.ledger dl, .facts, #tones, .foot ul, .faq__list';
+  const index = () => document.querySelectorAll(CASCADE).forEach((list) => {
+    list.classList.add('cascade');
+    [...list.children].forEach((c, i) => c.style.setProperty('--k', i));
+  });
+  index();
+  // The skin strip is built by the module, which runs after this; index again once it has.
+  addEventListener('DOMContentLoaded', index);
+
+  // The footer was the one part of the page that never arrived; it does now, column by column.
+  document.querySelectorAll('.foot__in > *, .foot__bar').forEach((n) => n.classList.add('rv'));
+
+  // --- a kicker decodes like the office log ----------------------------------
+  // The page already types its log line by line; a section label resolving out of noise, left to
+  // right, is the same terminal saying where you are. Mono type, so nothing reflows while it runs.
+  const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789$#%&+=/<>';
+  function decode(el) {
+    if (el.dataset.decoded) return;
+    el.dataset.decoded = '1';
+    const text = el.textContent;
+    el.setAttribute('aria-label', text);
+    const start = performance.now() + 120;
+    const dur = 520 + text.length * 22;
+    const tick = (now) => {
+      const t = Math.max(0, Math.min(1, (now - start) / dur));
+      const fixed = Math.floor(t * text.length);
+      let out = text.slice(0, fixed);
+      for (let i = fixed; i < text.length; i++) out += text[i] === ' ' ? ' ' : GLYPHS[(Math.random() * GLYPHS.length) | 0];
+      el.textContent = out;
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  // --- a figure counts up to itself ------------------------------------------
+  // Every number in the string runs from zero, keeping its own prefix, suffix, commas and decimal
+  // places, so "$28.57" and "91 × 61" come out exactly as written. If something else writes to the
+  // element meanwhile - the floor fills in its own counts once the plan has loaded - the count
+  // stands aside rather than painting a stale value over the new one.
+  function count(el) {
+    const text = el.textContent;
+    const nums = [...text.matchAll(/\d[\d,]*(\.\d+)?/g)];
+    if (!nums.length) return;
+    const start = performance.now();
+    const dur = 1400;
+    let wrote = text;
+    const tick = (now) => {
+      if (el.textContent !== wrote) return;
+      const t = Math.min(1, (now - start) / dur);
+      const e = 1 - (1 - t) ** 4;
+      let out = '';
+      let last = 0;
+      for (const m of nums) {
+        const places = m[1] ? m[1].length - 1 : 0;
+        const value = parseFloat(m[0].replace(/,/g, '')) * e;
+        out += text.slice(last, m.index)
+          + value.toLocaleString('en-US', { minimumFractionDigits: places, maximumFractionDigits: places });
+        last = m.index + m[0].length;
+      }
+      wrote = out + text.slice(last);
+      el.textContent = wrote;
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  // --- reveal, one block at a time, as each one reaches the screen ------------
+  // Blocks that come into view together are staggered in reading order - top to bottom, then left
+  // to right - so a row of cards lands as a sequence and not as a slab.
+  function show(el, order) {
+    el.style.setProperty('--d', `${order * 90}ms`);
+    el.classList.add('is-in');
+    if (calm) return;
+    el.querySelectorAll('.kicker, .hero__kicker').forEach(decode);
+    if (el.matches('.facts')) el.querySelectorAll('dd').forEach(count);
+  }
+  const blocks = [...document.querySelectorAll('.rv')];
+  if (calm || !('IntersectionObserver' in window)) {
+    blocks.forEach((el) => el.classList.add('is-in'));
+  } else {
+    const io = new IntersectionObserver((entries) => {
+      const fresh = entries.filter((e) => e.isIntersecting).map((e) => e.target);
+      const at = new Map(fresh.map((el) => [el, el.getBoundingClientRect()]));
+      fresh.sort((a, b) => (at.get(a).top - at.get(b).top) || (at.get(a).left - at.get(b).left));
+      fresh.forEach((el, i) => { io.unobserve(el); show(el, i); });
+    // The bottom margin is small on purpose. At 8% the hero's own closing line and the scroll link -
+    // both set 3.6% off the foot of the first screen - sat inside it and never arrived at all.
+    }, { threshold: .12, rootMargin: '0px 0px -5% 0px' });
+    blocks.forEach((el) => io.observe(el));
+  }
+
+  // --- rows that open in place -----------------------------------------------
+  for (const acc of document.querySelectorAll('.acc')) {
+    const q = acc.querySelector('.acc__q');
+    const a = acc.querySelector('.acc__a');
+    const set = (open) => {
+      acc.classList.toggle('is-open', open);
+      q.setAttribute('aria-expanded', String(open));
+      a.inert = !open;
+    };
+    q.addEventListener('click', () => {
+      const open = !acc.classList.contains('is-open');
+      // One answer at a time in the questions: a list that only ever grows pushes the next
+      // question further down every time one is read.
+      if (open) acc.parentElement.querySelectorAll(':scope > .acc.is-open').forEach((o) => o !== acc && o.querySelector('.acc__q').click());
+      set(open);
+      if (!open) return;
+      // A row near the foot of the window opens downwards, out of sight, and whoever asked never
+      // sees the answer. Once it has opened, glide just far enough to bring the whole of it on.
+      setTimeout(() => {
+        const r = acc.getBoundingClientRect();
+        const over = r.bottom - (innerHeight - 28);
+        if (over > 0) scrollBy({ top: Math.min(over, r.top - 96), behavior: calm ? 'auto' : 'smooth' });
+      }, 420);
+    });
+  }
+
+  window.__motion = true;
+})();
+</script>
+
 <script type="module">
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -1065,33 +1489,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 40), { passive: true });
 document.getElementById('dismiss').addEventListener('click', () => document.body.classList.add('dismissed'));
 
-const sections = [...document.querySelectorAll('section')];
-
-// Reveal: each block eases in the first time its section comes into view. Keyed off the section's
-// top edge rather than a ratio, because the later sections are taller than the viewport and their
-// intersection ratio can never reach a threshold like .5.
-const reveal = new IntersectionObserver((entries) => {
-  for (const e of entries) {
-    if (!e.isIntersecting) continue;
-    e.target.querySelectorAll('.rv').forEach((n) => n.classList.add('is-in'));
-    reveal.unobserve(e.target);
-  }
-}, { threshold: 0, rootMargin: '0px 0px -12% 0px' });
-sections.forEach((s) => reveal.observe(s));
-
-// Right rail: the label slides to whichever section is crossing the middle of the screen.
-const RAIL_TRAVEL = 244;   // the rail is 270px tall and the tag is about 26px
-const railTag = document.getElementById('railtag');
-const railName = document.getElementById('railname');
-const railWatch = new IntersectionObserver((entries) => {
-  for (const e of entries) {
-    if (!e.isIntersecting) continue;
-    const i = sections.indexOf(e.target);
-    railName.textContent = e.target.dataset.rail;
-    railTag.style.top = `${(i / (sections.length - 1)) * RAIL_TRAVEL}px`;
-  }
-}, { threshold: 0, rootMargin: '-50% 0px -50% 0px' });
-sections.forEach((s) => railWatch.observe(s));
+// The reveals, the split headings and the open-and-close rows live in the plain script above this
+// one, so they work whether or not three.js ever arrives.
 
 /* ===== the office behind the hero ======================================== */
 // Not a picture of the floor but the floor: the app in ?bare=1, framed on the desk block, with its
@@ -1126,16 +1525,24 @@ const officeFrame = document.getElementById('officeframe');
 let officeLit = 0;       // 0 before the floor exists, eased up to 1 once it does
 let officeReady = false;
 
-if (!calm && innerWidth > 860) addEventListener('load', () => {
-  officeFrame.src = `${OFFICE_URL}?bare=1&people=14&pool=5&cx=-2.5&cz=-6&r=6`;
-  // Same origin, so the frame's own ready flag is readable; main.js sets it once the floor is up.
-  const poll = setInterval(() => {
-    if (!officeFrame.contentWindow?.__ready) return;
-    clearInterval(poll);
-    officeReady = true;
-    document.body.classList.add('office');
-  }, 400);
-});
+if (innerWidth > 860) {
+  if (!calm) addEventListener('load', () => {
+    officeFrame.src = `${OFFICE_URL}?bare=1&people=14&pool=5&cx=-2.5&cz=-6&r=6`;
+    // Same origin, so the frame's own ready flag is readable; main.js sets it once the floor is up.
+    const poll = setInterval(() => {
+      if (!officeFrame.contentWindow?.__ready) return;
+      clearInterval(poll);
+      officeReady = true;
+      document.body.classList.add('office');
+    }, 400);
+  });
+} else {
+  // A phone gets the floor as a photograph of itself (tools/render-hero.mjs), set here rather than
+  // in the markup so a desktop never downloads it. It eases in the same way the live frame does.
+  const still = document.getElementById('officestill');
+  still.addEventListener('load', () => { officeReady = true; document.body.classList.add('office'); }, { once: true });
+  still.src = '/hero-office.jpg';
+}
 
 /* ===== isometric figures ================================================= */
 // Drawn the way the other projects' figures are, down to the projection: x and y run along the
@@ -1236,7 +1643,10 @@ function loopFigure() {
     return `<text class="${cls}" x="${(x + ox).toFixed(1)}" y="${(y + oy).toFixed(1)}">${text}</text>`;
   };
 
-  return `<svg viewBox="-108 -40 318 222" role="img" aria-label="The loop as a floor: every fee rides off a desk, under the fee gate and into a burn pit, while the reward pool is filled from above by hand and its track runs back round the front to pay the next shift">
+  // Wide enough for the labels as well as the solids. At 318 the pool's label ran past the right
+  // edge: a desktop showed it only because an SVG's overflow happened to be visible there, and a
+  // phone - which has to clip it - cut it off mid-word.
+  return `<svg viewBox="-110 -42 346 226" role="img" aria-label="The loop as a floor: every fee rides off a desk, under the fee gate and into a burn pit, while the reward pool is filled from above by hand and its track runs back round the front to pay the next shift">
     <ellipse class="isoglow" cx="40" cy="80" rx="200" ry="110" />
     ${floorGrid([0, 240], [0, 120])}
 
@@ -1408,7 +1818,10 @@ const tabs = [...track.children];
 
 let at = 0;
 function paintTabs() {
-  track.style.transform = `translateX(calc(${-at} * 33vw))`;
+  // By the tab's own position rather than a fixed 33vw a step: the tabs are a third of the screen on
+  // a desktop and three quarters of it on a phone, where 33vw a step slid the current tab off the
+  // side and left the strip looking empty.
+  track.style.transform = `translate3d(${-tabs[at].offsetLeft}px, 0, 0)`;
   tabs.forEach((t, i) => {
     t.classList.toggle('is-on', i === at);
     t.classList.toggle('is-past', i < at);
@@ -1684,8 +2097,12 @@ document.getElementById('tones').innerHTML = TONES
 
 /* ===== the robot ========================================================= */
 const canvas = document.getElementById('bot');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+// A phone screen is small enough to draw at its own density - a Pixel at 2.6x was being drawn at 2x
+// and stretched, which is the softness on the agent's edges. A desktop at 2x is already eight million
+// pixels for one character, and more buys nothing anyone can see.
+const DPR = Math.min(devicePixelRatio, innerWidth < 900 ? 3 : 2);
+renderer.setPixelRatio(DPR);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1845,13 +2262,34 @@ addEventListener('pointermove', (e) => {
   pointer.ty = (e.clientY / innerHeight) * 2 - 1;
 }, { passive: true });
 
+// Where the agent is in its story, from the sections themselves rather than from multiples of the
+// screen height. On a desktop the four that ride it are exactly one screen each and the two agree;
+// on a phone they are as tall as their content, and counting screens put the quote panel up while
+// the reviews were still a screen away.
+const riding = ['intro', 'how', 'product', 'reviews'].map((id) => document.getElementById(id));
+let marks = [];
+const measure = () => { marks = riding.map((s) => s.offsetTop); };
+function progress() {
+  const y = scrollY;
+  for (let i = marks.length - 1; i >= 0; i--) {
+    if (y < marks[i]) continue;
+    if (i === marks.length - 1) return i;
+    return i + Math.min(1, (y - marks[i]) / (marks[i + 1] - marks[i]));
+  }
+  return 0;
+}
+
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  measure();
 }
 addEventListener('resize', resize);
 resize();
+// Fonts and images change the heights the marks were read from.
+addEventListener('load', measure);
+document.fonts?.ready.then(measure);
 
 const look = new THREE.Vector3();
 const clock = new THREE.Clock();
@@ -1867,11 +2305,16 @@ renderer.setAnimationLoop(() => {
 
   // Scroll, smoothed so a trackpad flick does not snap the camera. Capped at the reviews: the
   // sections past it sit on paper and cover the canvas, so there is nothing left to move.
-  const target = Math.min(REVIEWS_AT, Math.max(0, scrollY / innerHeight));
-  p += (target - p) * .08;
+  //
+  // The smoothing is a rate per second, not a fraction per frame. At a fixed 8% a frame the camera
+  // ran twice as fast on a 120Hz phone as on a 60Hz laptop and lurched whenever a frame was dropped;
+  // this lands in the same place in the same time on any screen. 5.5 a second is the old 8% at 60Hz.
+  const follow = (rate) => 1 - Math.exp(-rate * Math.min(dt, .1));
+  const target = Math.min(REVIEWS_AT, progress());
+  p += (target - p) * follow(5.5);
 
-  pointer.x += (pointer.tx - pointer.x) * .06;
-  pointer.y += (pointer.ty - pointer.y) * .06;
+  pointer.x += (pointer.tx - pointer.x) * follow(3.8);
+  pointer.y += (pointer.ty - pointer.y) * follow(3.8);
 
   // The office belongs to the first screen: it eases in when the floor is ready and is gone again
   // by the time the second one is up, which is where paper takes over.
@@ -1908,8 +2351,10 @@ renderer.setAnimationLoop(() => {
 
   // The quote panel rises in once the reviews are most of the way up.
   const wantQuote = p > QUOTE_AT ? 1 : 0;
+  // Per second, for the same reason as the camera: three a second is the old 5% a frame at 60Hz.
   if (quoteMix !== wantQuote) {
-    quoteMix = wantQuote > quoteMix ? Math.min(1, quoteMix + .05) : Math.max(0, quoteMix - .05);
+    const step = Math.min(dt, .1) * 3;
+    quoteMix = wantQuote > quoteMix ? Math.min(1, quoteMix + step) : Math.max(0, quoteMix - step);
   }
   quotePanel.visible = quoteMix > .01;
   if (quotePanel.visible) {
