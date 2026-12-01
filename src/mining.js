@@ -271,6 +271,17 @@ export function stocks(p, share) {
   }).sort((a, b) => b.value - a.value);
 }
 
+// The last few settled epochs, newest first: what each paid and which asset it dropped. Same draws
+// as the profit curve, so the rows add up to the same career the chart shows.
+export function epochLog(p, share, count = 7) {
+  return Array.from({ length: Math.min(count, p.shifts) }, (_, k) => {
+    const e = p.shifts - 1 - k;
+    const usd = profitAt(p, share, e + 1) - profitAt(p, share, e);
+    const asset = STOCKS[Math.floor(draw(p.seed, 5000 + e) * STOCKS.length)];
+    return { ago: k, usd, symbol: asset.symbol, amount: usd / asset.price };
+  });
+}
+
 // --- when refurbishing is worth it -------------------------------------------
 /// Epochs for a refurbishment to pay for itself, at the floor as it stands right now.
 ///

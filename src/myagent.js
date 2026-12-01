@@ -39,6 +39,7 @@ const MARKUP = `
           <div class="me__acts">
             <button class="btn me__find" type="button">Find on map</button>
             <button class="btn me__edit" type="button">Edit character</button>
+            <button class="btn btn--primary me__share" type="button">Share PnL</button>
           </div>
         </header>
 
@@ -130,7 +131,7 @@ const MARKUP = `
   </div>
 </div>`;
 
-export function createMyAgent({ onEdit, onFind } = {}) {
+export function createMyAgent({ onEdit, onFind, onShare } = {}) {
   const wrap = el(MARKUP);
   document.body.appendChild(wrap);
   const $ = (s) => wrap.querySelector(s);
@@ -139,7 +140,7 @@ export function createMyAgent({ onEdit, onFind } = {}) {
     'frames', 'chart', 'canvas', 'skinName', 'swatches', 'edit', 'find', 'condition', 'wear', 'wearNote',
     'refurb', 'epoch', 'emission', 'vault', 'pool', 'burned', 'sink', 'note',
     'paidIn', 'cardName', 'cardTier', 'cardCanvas', 'cardPicks', 'cardSpec', 'cardNote', 'cardFit',
-    'drops', 'dropTotal', 'dropNote', 'payback', 'watchCmd', 'watchCopy']
+    'drops', 'dropTotal', 'dropNote', 'payback', 'watchCmd', 'watchCopy', 'share']
     .map((k) => [k, $(`.me__${k}`)]));
 
   let roster = [];
@@ -197,6 +198,7 @@ export function createMyAgent({ onEdit, onFind } = {}) {
 
   parts.edit.addEventListener('click', () => { close(); onEdit?.(); });
   parts.find.addEventListener('click', () => { close(); onFind?.(me); });
+  parts.share.addEventListener('click', () => { if (me) onShare?.(me, parts.share); });
 
   parts.swatches.innerHTML = SKIN_TONES.map((t, i) => `
     <button type="button" data-i="${i}" title="${t.name}"

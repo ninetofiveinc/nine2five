@@ -210,6 +210,17 @@ if (after.share === before.share) problems.push(`fitting a card did not change t
 if (!/Arbiter/.test(after.name)) problems.push(`the fitted card still reads ${after.name}`);
 if (!after.disabled) problems.push('the fit button stayed live on the card already fitted');
 
+// Share PnL from your own sheet: a picture is drawn, and the post links back to this agent.
+await tap('.me__share');
+let picture = '';
+for (let waited = 0; waited < 15000 && !picture.startsWith('data:image/png'); waited += 300) {
+  await page.waitForTimeout(300);
+  picture = await page.evaluate(() => document.querySelector('.share__img').src);
+}
+if (picture.length < 20000) problems.push(`the PnL card looks blank (${picture.length} chars)`);
+const post = decodeURIComponent(await page.getAttribute('.share__x', 'href'));
+if (!/has made \+\$[\d,.]+ mining at Nine2Five/.test(post) || !/[?&]agent=\d+/.test(post)) problems.push(`the X post reads "${post}"`);
+
 console.log(JSON.stringify({
   floor: `${floor.tagged}/${floor.agents} agents tagged`,
   sound: `${quiet.state} -> ${sound.state}, clock ${sound.time.toFixed(2)}s, ${sound.chords} chord(s), ${sound.room} room, ${uiSounds} ui, gain ${sound.gain.toFixed(5)}`,
@@ -217,6 +228,7 @@ console.log(JSON.stringify({
     + `${sheet.rows.sinks} sinks, ${sheet.barsDrawn}/${sheet.bars} bars drawn, card shares ${sheet.cardShare.toFixed(1)}%`,
   cards: seen.map((s) => `${s.fit} | ${s.speed} | ${s.wear}`),
   fitted: `${before.power} -> ${after.power}, share ${before.share} -> ${after.share}, ${after.name}`,
+  share: `${Math.round(picture.length / 1024)}K picture, ${post.slice(0, 90)}`,
   problems,
 }, null, 1));
 await browser.close();

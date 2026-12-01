@@ -8,6 +8,7 @@ import { remembered } from './wallet.js';
 import { advance, protocol } from './mining.js';
 import { configured, readProtocol, tokens } from './chain.js';
 import { createUI } from './ui.js';
+import { createShare } from './share.js';
 import { createHUD } from './hud.js';
 import { createMyAgent } from './myagent.js';
 import { createTags } from './tags.js';
@@ -293,6 +294,9 @@ async function build() {
   if (params.has('dbg')) Object.assign(window, { __scene: scene, __THREE: THREE, __renderer: renderer, __camera: camera, __controls: controls, __protocol: protocol });
   floorReady();
   if (!guest) restore();
+  // A shared link lands on the agent it was shared from.
+  const shared = agents.list.find((a) => String(a.seed) === params.get('agent'));
+  if (shared) { select(shared); focusOn(shared); }
 }
 
 // The header is live from the first frame, so a wallet can be connected while the office is still
@@ -381,7 +385,14 @@ addEventListener('resize', () => {
 });
 
 // --- picking an agent ------------------------------------------------------
-const ui = createUI();
+const share = createShare();
+// Your own agent goes out under the name you gave it and the address you connected; anyone else's
+// under the generated ones, which are all a visitor following the link will see.
+const sharePnl = (agent, from) => share.open(agent, {
+  roster: agents.list, elapsed, from,
+  name: agent.nickname, wallet: agent === player ? agent.address ?? undefined : undefined,
+});
+const ui = createUI({ onShare: sharePnl });
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let pressedAt = null;
@@ -417,12 +428,20 @@ function onScreen(agent) {
   return { x: (_p.x + 1) / 2 * innerWidth, y: (1 - _p.y) / 2 * innerHeight };
 }
 
+// The address bar follows the open card, so copying it is the same as sharing that agent.
+function linkTo(agent) {
+  const url = new URL(location.href);
+  if (agent) url.searchParams.set('agent', agent.seed); else url.searchParams.delete('agent');
+  history.replaceState(null, '', url);
+}
+
 function select(agent, from = null) {
   marker.visible = true;
+  linkTo(agent);
   ui.select(agent, {
     from: from ?? onScreen(agent),
     where: onScreen,
-    onClose: () => { marker.visible = false; },
+    onClose: () => { marker.visible = false; linkTo(null); },
   });
 }
 
@@ -443,6 +462,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 });
 
 const mine = createMyAgent({
+  onShare: sharePnl,
   async onEdit() {
     const choice = await creator.edit();
     if (!choice || !player) return;

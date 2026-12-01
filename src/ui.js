@@ -3,7 +3,7 @@ import { portrait } from './portrait.js';
 import { present, dismiss, swap } from './motion.js';
 import {
   profile, power, networkPower, pending, stocks, hashrate, upgradeCost, refurbishCost, profitAt,
-  spend, dropUsd, protocol, LEVEL_CAP, ratedPower, DESK_NAMES, TOKEN, EPOCH_SECONDS, CONDITION_FLOOR,
+  spend, dropUsd, protocol, epochLog, LEVEL_CAP, ratedPower, DESK_NAMES, TOKEN, EPOCH_SECONDS, CONDITION_FLOOR,
   money, token, usd, usdFine, percent,
 } from './mining.js';
 
@@ -28,6 +28,7 @@ const CARD = `
   <div class="card__focus">
     <span class="badge badge--power"><b class="card__power"></b></span>
     <span class="badge badge--level">LV <b class="card__level"></b></span>
+    <button class="btn card__share" type="button">Share PnL</button>
   </div>
 
   <nav class="tabs">
@@ -72,18 +73,20 @@ const CARD = `
       <p class="card__mined"></p>
     </section>
     <ul class="holdings card__holdings"></ul>
+    <div class="row log__head"><span>Last 7 epochs</span><b class="card__logTotal"></b></div>
+    <ol class="log card__log"></ol>
   </div>
 
   <p class="card__note">Sample figures until the contracts are live.</p>
 </aside>`;
 
-export function createUI() {
+export function createUI({ onShare } = {}) {
   const card = el(CARD);
   document.body.appendChild(card);
   const q = (c) => card.querySelector(`.card__${c}`);
   const parts = Object.fromEntries(['photo', 'name', 'wallet', 'statusText', 'desk-name', 'pips', 'level', 'boost',
     'power', 'share', 'epochreward', 'profit', 'pending', 'rate', 'epochbar', 'epoch', 'upgrade', 'claim', 'close',
-    'portfolio', 'mined', 'holdings', 'condition', 'wear', 'refurb', 'note']
+    'portfolio', 'mined', 'holdings', 'condition', 'wear', 'refurb', 'note', 'share', 'log', 'logTotal']
     .map((k) => [k, q(k)]));
 
   // Two panes behind one card: how the agent mines, and what the mining turned into.
@@ -134,6 +137,8 @@ export function createUI() {
     fill(current);
     tick(clock);
   });
+
+  parts.share.addEventListener('click', () => { if (current) onShare?.(current, parts.share); });
 
   parts.claim.addEventListener('click', () => {
     const p = current?.profile;
@@ -196,6 +201,15 @@ export function createUI() {
         <div class="hname"><b>${h.name}</b><small>${h.shares.toFixed(3)} ${h.symbol}</small></div>
         <div class="hval"><b>${usd(h.value)}</b><small class="${h.change >= 0 ? 'up' : 'down'}">${h.change >= 0 ? '+' : ''}${h.change.toFixed(2)}%</small></div>
       </li>`).join('');
+
+    // Line by line, so the total above is something you can check rather than take on trust.
+    const log = epochLog(p, share);
+    parts.logTotal.textContent = usd(log.reduce((s, r) => s + r.usd, 0));
+    const rows = log.map((r) => `
+      <li><span class="log__ep">#${Math.max(1, Math.floor(protocol.epoch) - 1 - r.ago)}</span>
+        <span class="tick">${r.symbol}</span><small>${r.amount.toFixed(r.symbol === 'USDC' ? 2 : 4)} ${r.symbol}</small>
+        <b>+${usd(r.usd)}</b></li>`).join('');
+    if (parts.log.innerHTML !== rows) parts.log.innerHTML = rows;
 
     const into = (p.sinceClaim + elapsed) % EPOCH_SECONDS;
     parts.epochbar.style.width = `${(into / EPOCH_SECONDS) * 100}%`;

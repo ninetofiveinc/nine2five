@@ -484,7 +484,7 @@
     }
     .card__grab { display: none; }
     .card__close {
-      position: absolute; top: 10px; right: 10px; width: 28px; height: 28px;
+      position: absolute; z-index: 2; top: 10px; right: 10px; width: 28px; height: 28px;
       border: 1px solid transparent; border-radius: var(--r-sm); background: transparent; color: var(--muted);
       font-size: 20px; line-height: 1; cursor: pointer;
     }
@@ -514,6 +514,40 @@
     .card__book b { display: block; margin-top: 3px; font: 700 23px var(--font-display); font-variant-numeric: tabular-nums; }
     .card__mined { margin: 3px 0 0; font-size: 11px; color: var(--muted); }
     .card__actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
+    .card__share { margin-left: auto; padding: 6px 12px; font-size: 11px; }
+    .me__share { grid-column: 1 / -1; }
+
+    /* The epoch log: one settled epoch a line, newest on top. */
+    .log__head { margin-top: 16px; }
+    .log { list-style: none; margin: 6px 0 0; padding: 0; }
+    .log li {
+      display: grid; grid-template-columns: 52px auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+      padding: 7px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums;
+    }
+    .log__ep { font: 400 11px var(--font-mono); color: var(--muted); }
+    .log small { font-size: 11px; color: var(--muted); }
+    .log b { font: 600 13px var(--font-display); color: var(--signal); }
+
+    /* Share PnL: the picture first, then the ways out. Above every other sheet, since it opens from them. */
+    .share { z-index: 34; }
+    .share__box { width: min(760px, 100%); }
+    .share__body { padding: 22px; overflow-y: auto; }
+    .share__title { margin: 0 0 14px; font: 700 17px var(--font-display); letter-spacing: .01em; }
+    .share__frame {
+      position: relative; aspect-ratio: 16 / 9; border-radius: var(--r-md); overflow: hidden;
+      background: #141414; box-shadow: 0 10px 30px rgba(20, 20, 20, .25);
+    }
+    .share__img { display: block; width: 100%; height: 100%; }
+    .share.is-busy .share__frame::after {
+      content: 'Drawing the card…'; position: absolute; inset: 0; display: grid; place-items: center;
+      color: rgba(244, 236, 220, .6); font: 400 12px var(--font-mono);
+      background: linear-gradient(100deg, transparent 30%, rgba(255, 154, 61, .12) 50%, transparent 70%) 0 0 / 250% 100%;
+      animation: share-sheen 1.2s linear infinite;
+    }
+    @keyframes share-sheen { to { background-position: -250% 0; } }
+    .share__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .share__acts .btn { flex: 1 1 120px; text-align: center; text-decoration: none; }
+    .share.is-busy .share__acts .btn { opacity: .5; pointer-events: none; }
     .card__note, .me__note { margin: 12px 0 0; font-size: 10px; color: var(--muted); }
     .card > .btn { width: 100%; margin-top: 12px; }
 

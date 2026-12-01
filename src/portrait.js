@@ -24,6 +24,11 @@ export function portrait(agentRoot) {
   const copy = skeletonClone(agentRoot);
   copy.position.set(0, 0, 0);
   copy.rotation.set(0, 0.32, 0);       // face the camera, turned slightly for a three-quarter view
+  // The earnings tag floats over the agent's head as a child sprite; left in, it counted as the top
+  // of the head and the crop pulled back to a tiny full-length figure.
+  const sprites = [];
+  copy.traverse((o) => { if (o.isSprite) sprites.push(o); });
+  sprites.forEach((s) => s.removeFromParent());
   scene.add(copy);
   copy.updateMatrixWorld(true);
 
