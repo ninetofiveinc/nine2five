@@ -28,7 +28,7 @@ const CARD = `
   <div class="card__focus">
     <span class="badge badge--power"><b class="card__power"></b></span>
     <span class="badge badge--level">LV <b class="card__level"></b></span>
-    <button class="btn card__share" type="button">Share PnL</button>
+    <button class="btn card__pnl" type="button">Share PnL</button>
   </div>
 
   <nav class="tabs">
@@ -86,7 +86,7 @@ export function createUI({ onShare } = {}) {
   const q = (c) => card.querySelector(`.card__${c}`);
   const parts = Object.fromEntries(['photo', 'name', 'wallet', 'statusText', 'desk-name', 'pips', 'level', 'boost',
     'power', 'share', 'epochreward', 'profit', 'pending', 'rate', 'epochbar', 'epoch', 'upgrade', 'claim', 'close',
-    'portfolio', 'mined', 'holdings', 'condition', 'wear', 'refurb', 'note', 'share', 'log', 'logTotal']
+    'portfolio', 'mined', 'holdings', 'condition', 'wear', 'refurb', 'note', 'pnl', 'log', 'logTotal']
     .map((k) => [k, q(k)]));
 
   // Two panes behind one card: how the agent mines, and what the mining turned into.
@@ -138,7 +138,7 @@ export function createUI({ onShare } = {}) {
     tick(clock);
   });
 
-  parts.share.addEventListener('click', () => { if (current) onShare?.(current, parts.share); });
+  parts.pnl.addEventListener('click', () => { if (current) onShare?.(current, parts.pnl); });
 
   parts.claim.addEventListener('click', () => {
     const p = current?.profile;

@@ -39,6 +39,9 @@ if (await page.locator('#card').isHidden()) problems.push('card did not open on 
 const name = await text('.card__name');
 const photo = await page.getAttribute('.card__photo', 'src');
 if (!photo?.startsWith('data:image/png')) problems.push('portrait did not render');
+// Two elements once shared a class here and the network share was written into the button's label.
+if ((await text('.card__pnl'))?.trim() !== 'Share PnL') problems.push(`the share button reads "${await text('.card__pnl')}"`);
+if (!/%/.test(await text('.card__share') ?? '')) problems.push('the network share figure is blank');
 
 // 2. unclaimed rewards tick up on their own. Polled, not sampled at a fixed moment: the figure only
 // moves when the render loop runs, and on a loaded machine that can stall for seconds at a time.
