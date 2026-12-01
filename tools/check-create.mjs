@@ -1,5 +1,9 @@
-// Walk the character creator the way a new player would: browse characters, pick a skin tone, type a
-// nickname, enter the office, and confirm the agent that arrives is the one that was built.
+// Walk the way into the office the way a new player would: land on the floor, connect from the
+// header, browse characters, pick a skin tone, type a nickname, take a desk, and confirm the agent
+// that arrives is the one that was built.
+//
+// There is no gate any more. The office opens on the floor and the wallet lives in the header, so
+// every check here starts from a visitor who is already looking at the room.
 import { chromium } from 'playwright';
 
 const browser = await chromium.launch({
@@ -9,9 +13,9 @@ const browser = await chromium.launch({
 const problems = [];
 const out = {};
 
-// There is no guest route any more: a wallet is the only way past the gate, so a headless browser
-// needs one. The smallest thing that satisfies connect() is an object answering two methods -
-// anything more would be testing a mock rather than the page.
+// A wallet is still the only way to own a desk, so a headless browser needs one. The smallest
+// thing that satisfies connect() is an object answering two methods - anything more would be
+// testing a mock rather than the page.
 const WALLET = '0x9250000000000000000000000000000000000925';
 const fakeWallet = `window.ethereum = {
   request: async ({ method }) => {
@@ -24,19 +28,25 @@ const fakeWallet = `window.ethereum = {
 
 // --- no wallet at all -------------------------------------------------------
 // Its own context, deliberately without the stub: the one thing that must still work for a visitor
-// with no wallet is being told so. They are now told before clicking rather than after, because
-// the gate lists the wallets it found and an empty list says so in place of a button.
+// with no wallet is seeing the office anyway, and being told why they cannot join it. They are
+// told before clicking rather than after, because the popover lists the wallets it found and an
+// empty list says so in place of a button.
 {
   const bare = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   bare.setDefaultTimeout(150000);
   const p = await bare.newPage();
   await p.goto('http://localhost:5174/?fresh=1&people=12&dbg=1');
-  await p.waitForSelector('.gate:not([hidden])', { timeout: 30000 });
-  await p.waitForTimeout(500);
-  if (await p.locator('.gate__none').isHidden()) problems.push('no message when there is no wallet to connect');
-  if (await p.locator('.gate__walletBtn').count()) problems.push('offered a wallet button with no wallet installed');
-  if (await p.locator('.gate__cols').isVisible()) problems.push('character step opened without a wallet');
-  out.noWallet = (await p.textContent('.gate__none')).trim();
+  await p.waitForSelector('.hud', { timeout: 30000 });
+  await p.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
+  await p.waitForTimeout(400);
+  if (await p.locator('.gate').isVisible()) problems.push('something stood between the visitor and the office');
+  if (await p.locator('.hud__meBtn').isVisible()) problems.push('My agent offered to someone with no agent');
+  await p.click('.hud__walletBtn');
+  await p.waitForTimeout(400);
+  if (await p.locator('.wpop__none').isHidden()) problems.push('no message when there is no wallet to connect');
+  if (await p.locator('.wpop__btn').count()) problems.push('offered a wallet button with no wallet installed');
+  if (await p.locator('.gate').isVisible()) problems.push('character sheet opened without a wallet');
+  out.noWallet = (await p.textContent('.wpop__none')).trim();
   await bare.close();
 }
 
@@ -76,15 +86,17 @@ const fakeWallet = `window.ethereum = {
   const p = await two.newPage();
   p.on('pageerror', (e) => problems.push(`two-wallet pageerror: ${e.message}`));
   await p.goto('http://localhost:5174/?fresh=1&people=12&dbg=1');
-  await p.waitForSelector('.gate:not([hidden])', { timeout: 30000 });
+  await p.waitForSelector('.hud', { timeout: 30000 });
+  await p.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
+  await p.click('.hud__walletBtn');
   await p.waitForTimeout(600);
 
-  const names = await p.locator('.gate__walletBtn').allTextContents();
+  const names = await p.locator('.wpop__btn').allTextContents();
   out.walletsOffered = names.map((n) => n.trim());
   if (names.length !== 2) problems.push(`expected 2 wallet buttons, got ${names.length}`);
 
-  await p.click('.gate__walletBtn[data-rdns="io.metamask"]');
-  await p.waitForSelector('.gate__cols:not([hidden])', { timeout: 15000 });
+  await p.click('.wpop__btn[data-rdns="io.metamask"]');
+  await p.waitForSelector('.gate:not([hidden])', { timeout: 15000 });
   const who = (await p.textContent('.gate__who')).trim();
   out.pickedWallet = who;
   // short() renders 0x9250â€¦0925; the squatter would render 0xbad0â€¦0bad.
@@ -114,16 +126,19 @@ const open = async (width, height, query) => {
 
 // --- first visit ------------------------------------------------------------
 let page = await open(1440, 900, '?fresh=1&people=12&dbg=1');
-await page.waitForSelector('.gate:not([hidden])', { timeout: 30000 });
+await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
 await page.waitForTimeout(1200);
 
-if (await page.locator('.hud').isVisible()) problems.push('office chrome showed before the character was made');
+// The office is the first thing, and nothing is in front of it.
+if (await page.locator('.hud').isHidden()) problems.push('the header was not there to connect from');
+if (await page.locator('.gate').isVisible()) problems.push('something stood between the visitor and the office');
+if (await page.evaluate(() => document.querySelectorAll('canvas').length === 0)) problems.push('no office canvas on arrival');
 
-// Step one is the wallet, and it is the only way in.
-if (await page.locator('.gate__connect').isHidden()) problems.push('connect step did not show first');
-if (await page.locator('.gate__cols').isVisible()) problems.push('character step showed before connecting');
-await page.click('.gate__walletBtn');
-await page.waitForSelector('.gate__cols:not([hidden])', { timeout: 15000 });
+// The wallet is the only way to own a desk, and it lives in the header.
+await page.click('.hud__walletBtn');
+await page.waitForTimeout(500);
+await page.click('.wpop__btn');
+await page.waitForSelector('.gate:not([hidden])', { timeout: 15000 });
 out.connected = (await page.textContent('.gate__who')).trim();
 await page.waitForTimeout(900);
 const first = await page.textContent('.gate__charName');
@@ -138,7 +153,7 @@ out.counter = (await page.textContent('.gate__count')).trim();
 await page.click('.gate__go');
 await page.waitForTimeout(300);
 if (await page.locator('.gate__nickErr').isHidden()) problems.push('empty nickname was accepted');
-if (await page.locator('.gate').isHidden()) problems.push('gate closed despite an invalid nickname');
+if (await page.locator('.gate').isHidden()) problems.push('the sheet closed despite an invalid nickname');
 
 // pick a tone, name the agent, go in
 await page.locator('.gate__swatches .swatch').nth(4).click();
@@ -146,10 +161,10 @@ await page.waitForTimeout(500);
 out.tone = (await page.textContent('.gate__skinName')).trim();
 await page.fill('.gate__nick', 'Galih');
 await page.click('.gate__go');
-await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
-await page.waitForTimeout(800);
+await page.waitForTimeout(1800);
 
-if (await page.locator('.gate').isVisible()) problems.push('gate stayed up after entering');
+if (await page.locator('.gate').isVisible()) problems.push('the sheet stayed up after taking a desk');
+if (await page.locator('.hud__meBtn').isHidden()) problems.push('My agent did not appear once a desk was taken');
 const made = await page.evaluate(() => {
   const me = window.__agents[0];
   const wallet = JSON.parse(localStorage.getItem('nine2five.wallet'));
@@ -160,21 +175,25 @@ if (made.saved?.nickname !== 'Galih') problems.push('character was not saved for
 if (made.saved?.skin !== made.skin) problems.push('saved skin does not match the agent in the office');
 out.created = made.saved;
 
-// the nickname reaches the panels
-await page.click('.hud__meBtn');
-await page.waitForTimeout(1200);
+// the nickname reaches the panels. Taking a desk opens My agent by itself, so this is a reopen.
+if (await page.locator('.sheet:not(.statsheet)').isHidden()) problems.push('My agent did not open on arrival at the desk');
 const shown = (await page.textContent('.me__name')).trim();
 if (shown !== 'Galih') problems.push(`My agent shows ${shown}`);
 await page.close();
 
 // --- returning visit --------------------------------------------------------
+// Seated again from storage, with nothing to sign and nothing to answer.
 page = await open(1440, 900, '?people=12&dbg=1');
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
-await page.waitForTimeout(500);
-if (await page.locator('.gate').isVisible()) problems.push('gate shown again on a return visit');
-const back = await page.evaluate(() => window.__agents[0].nickname);
-if (back !== 'Galih') problems.push(`returning agent is ${back}`);
-out.returning = back;
+await page.waitForTimeout(1500);
+if (await page.locator('.gate').isVisible()) problems.push('the character sheet came back on a return visit');
+const back = await page.evaluate(() => ({
+  nick: window.__agents[0].nickname,
+  wallet: document.querySelector('.hud__walletBtn span').textContent.trim(),
+}));
+if (back.nick !== 'Galih') problems.push(`returning agent is ${back.nick}`);
+if (!back.wallet.includes('0x9250')) problems.push(`header shows "${back.wallet}" for a remembered wallet`);
+out.returning = `${back.nick} · ${back.wallet}`;
 
 // --- editing ----------------------------------------------------------------
 await page.click('.hud__meBtn');
@@ -202,10 +221,12 @@ await phone.addInitScript(fakeWallet);
 page = await phone.newPage();
 page.on('pageerror', (e) => problems.push(`phone pageerror: ${e.message}`));
 await page.goto('http://localhost:5174/?people=12&dbg=1');
-await page.waitForSelector('.gate:not([hidden])', { timeout: 30000 });
+await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
 await page.waitForTimeout(800);
-await page.click('.gate__walletBtn');                     // the preview only exists past the connect step
-await page.waitForSelector('.gate__cols:not([hidden])', { timeout: 15000 });
+await page.click('.hud__walletBtn');                     // the preview only exists once connected
+await page.waitForTimeout(500);
+await page.click('.wpop__btn');
+await page.waitForSelector('.gate:not([hidden])', { timeout: 15000 });
 await page.waitForTimeout(1200);
 const fits = await page.evaluate(() => {
   const inner = document.querySelector('.gate__inner').getBoundingClientRect();

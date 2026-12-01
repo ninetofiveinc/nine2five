@@ -69,7 +69,7 @@
     /* Paper, used by every floating panel. One hairline holds it down and a faint tint of the
        panel's own hue bleeds in from the top. No shadow: on the landing nothing is lifted off the
        page, and a halo under every panel is what made this read as a different product. */
-    .glass, .pop, .board, .card, .sheet__box, .gate__cols, .gate__connectBox {
+    .glass, .pop, .wpop, .board, .card, .sheet__box, .gate__cols {
       background:
         linear-gradient(180deg, rgba(var(--hue), .07), transparent 38%),
         var(--glass);
@@ -140,6 +140,16 @@
     }
     .menu-btn:hover { border-color: rgba(23, 16, 9, .46); background: rgba(23, 16, 9, .05); }
     .menu-btn svg { display: block; }
+    /* The one thing on the bar that is about you rather than the floor, and the only way in, so it
+       is the only outlined control that is filled. Connected, it drops back to an outline and
+       carries the address: the invitation is spent and the state is what is left to report. */
+    .menu-btn--wallet { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+    .menu-btn--wallet:hover { background: var(--gold); border-color: transparent; }
+    .menu-btn--wallet.is-on {
+      background: transparent; border-color: rgba(23, 16, 9, .2); color: #1d1710;
+      font-family: var(--font-mono); text-transform: none; letter-spacing: 0;
+    }
+    .menu-btn--wallet.is-on:hover { background: rgba(23, 16, 9, .05); border-color: rgba(23, 16, 9, .46); }
 
     /* The speaker swaps its arcs for a cross rather than changing colour: muted is a state, not a
        fault, and the office is quiet often enough that a red button would be a lie. */
@@ -233,16 +243,15 @@
     /* The same numbers, reachable without a pointer. */
     .chart__table { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-    /* --- character creator (shown before the office) ----------------------- */
+    /* --- character sheet (shown over the office) --------------------------- */
+    /* It used to be the gate, with the landing page's own sheet behind it, because nothing had been
+       built yet. The office now opens on the floor, so this is a panel over a room that is already
+       there and the floor stays visible through it. */
     .gate {
       position: fixed; z-index: 40; inset: 0; display: grid; place-items: center; padding: 24px;
-      /* The landing page's own sheet, low sun off the top right and shade at the foot. */
-      background:
-        radial-gradient(78% 52% at 88% -8%, rgba(255, 184, 92, .5), rgba(255, 184, 92, 0) 72%),
-        radial-gradient(64% 40% at 2% 106%, rgba(196, 92, 36, .18), rgba(196, 92, 36, 0) 72%),
-        var(--paper);
+      background: rgba(236, 228, 214, .82);
+      -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
     }
-    .gate--editing { background: rgba(236, 228, 214, .82); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
     /* A definite height, or the flex column collapses to the form's content and the stage stays tiny. */
     .gate__inner { width: min(820px, 100%); height: min(calc(100vh - 48px), 580px); display: flex; flex-direction: column; }
     .gate__head { text-align: center; margin-bottom: 18px; }
@@ -283,34 +292,12 @@
       font: 500 15px var(--font-ui);
     }
     .gate__nick:focus { outline: none; border-color: rgba(255, 154, 61,.55); box-shadow: 0 0 0 3px var(--accent-soft); }
-    .gate__err, .gate__nickErr { margin: 9px 0 0; font-size: 12px; color: var(--danger); }
+    .gate__nickErr { margin: 9px 0 0; font-size: 12px; color: var(--danger); }
     .gate__field { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
     .gate__go { margin-top: auto; }
     .gate__form .btn { width: 100%; }
     .gate__cancel { margin-top: 8px; }
 
-    .gate__connect { flex: 1; min-height: 0; display: grid; place-items: center; }
-    .gate__connectBox {
-      width: min(420px, 100%); padding: 26px; text-align: center; border-radius: var(--r-lg);
-    }
-    .gate__lead { margin: 0 0 10px; font: 600 16px var(--font-display); }
-    .gate__need { margin: 0 0 20px; font-size: 12px; line-height: 1.65; color: var(--muted); }
-    .gate__need b { color: var(--accent); font-family: var(--font-display); }
-    .gate__connectBox .btn { width: 100%; }
-    /* One row per installed wallet. Two extensions is the common case, not the odd one, so these
-       are list rows rather than calls to action: a stack of solid accent buttons has no hierarchy
-       and asks the person to choose between three equally loud things. */
-    .gate__wallets { display: grid; gap: 7px; }
-    .gate__walletBtn {
-      display: flex; align-items: center; gap: 10px; padding: 11px 13px; text-align: left;
-    }
-    .gate__walletBtn img { width: 20px; height: 20px; border-radius: 5px; flex: none; }
-    /* Keeps the names in a column when only some wallets ship an icon. */
-    .gate__walletBtn:not(:has(img))::before {
-      content: ''; width: 20px; height: 20px; flex: none; border-radius: 5px;
-      background: rgba(20, 20, 20, .07);
-    }
-    .gate__none { margin: 0; font-size: 12px; line-height: 1.65; color: var(--muted); }
     .gate__who { margin: 0 0 14px; font: 400 11px var(--font-mono); color: var(--muted); }
     .gate__held {
       margin: -6px 0 14px; padding: 8px 10px; border-radius: var(--r-sm);
@@ -425,6 +412,32 @@
     .pop__list code, .board__list code { font: 400 10px var(--font-mono); color: var(--muted); }
     .pop__list small { font: 600 11px var(--font-display); color: var(--muted); font-variant-numeric: tabular-nums; }
     .pop__empty { margin: 10px 4px 4px; font-size: 12px; color: var(--muted); }
+
+    /* --- the wallet popover ------------------------------------------------ */
+    /* One row per installed wallet. Two extensions is the common case, not the odd one, so these
+       are list rows rather than calls to action: a stack of solid accent buttons has no hierarchy
+       and asks the person to choose between three equally loud things. */
+    /* Its own class rather than a second `.pop`: two of those on the page is one selector that
+       means two things, and the first thing it broke was a check reaching for "the" popover. */
+    .wpop {
+      --hue: 255, 154, 61;
+      position: fixed; z-index: 23; top: 92px; right: 18px; width: 340px; max-width: calc(100vw - 36px);
+      padding: 14px; border-radius: var(--r-lg);
+    }
+    .wpop__lead { margin: 0 0 12px; font-size: 12px; line-height: 1.65; color: var(--muted); }
+    .wpop__lead b { color: var(--accent); font-family: var(--font-display); }
+    .wpop__list { display: grid; gap: 7px; }
+    .wpop__btn { display: flex; align-items: center; gap: 10px; padding: 11px 13px; text-align: left; }
+    .wpop__btn img { width: 20px; height: 20px; border-radius: 5px; flex: none; }
+    /* Keeps the names in a column when only some wallets ship an icon. */
+    .wpop__btn:not(:has(img))::before {
+      content: ''; width: 20px; height: 20px; flex: none; border-radius: 5px;
+      background: rgba(20, 20, 20, .07);
+    }
+    .wpop__none { margin: 0; font-size: 12px; line-height: 1.65; color: var(--muted); }
+    .wpop__who { margin: 0 0 4px; }
+    .wpop__who code { font: 400 11px var(--font-mono); word-break: break-all; color: var(--text); }
+    .wpop__err { margin: 10px 0 0; font-size: 12px; color: var(--danger); }
 
     /* --- leaderboard ------------------------------------------------------- */
     .board {
@@ -723,6 +736,16 @@
       .gpu__spec { grid-template-columns: minmax(0, 1fr); }
       .menu-btn span { display: none; }                   /* the label is the first thing to go */
       .menu-btn { padding: 0 9px; }
+      /* Except this one. It is the only way into the office, and a bare icon for "join" is a
+         guess; the address it turns into afterwards is the only state the bar reports. */
+      .menu-btn--wallet span { display: inline; }
+      .menu-btn--wallet { padding: 0 11px; }
+      /* Connected, it goes back to an icon. My agent appears at the same moment and the two of
+         them together ran the bar off the right of a 390px screen; the address is on the My agent
+         sheet, and the only thing the bar still has to say is that a wallet is attached. */
+      .menu-btn--wallet.is-on span { display: none; }
+      .menu-btn--wallet.is-on { padding: 0 9px; }
+      .wpop { width: auto; left: 10px; right: 10px; top: 76px; }
       .statsheet__head { padding: 16px 16px 12px; }
       .statsheet__body { padding: 14px 14px calc(20px + env(safe-area-inset-bottom)); }
       .statsheet__box { max-height: 92vh; }
@@ -744,6 +767,11 @@
       .hud { top: 10px; left: 10px; right: 10px; }
       .hud__bar { grid-template-columns: auto auto; justify-content: space-between; gap: 10px; }
       .hud__stats { display: none; }
+      /* The mark carries the name at this width. Six controls and a wordmark do not fit across a
+         390px screen, and the name is the part that is already on the tab and the home screen. */
+      .hud__brand b { display: none; }
+      .hud__brand { margin-right: 0; }
+      .hud__actions { gap: 6px; }
       .gate { padding: 0; place-items: stretch; }
       /* Not 100vh. On iOS Safari that measures the viewport as if the address bar were hidden, so
          the foot of this panel - which is where the button that finishes the form lives - sits
@@ -762,7 +790,6 @@
         margin-top: 16px; z-index: 2;
         box-shadow: 0 -14px 18px -6px var(--paper-lit);
       }
-      .gate__connect { padding: 16px; }
       .me__profit > b { font-size: 30px; }
       .chart { height: 116px; }
       .sheet { padding: 0; place-items: end stretch; }

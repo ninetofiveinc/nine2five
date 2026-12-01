@@ -3,7 +3,8 @@ import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { initAgents, CHAR_SETS } from './agents.js';
-import { createCreator } from './create.js';
+import { createCreator, loadCharacter } from './create.js';
+import { remembered } from './wallet.js';
 import { advance, protocol } from './mining.js';
 import { configured, readProtocol, tokens } from './chain.js';
 import { createUI } from './ui.js';
@@ -151,14 +152,13 @@ async function build() {
   }));
   frame(bounds);
   progress(layout.length, layout.length, 'Hiring the agents');
-  // The office is built while the gate is up, so entering it is instant.
-  const { session, character } = await onboarding;
+  // Nobody is "you" yet. The office opens on the floor, and a visitor who has not connected is
+  // looking at it rather than working in it; a desk becomes theirs the moment they do.
   agents = await initAgents(scene, {
-    people: +(params.get('people') ?? 20), chars: castName, player: character,
+    people: +(params.get('people') ?? 20), chars: castName,
     pool: +(params.get('pool') ?? 0),
   });
-  player = agents.list[0];
-  if (player && session) player.address = session.address;
+  player = guest ? agents.list[0] : null;
   refreshPanels();
   tags.update(agents.list);     // profiles only exist once the panels have been handed the roster
   agents.list.forEach((a) => byRoot.set(a.root, a));
@@ -166,24 +166,53 @@ async function build() {
   bootDone();
   window.__ready = true;
   if (params.has('dbg')) Object.assign(window, { __scene: scene, __THREE: THREE, __renderer: renderer, __camera: camera, __controls: controls, __protocol: protocol });
+  floorReady();
+  if (!guest) restore();
+}
+
+// The header is live from the first frame, so a wallet can be connected while the office is still
+// loading. There is no desk to hand over until there is a floor, so seating waits for one.
+let floorReady;
+const onFloor = new Promise((r) => { floorReady = r; });
+
+// Someone who has been here before is put back at their desk without being asked to sign anything.
+// The character is in this browser's storage and the address beside it; reconnecting the wallet is
+// only needed to spend, and the office makes nobody do that to look around.
+async function restore() {
+  const session = params.has('fresh') ? null : remembered();
+  const character = session && loadCharacter(session.address);
+  if (!character) return;
+  hud.setWallet(session);
+  await seat(session, character);
+}
+
+// Desk one becomes yours. Joining is the edit path with a different trigger - the body is swapped,
+// the name follows, the panels are handed the roster again - because the chair was always there
+// and the floor has a fixed number of them.
+async function seat(session, character) {
+  await onFloor;
+  const me = agents?.list[0];
+  if (!me) return;
+  me.useModel(await agents.load(character.model), character.skin);
+  me.nickname = character.nickname;
+  me.address = session?.address ?? null;
+  player = me;
+  byRoot.clear();
+  agents.list.forEach((a) => byRoot.set(a.root, a));
+  refreshPanels();
 }
 let agents = null;
 let player = null;
 const tags = createTags();
 
-// A character is chosen before the office is entered, and remembered for next time.
+// A character is chosen from the header once a wallet is connected, and remembered for next time.
 const castName = params.get('chars') ?? 'chibi';
 const creator = createCreator(CHAR_SETS[castName] ?? CHAR_SETS.chibi);
-// ?fresh=1 runs onboarding from the top again; ?guest=1 walks straight in with a generated agent,
-// which is how the headless tools and screenshots get past it. ?bare=1 hides every panel for the
-// landing page's hero, and a hidden gate nobody can answer would stall the build, so it walks in too.
+// ?fresh=1 ignores the character saved here, so the sheet is built from scratch. ?guest=1 seats a
+// generated agent as "you" with no wallet at all, which is how the headless tools reach the panels
+// that need an owner. ?bare=1 hides every panel for the landing page's hero.
 if (params.has('bare')) document.body.classList.add('bare');
 const guest = params.has('guest') || params.has('bare');
-if (!guest) document.body.classList.add('onboarding');
-const onboarding = guest
-  ? Promise.resolve({ session: null, character: null })
-  : creator.start({ force: params.has('fresh') });
-onboarding.then(() => document.body.classList.remove('onboarding'));
 
 function refreshPanels() {
   ui.setAgents(agents.list);
@@ -294,12 +323,26 @@ const hud = createHUD({
   onMe: () => mine.open(),
   onSound: () => music.toggle(),
   onStats: () => { mine.close(); floorStats.toggle(); },
+  // Connecting is the whole of joining. A wallet that has been here keeps its character and is
+  // seated without a word; a new one is asked who it wants to be.
+  async onConnect(session) {
+    const got = await creator.start(session, { force: params.has('fresh') });
+    if (!got?.character) return;
+    await seat(session, got.character);
+    mine.open();
+  },
+  // The agent keeps the chair. It is one of the office's own again, which is what it was before
+  // this wallet claimed it - re-rolling a body nobody asked to change would be the stranger move.
+  onDisconnect() {
+    player = null;
+    mine.close();
+    refreshPanels();
+  },
 });
 hud.setSound(music.on);
-// Armed here rather than once the floor is built, because by then the only gesture a visitor has
-// made is the one that got them through the gate - and they may not touch anything again for a
-// while. A browser will not make a sound until it has been clicked, so this catches the click
-// they were always going to make.
+// Armed here rather than once the floor is built. A browser will not make a sound until the page
+// has been clicked, and the office now opens on the floor with nothing to answer, so the first
+// gesture may be a long way off - whatever it turns out to be, this catches it.
 music.arm();
 setSfx(music.ui);
 window.musicDebug = music.debug;   // headless checks only; see tools/check-app.mjs

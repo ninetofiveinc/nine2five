@@ -1,11 +1,14 @@
-// The gate you pass through before the office: connect a wallet, then build an agent.
-// Shown full screen on a first visit, and reusable later as an edit panel over the map.
+// The character sheet: pick a body, a skin tone and a name, and take a desk.
+//
+// It is no longer a gate. The office opens straight into the floor and the wallet lives in the
+// header, so by the time this panel is on screen the visitor has already connected and is looking
+// at the office behind it. It is used for joining and, with the same markup, for editing later.
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { createTurntable } from './turntable.js';
 import { SKIN_TONES, setSkin } from './skin.js';
-import { connect, onWallets, remembered, rescan, short, wallets } from './wallet.js';
-import { BRAND, TOKEN, HOLD_TO_CREATE, SUPPLY, HOLD_AMOUNT, money } from './mining.js';
+import { remembered, short } from './wallet.js';
+import { TOKEN, HOLD_AMOUNT, money } from './mining.js';
 import { configured, held, tokens, claimSeat, setLook, readAgent } from './chain.js';
 
 const NICK_OK = /^[\p{L}\p{N} _.-]{2,16}$/u;
@@ -25,20 +28,11 @@ const MARKUP = `
   <div class="gate__inner">
     <header class="gate__head">
       <img class="gate__mark" src="/mark.png" alt="" />
-      <h1 class="gate__title">${BRAND}</h1>
-      <p class="gate__sub">Your agent works the nine to five. You keep the output.</p>
+      <h1 class="gate__title">Create your agent</h1>
+      <p class="gate__sub">Pick who works your shift.</p>
     </header>
 
-    <section class="gate__connect">
-      <div class="gate__connectBox">
-        <p class="gate__lead">Connect a wallet to put an agent on the floor.</p>
-        <p class="gate__need">Creating an agent needs <b>${money(SUPPLY * HOLD_TO_CREATE)} $${TOKEN}</b> held in your wallet, which is ${(HOLD_TO_CREATE * 100).toFixed(1)}% of supply. Nothing is deposited and nothing is locked.</p>
-        <div class="gate__wallets"></div>
-        <p class="gate__err" hidden></p>
-      </div>
-    </section>
-
-    <div class="gate__cols" hidden>
+    <div class="gate__cols">
       <div class="gate__stage">
         <canvas class="gate__canvas"></canvas>
         <button class="gate__arrow gate__prev" type="button" aria-label="Previous character">&#8249;</button>
@@ -74,8 +68,7 @@ export function createCreator(cast) {
   const wrap = el(MARKUP);
   document.body.appendChild(wrap);
   const $ = (s) => wrap.querySelector(s);
-  const connectStep = $('.gate__connect'), buildStep = $('.gate__cols');
-  const nick = $('.gate__nick'), nickErr = $('.gate__nickErr'), connectErr = $('.gate__err');
+  const nick = $('.gate__nick'), nickErr = $('.gate__nickErr');
   const go = $('.gate__go'), cancel = $('.gate__cancel');
   const stage = createTurntable($('.gate__canvas'));
   // Same hook the profile panel carries: the preview turns by itself, so a headless shot of it
@@ -123,7 +116,7 @@ export function createCreator(cast) {
   $('.gate__prev').addEventListener('click', () => step(-1));
   $('.gate__next').addEventListener('click', () => step(1));
   addEventListener('keydown', (e) => {
-    if (wrap.hidden || buildStep.hidden) return;
+    if (wrap.hidden) return;
     if (e.key === 'ArrowLeft') step(-1);
     if (e.key === 'ArrowRight') step(1);
   });
@@ -133,60 +126,14 @@ export function createCreator(cast) {
   }));
   nick.addEventListener('input', () => { nickErr.hidden = true; });
 
-  // --- step 1: the wallet ---------------------------------------------------
-  // One button per installed wallet rather than one button for "the" wallet. See src/wallet.js:
-  // window.ethereum is a single slot, so a floor where everyone has two extensions would otherwise
-  // reach whichever one loaded last.
-  const walletBox = $('.gate__wallets');
-
-  // The name comes from an extension, so it is escaped rather than trusted into innerHTML.
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-  function paintWallets() {
-    const list = wallets();
-    if (!list.length) {
-      walletBox.innerHTML = '<p class="gate__none">No browser wallet found. Install one — MetaMask,'
-        + ' Rabby, OKX or any EVM wallet — to put an agent on the floor.</p>';
-      return;
-    }
-    walletBox.innerHTML = list.map((w) => `
-      <button class="btn gate__walletBtn" type="button" data-rdns="${esc(w.rdns)}">
-        ${w.icon ? `<img src="${esc(w.icon)}" alt="" />` : ''}<span>${esc(w.name)}</span>
-      </button>`).join('');
-  }
-
-  walletBox.addEventListener('click', async (e) => {
-    const btn = e.target.closest('.gate__walletBtn');
-    if (!btn || btn.disabled) return;
-    connectErr.hidden = true;
-    walletBox.querySelectorAll('.gate__walletBtn').forEach((b) => { b.disabled = true; });
-    try {
-      session = await connect(btn.dataset.rdns);
-      toBuildStep();
-    } catch (err) {
-      connectErr.textContent = err?.message === 'no-wallet'
-        ? 'That wallet did not respond. Try another one.'
-        : 'That connection was refused. Try again.';
-      connectErr.hidden = false;
-    } finally {
-      walletBox.querySelectorAll('.gate__walletBtn').forEach((b) => { b.disabled = false; });
-    }
-  });
-
-  // A wallet can announce itself after the gate is on screen, so the list is repainted rather than
-  // read once. Cheaper and more honest than waiting a fixed number of milliseconds for all of them.
-  onWallets(paintWallets);
-  paintWallets();
-  rescan();
-
-  // --- step 2: the character ------------------------------------------------
+  // --- the character --------------------------------------------------------
   function toBuildStep({ editing = false, force = false } = {}) {
     const existing = loadCharacter(session?.address);
     if (existing && !editing && !force) { finish(existing); return; }   // already has an agent: straight in
 
-    connectStep.hidden = true;
-    buildStep.hidden = false;
+    // Shown here rather than by the caller, so a returning visitor - finished on the line above -
+    // never gets a frame of the panel they did not need.
+    wrap.hidden = false;
     $('.gate__title').textContent = editing ? 'Edit your agent' : 'Create your agent';
     $('.gate__sub').textContent = editing ? 'Change how your agent looks on the floor.' : 'Pick who works your shift.';
     $('.gate__who').textContent = session ? `Wallet ${short(session.address)}` : '';
@@ -284,27 +231,21 @@ export function createCreator(cast) {
   function close() { wrap.hidden = true; stage.stop(); }
 
   return {
-    // Full onboarding. Resolves with { session, character } once someone is on the floor.
-    start({ force = false } = {}) {
+    /// Take a desk. The caller has already connected, so this is the character step alone; it
+    /// resolves with { session, character }, and does so immediately - without ever being shown -
+    /// for a wallet that already built one here.
+    start(nextSession, { force = false } = {}) {
       // The promise is armed before the step runs: a returning visitor is finished synchronously, and
       // without this its result would be handed to a resolver that does not exist yet.
       const done = new Promise((r) => { resolve = r; });
-      session = force ? null : remembered();
-      wrap.hidden = false;
-      $('.gate__title').textContent = BRAND;
-      $('.gate__sub').textContent = 'Your agent works the nine to five. You keep the output.';
-      connectStep.hidden = Boolean(session);
-      buildStep.hidden = true;
-      if (session) toBuildStep({ force });
+      session = nextSession ?? remembered();
+      toBuildStep({ force });
       return done;
     },
     // Just the character step again, for the Edit button. Resolves with null if cancelled.
     edit() {
-      const done = new Promise((r) => { resolve = (v) => r(v?.character ?? null); })
-        .finally(() => wrap.classList.remove('gate--editing'));
+      const done = new Promise((r) => { resolve = (v) => r(v?.character ?? null); });
       session = remembered() ?? session;
-      wrap.hidden = false;
-      wrap.classList.add('gate--editing');
       toBuildStep({ editing: true });
       return done;
     },

@@ -1,21 +1,27 @@
 // Top bar with live network figures, a wallet search, and a leaderboard. Picking anyone from either
 // hands the agent back to the caller, which selects them and moves the camera over.
+//
+// It also owns connecting, and is the only place in the app that does. The office opens on the
+// floor rather than on a gate, so there is no step before this one to put a wallet button in.
 import {
   power, pending, networkPower, hashrate, profitAt, protocol,
-  BRAND, EPOCH_SECONDS, TOKEN, SEATS, token, money, usd, compact,
+  BRAND, EPOCH_SECONDS, HOLD_TO_CREATE, SUPPLY, TOKEN, SEATS, token, money, usd, compact,
 } from './mining.js';
+import { connect, forget, onWallets, rescan, short, wallets } from './wallet.js';
 
 import { sfx } from './sfx.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
-const short = (w) => `${w.slice(0, 6)}…${w.slice(-4)}`;
 const isPhone = () => matchMedia('(max-width: 700px)').matches;
+// Wallet names come from a browser extension, so they are escaped rather than trusted into innerHTML.
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const ICON_SEARCH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>';
 const ICON_BOARD = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>';
 // Tiles, not bars: the leaderboard ranks people, this one breaks the whole floor down.
 const ICON_STATS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/></svg>';
 const ICON_ME = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg>';
+const ICON_WALLET = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M3 7.6A2.6 2.6 0 0 1 5.6 5H16a1 1 0 0 1 1 1v1.6"/><rect x="3" y="7.6" width="18" height="11.4" rx="2.2"/><circle cx="16.6" cy="13.3" r="1.35"/></svg>';
 // One speaker, and the two arcs are what the toggle hides to read as muted.
 const ICON_SOUND = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z"/><path class="wave" d="M15.5 9.5a4 4 0 0 1 0 5M18.2 7a7.5 7.5 0 0 1 0 10"/><path class="mute" d="M16 10l4 4M20 10l-4 4"/></svg>';
 
@@ -46,10 +52,19 @@ const MARKUP = `
       <button class="icon-btn hud__soundBtn" type="button" aria-pressed="true" aria-label="Office sound" title="Office sound">${ICON_SOUND}</button>
       <button class="icon-btn hud__searchBtn" type="button" aria-label="Search wallet" title="Search wallet">${ICON_SEARCH}</button>
       <button class="icon-btn hud__boardBtn" type="button" aria-label="Leaderboard" title="Leaderboard">${ICON_BOARD}</button>
-      <button class="icon-btn icon-btn--me hud__meBtn" type="button" aria-label="My agent" title="My agent">${ICON_ME}<span>My agent</span></button>
+      <button class="icon-btn icon-btn--me hud__meBtn" type="button" aria-label="My agent" title="My agent" hidden>${ICON_ME}<span>My agent</span></button>
+      <!-- The only way into the office, and the last thing on the bar because it is the one control
+           that is about you rather than about the floor. -->
+      <button class="menu-btn menu-btn--wallet hud__walletBtn" type="button">${ICON_WALLET}<span>Connect wallet</span></button>
     </div>
   </div>
 </header>
+
+<div class="wpop" hidden>
+  <p class="wpop__lead"></p>
+  <div class="wpop__list"></div>
+  <p class="wpop__err" hidden></p>
+</div>
 
 <div class="pop" hidden>
   <input class="pop__input" type="search" placeholder="Wallet address or name" autocomplete="off" />
@@ -67,7 +82,7 @@ const MARKUP = `
 </aside>
 </div>`;
 
-export function createHUD({ onPick, onMe, onSound, onStats } = {}) {
+export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconnect } = {}) {
   const wrap = el(MARKUP);
   document.body.appendChild(wrap);
   const $ = (s) => wrap.querySelector(s);
@@ -75,6 +90,7 @@ export function createHUD({ onPick, onMe, onSound, onStats } = {}) {
   const vaultOut = $('.hud__vault');
   const pop = $('.pop'), input = $('.pop__input'), list = $('.pop__list'), empty = $('.pop__empty');
   const board = $('.board'), boardList = $('.board__list');
+  const meBtn = $('.hud__meBtn');
 
   let roster = [];
   let player = null;
@@ -82,7 +98,88 @@ export function createHUD({ onPick, onMe, onSound, onStats } = {}) {
   let elapsed = 0;
   let sort = 'power';
 
-  $('.hud__meBtn').addEventListener('click', () => { pop.hidden = true; if (isPhone()) board.hidden = true; onMe?.(); });
+  meBtn.addEventListener('click', () => { pop.hidden = true; if (isPhone()) board.hidden = true; onMe?.(); });
+
+  // --- the wallet ----------------------------------------------------------
+  // One row per installed wallet rather than one button for "the" wallet. See src/wallet.js:
+  // window.ethereum is a single slot, so a floor where everyone has two extensions would otherwise
+  // reach whichever one loaded last.
+  const walletBtn = $('.hud__walletBtn'), wpop = $('.wpop');
+  const wlead = $('.wpop__lead'), wlist = $('.wpop__list'), werr = $('.wpop__err');
+  let session = null;
+
+  function paintWallet() {
+    // "Connect wallet" is two words wider than a 390px bar has left once the other five controls
+    // have taken their share, and this is the one label on it that cannot become a bare icon.
+    walletBtn.querySelector('span').textContent = session ? short(session.address)
+      : isPhone() ? 'Connect' : 'Connect wallet';
+    walletBtn.classList.toggle('is-on', Boolean(session));
+  }
+  matchMedia('(max-width: 700px)').addEventListener('change', paintWallet);
+
+  function paintWpop() {
+    werr.hidden = true;
+    if (session) {
+      wlead.textContent = 'This wallet has a desk on the floor.';
+      wlist.innerHTML = `<p class="wpop__who"><code>${esc(session.address)}</code></p>`
+        + '<button class="btn wpop__off" type="button">Disconnect</button>';
+      return;
+    }
+    wlead.innerHTML = `Connect a wallet to put an agent on the floor. A desk needs `
+      + `<b>${money(SUPPLY * HOLD_TO_CREATE)} $${TOKEN}</b> held in it, which is `
+      + `${(HOLD_TO_CREATE * 100).toFixed(1)}% of supply. Nothing is deposited and nothing is locked.`;
+    const found = wallets();
+    wlist.innerHTML = found.length
+      ? found.map((w) => `
+        <button class="btn wpop__btn" type="button" data-rdns="${esc(w.rdns)}">
+          ${w.icon ? `<img src="${esc(w.icon)}" alt="" />` : ''}<span>${esc(w.name)}</span>
+        </button>`).join('')
+      : '<p class="wpop__none">No browser wallet found. Install one — MetaMask,'
+        + ' Rabby, OKX or any EVM wallet — to put an agent on the floor.</p>';
+  }
+
+  walletBtn.addEventListener('click', () => {
+    pop.hidden = true;
+    if (isPhone()) board.hidden = true;
+    wpop.hidden = !wpop.hidden;
+    if (!wpop.hidden) paintWpop();
+    sfx(wpop.hidden ? 'close' : 'open');
+  });
+
+  wpop.addEventListener('click', async (e) => {
+    if (e.target.closest('.wpop__off')) {
+      forget();
+      session = null;
+      wpop.hidden = true;
+      paintWallet();
+      onDisconnect?.();
+      return;
+    }
+    const btn = e.target.closest('.wpop__btn');
+    if (!btn || btn.disabled) return;
+    const all = [...wpop.querySelectorAll('.wpop__btn')];
+    werr.hidden = true;
+    all.forEach((b) => { b.disabled = true; });
+    try {
+      session = await connect(btn.dataset.rdns);
+      wpop.hidden = true;
+      paintWallet();
+      onConnect?.(session);
+    } catch (err) {
+      werr.textContent = err?.message === 'no-wallet'
+        ? 'That wallet did not respond. Try another one.'
+        : 'That connection was refused. Try again.';
+      werr.hidden = false;
+    } finally {
+      all.forEach((b) => { b.disabled = false; });
+    }
+  });
+
+  // A wallet can announce itself after the list is already on screen, so it is repainted rather
+  // than read once. Cheaper and more honest than waiting a fixed number of milliseconds for all.
+  onWallets(() => { if (!wpop.hidden) paintWpop(); });
+  rescan();
+  paintWallet();
 
   const soundBtn = $('.hud__soundBtn');
   const paintSound = (on) => {
@@ -96,6 +193,7 @@ export function createHUD({ onPick, onMe, onSound, onStats } = {}) {
   $('.hud__statsBtn').addEventListener('click', () => {
     pop.hidden = true;
     board.hidden = true;
+    wpop.hidden = true;
     onStats?.();
   });
 
@@ -128,6 +226,7 @@ export function createHUD({ onPick, onMe, onSound, onStats } = {}) {
     if (e.key === 'Escape') pop.hidden = true;
   });
   $('.hud__searchBtn').addEventListener('click', () => {
+    wpop.hidden = true;
     pop.hidden = !pop.hidden;
     if (!pop.hidden) { drawSearch(); input.focus(); input.select(); }
   });
@@ -162,15 +261,20 @@ export function createHUD({ onPick, onMe, onSound, onStats } = {}) {
     sort = chip.dataset.sort;
     buildBoard();
   }));
-  $('.hud__boardBtn').addEventListener('click', () => { board.hidden = !board.hidden; pop.hidden = true; sfx(board.hidden ? 'close' : 'open'); buildBoard(); });
+  $('.hud__boardBtn').addEventListener('click', () => { board.hidden = !board.hidden; pop.hidden = true; wpop.hidden = true; sfx(board.hidden ? 'close' : 'open'); buildBoard(); });
   $('.board__close').addEventListener('click', () => { board.hidden = true; sfx('close'); });
 
   return {
     /// The speaker reflects what the visitor chose last time, which the music module remembers.
     setSound: paintSound,
+    /// A session restored from storage, so the bar shows the address without asking to connect again.
+    setWallet(s) { session = s ?? null; paintWallet(); if (!wpop.hidden) paintWpop(); },
     setAgents(agents, me) {
       roster = agents;
       player = me ?? null;
+      // Nothing to open until a wallet has taken a desk, and a button that answers nothing is worse
+      // than no button.
+      meBtn.hidden = !player;
       network = networkPower(agents.map((a) => a.profile));
       protocol.seatsTaken = agents.length;
       minersOut.textContent = `${agents.length} / ${SEATS}`;
