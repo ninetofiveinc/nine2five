@@ -77,7 +77,16 @@ await tap('.hud__soundBtn');     // leave it on for the rest of the run
 // shares of the floor's power, so they are the one thing here that must sum to the whole floor.
 await tap('.hud__statsBtn');
 await page.waitForSelector('.statsheet:not([hidden])', { timeout: 20000 });
-await page.waitForTimeout(500);
+// Every figure counts up from zero and every bar grows from nothing when the sheet opens; read them
+// once they have landed, not on the way there. Polled on the one figure that must close - the card
+// shares - because under software rendering the glide can stall for a while before it finishes.
+await page.waitForTimeout(1200);
+for (let waited = 0; waited < 8000; waited += 300) {
+  const sum = await page.evaluate(() => [...document.querySelectorAll('.st-cardlist .st-bar__pct')]
+    .reduce((t, n) => t + parseFloat(n.textContent.match(/([\d.]+)%/)?.[1] ?? '0'), 0));
+  if (Math.abs(sum - 100) <= 1) break;
+  await page.waitForTimeout(300);
+}
 const sheet = await page.evaluate(() => {
   const count = (s) => document.querySelectorAll(s).length;
   // Each card row carries its share of the floor's power at the end of its bar; together they are
@@ -88,6 +97,10 @@ const sheet = await page.evaluate(() => {
   // one number and drawn from another.
   const widths = [...document.querySelectorAll('.statsheet__body .st-bar__track i')]
     .map((i) => parseFloat(i.style.width) || 0);
+  // Nothing on the sheet may be rebuilt while it is open: an element that is replaced every tick can
+  // never finish a transition or keep a hover, which is the bug this sheet was rebuilt to fix.
+  const first = document.querySelector('.st-cardlist .st-bar');
+  first.dataset.probe = '1';
   return {
     rows: {
       heroes: count('.st-heroes .st-hero'),
@@ -117,9 +130,19 @@ if (sheet.brokenGpus) problems.push(`${sheet.brokenGpus} card renders did not lo
 if (!sheet.barsDrawn) problems.push('every bar on the sheet has zero width');
 if (Math.abs(sheet.cardShare - 100) > 1) problems.push(`card power shares sum to ${sheet.cardShare.toFixed(1)}%, expected 100`);
 if (!sheet.agents.startsWith(`${floor.agents}`)) problems.push(`stats says ${sheet.agents} agents, floor has ${floor.agents}`);
+await page.waitForTimeout(800);   // eight ticks of the sheet's own update loop
+const kept = await page.evaluate(() => document.querySelector('.st-cardlist .st-bar')?.dataset.probe === '1');
+if (!kept) problems.push('the stats sheet rebuilt its rows while it was open');
 if (shots) await page.screenshot({ path: `${shots}/stats.png`, clip: await page.locator('.statsheet__box').boundingBox() });
 await page.$eval('.stats__close', (el) => el.click());
-if (!await page.evaluate(() => document.querySelector('.statsheet').hidden)) problems.push('the stats sheet would not close');
+// It shrinks back into its button before it is gone; polled, because software rendering can hold
+// an animation on its first frame for a while before it moves.
+let sheetShut = false;
+for (let waited = 0; waited < 4000 && !sheetShut; waited += 200) {
+  await page.waitForTimeout(200);
+  sheetShut = await page.evaluate(() => document.querySelector('.statsheet').hidden);
+}
+if (!sheetShut) problems.push('the stats sheet would not close');
 const uiSounds = await page.evaluate(() => window.musicDebug().ui);
 if (!uiSounds) problems.push('opening and closing a panel made no sound');
 

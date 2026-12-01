@@ -11,6 +11,7 @@ import {
 } from './mining.js';
 import { buildCard } from './gpu.js';
 import { sfx } from './sfx.js';
+import { present, dismiss, isOpen } from './motion.js';
 import { SKIN_TONES, setSkin } from './skin.js';
 import { SOURCE_NOTE } from './ui.js';
 import { short } from './wallet.js';
@@ -341,7 +342,12 @@ export function createMyAgent({ onEdit, onFind } = {}) {
     draw(true);
   });
 
-  const close = () => { wrap.hidden = true; stage.stop(); cardStage.stop(); sfx('close'); };
+  // The previews keep turning while the sheet shrinks away, and stop only once it is gone.
+  const close = () => {
+    if (!isOpen(wrap)) return;
+    sfx('close');
+    dismiss(wrap, { done: () => { stage.stop(); cardStage.stop(); } });
+  };
   $('.sheet__close').addEventListener('click', close);
   wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });   // click the backdrop
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wrap.hidden) close(); });
@@ -462,9 +468,9 @@ export function createMyAgent({ onEdit, onFind } = {}) {
 
   return {
     setAgents(agents, player) { roster = agents; me = player; },
-    open() {
-      if (!me) return;
-      wrap.hidden = false;
+    open(from = null) {
+      if (!me || isOpen(wrap)) return;
+      present(wrap, { from, box: wrap.querySelector('.sheet__box') });
       sfx('open');
       // The sheet opens on whatever is fitted, so the first thing it describes is what you own.
       viewing = me.profile.gpu ?? 0;
@@ -478,7 +484,7 @@ export function createMyAgent({ onEdit, onFind } = {}) {
     },
     close,
     tick(seconds) { elapsed = seconds; if (!wrap.hidden) draw(); },
-    get isOpen() { return !wrap.hidden; },
+    get isOpen() { return isOpen(wrap); },
     get player() { return me; },
   };
 }

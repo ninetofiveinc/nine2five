@@ -8,6 +8,7 @@ import {
   BRAND, EPOCH_SECONDS, HOLD_TO_CREATE, SUPPLY, TOKEN, SEATS, token, money, usd, compact,
 } from './mining.js';
 import { connect, forget, onWallets, rescan, short, wallets } from './wallet.js';
+import { present, dismiss, isOpen } from './motion.js';
 
 import { sfx } from './sfx.js';
 
@@ -21,6 +22,9 @@ const ICON_BOARD = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" 
 // Tiles, not bars: the leaderboard ranks people, this one breaks the whole floor down.
 const ICON_STATS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/></svg>';
 const ICON_ME = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg>';
+// A sun whose rays draw in and a crescent that grows over it: one glyph that turns from one into the
+// other, rather than two icons swapped, so the toggle reads as the same thing changing state.
+const ICON_TIME = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><g class="rays"><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></g><circle class="disc" cx="12" cy="12" r="4.4"/><path class="moon" d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"/></svg>';
 const ICON_WALLET = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M3 7.6A2.6 2.6 0 0 1 5.6 5H16a1 1 0 0 1 1 1v1.6"/><rect x="3" y="7.6" width="18" height="11.4" rx="2.2"/><circle cx="16.6" cy="13.3" r="1.35"/></svg>';
 // One speaker, and the two arcs are what the toggle hides to read as muted.
 const ICON_SOUND = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z"/><path class="wave" d="M15.5 9.5a4 4 0 0 1 0 5M18.2 7a7.5 7.5 0 0 1 0 10"/><path class="mute" d="M16 10l4 4M20 10l-4 4"/></svg>';
@@ -50,6 +54,7 @@ const MARKUP = `
            toggle: the icons beside it all act on the office you are already looking at. -->
       <button class="menu-btn hud__statsBtn" type="button">${ICON_STATS}<span>Statistics</span></button>
       <button class="icon-btn hud__soundBtn" type="button" aria-pressed="true" aria-label="Office sound" title="Office sound">${ICON_SOUND}</button>
+      <button class="icon-btn hud__timeBtn" type="button" aria-pressed="false" aria-label="Night" title="Switch to night">${ICON_TIME}</button>
       <button class="icon-btn hud__searchBtn" type="button" aria-label="Search wallet" title="Search wallet">${ICON_SEARCH}</button>
       <button class="icon-btn hud__boardBtn" type="button" aria-label="Leaderboard" title="Leaderboard">${ICON_BOARD}</button>
       <button class="icon-btn icon-btn--me hud__meBtn" type="button" aria-label="My agent" title="My agent" hidden>${ICON_ME}<span>My agent</span></button>
@@ -82,7 +87,7 @@ const MARKUP = `
 </aside>
 </div>`;
 
-export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconnect } = {}) {
+export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconnect, onTime } = {}) {
   const wrap = el(MARKUP);
   document.body.appendChild(wrap);
   const $ = (s) => wrap.querySelector(s);
@@ -98,7 +103,7 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
   let elapsed = 0;
   let sort = 'power';
 
-  meBtn.addEventListener('click', () => { pop.hidden = true; if (isPhone()) board.hidden = true; onMe?.(); });
+  meBtn.addEventListener('click', () => { dismiss(pop); if (isPhone()) dismiss(board); onMe?.(meBtn); });
 
   // --- the wallet ----------------------------------------------------------
   // One row per installed wallet rather than one button for "the" wallet. See src/wallet.js:
@@ -139,18 +144,18 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
   }
 
   walletBtn.addEventListener('click', () => {
-    pop.hidden = true;
-    if (isPhone()) board.hidden = true;
-    wpop.hidden = !wpop.hidden;
-    if (!wpop.hidden) paintWpop();
-    sfx(wpop.hidden ? 'close' : 'open');
+    dismiss(pop);
+    if (isPhone()) dismiss(board);
+    const opening = !isOpen(wpop);
+    if (opening) { paintWpop(); present(wpop, { from: walletBtn }); } else dismiss(wpop);
+    sfx(opening ? 'open' : 'close');
   });
 
   wpop.addEventListener('click', async (e) => {
     if (e.target.closest('.wpop__off')) {
       forget();
       session = null;
-      wpop.hidden = true;
+      dismiss(wpop);
       paintWallet();
       onDisconnect?.();
       return;
@@ -162,7 +167,7 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
     all.forEach((b) => { b.disabled = true; });
     try {
       session = await connect(btn.dataset.rdns);
-      wpop.hidden = true;
+      dismiss(wpop);
       paintWallet();
       onConnect?.(session);
     } catch (err) {
@@ -189,18 +194,29 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
   };
   soundBtn.addEventListener('click', () => paintSound(onSound?.() ?? false));
 
+  const timeBtn = $('.hud__timeBtn');
+  const paintTime = (night) => {
+    timeBtn.classList.toggle('is-night', night);
+    timeBtn.setAttribute('aria-pressed', String(night));
+    timeBtn.title = night ? 'Switch to day' : 'Switch to night';
+  };
+  timeBtn.addEventListener('click', () => { sfx('tick'); onTime?.(!timeBtn.classList.contains('is-night')); });
+  paintTime(document.documentElement.classList.contains('night'));
+
   // Statistics is a screen of its own, so opening it puts the panels that live over the office away.
-  $('.hud__statsBtn').addEventListener('click', () => {
-    pop.hidden = true;
-    board.hidden = true;
-    wpop.hidden = true;
-    onStats?.();
+  const statsBtn = $('.hud__statsBtn');
+  statsBtn.addEventListener('click', () => {
+    dismiss(pop);
+    dismiss(board);
+    dismiss(wpop);
+    onStats?.(statsBtn);
   });
 
-  const pick = (agent, closePanels) => {
+  // The row that was picked is handed on, so the agent's card can grow out of it.
+  const pick = (agent, closePanels, row = null) => {
     sfx('tick');
-    if (closePanels) { pop.hidden = true; if (isPhone()) board.hidden = true; }
-    onPick?.(agent);
+    if (closePanels) { dismiss(pop); if (isPhone()) dismiss(board); }
+    onPick?.(agent, row);
   };
 
   // --- search --------------------------------------------------------------
@@ -218,17 +234,21 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
         <code>${short(a.profile.wallet)}</code>
         <small>${hashrate(power(a.profile))}</small>
       </button></li>`).join('');
-    list.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => pick(found[+b.dataset.i], true)));
+    list.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => pick(found[+b.dataset.i], true, b)));
   }
   input.addEventListener('input', drawSearch);
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { const f = results()[0]; if (f) pick(f, true); }
-    if (e.key === 'Escape') pop.hidden = true;
+    if (e.key === 'Enter') { const f = results()[0]; if (f) pick(f, true, list.querySelector('button')); }
+    if (e.key === 'Escape') dismiss(pop);
   });
-  $('.hud__searchBtn').addEventListener('click', () => {
-    wpop.hidden = true;
-    pop.hidden = !pop.hidden;
-    if (!pop.hidden) { drawSearch(); input.focus(); input.select(); }
+  const searchBtn = $('.hud__searchBtn');
+  searchBtn.addEventListener('click', () => {
+    dismiss(wpop);
+    if (isOpen(pop)) { dismiss(pop); return; }
+    drawSearch();
+    present(pop, { from: searchBtn });
+    input.focus();
+    input.select();
   });
 
   // --- leaderboard ---------------------------------------------------------
@@ -246,7 +266,7 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
         <span class="who"><b>${a.profile.name}</b><code>${short(a.profile.wallet)}</code></span>
         <span class="metric"></span>
       </button></li>`).join('');
-    boardList.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => pick(ranked[i], true)));
+    boardList.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => pick(ranked[i], true, b)));
     refreshBoard();
   }
 
@@ -261,12 +281,20 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
     sort = chip.dataset.sort;
     buildBoard();
   }));
-  $('.hud__boardBtn').addEventListener('click', () => { board.hidden = !board.hidden; pop.hidden = true; wpop.hidden = true; sfx(board.hidden ? 'close' : 'open'); buildBoard(); });
-  $('.board__close').addEventListener('click', () => { board.hidden = true; sfx('close'); });
+  const boardBtn = $('.hud__boardBtn');
+  boardBtn.addEventListener('click', () => {
+    dismiss(pop);
+    dismiss(wpop);
+    const opening = !isOpen(board);
+    if (opening) { present(board, { from: boardBtn }); buildBoard(); } else dismiss(board);
+    sfx(opening ? 'open' : 'close');
+  });
+  $('.board__close').addEventListener('click', () => { dismiss(board); sfx('close'); });
 
   return {
     /// The speaker reflects what the visitor chose last time, which the music module remembers.
     setSound: paintSound,
+    setNight: paintTime,
     /// A session restored from storage, so the bar shows the address without asking to connect again.
     setWallet(s) { session = s ?? null; paintWallet(); if (!wpop.hidden) paintWpop(); },
     setAgents(agents, me) {

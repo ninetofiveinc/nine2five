@@ -229,10 +229,12 @@ await page.click('.wpop__btn');
 await page.waitForSelector('.gate:not([hidden])', { timeout: 15000 });
 await page.waitForTimeout(1200);
 const fits = await page.evaluate(() => {
-  const inner = document.querySelector('.gate__inner').getBoundingClientRect();
+  const inner = { height: document.querySelector('.gate__inner').offsetHeight };
   const canvas = document.querySelector('.gate__canvas');
-  const stage = canvas.parentElement.getBoundingClientRect();
-  return { inner: Math.round(inner.height), viewport: innerHeight, canvasMatches: Math.abs(canvas.height - stage.height) < 2 };
+  // Layout height, not on-screen height: the sheet grows out of its trigger, and mid-entrance its
+  // on-screen box is a scaled-down one the canvas is right not to match.
+  const stage = canvas.parentElement.clientHeight;
+  return { inner: Math.round(inner.height), viewport: innerHeight, canvasMatches: Math.abs(canvas.height - stage) < 2 };
 });
 if (fits.inner > fits.viewport + 1) problems.push(`phone: gate is ${fits.inner}px tall in a ${fits.viewport}px viewport`);
 if (!fits.canvasMatches) problems.push('phone: preview canvas does not match its box');

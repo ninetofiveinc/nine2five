@@ -1,5 +1,6 @@
 // Agent profile card: a panel on the left on desktop, a sheet that slides up from the bottom on phones.
 import { portrait } from './portrait.js';
+import { present, dismiss, swap } from './motion.js';
 import {
   profile, power, networkPower, pending, stocks, hashrate, upgradeCost, refurbishCost, profitAt,
   spend, dropUsd, protocol, LEVEL_CAP, ratedPower, DESK_NAMES, TOKEN, EPOCH_SECONDS, CONDITION_FLOOR,
@@ -88,7 +89,8 @@ export function createUI() {
   // Two panes behind one card: how the agent mines, and what the mining turned into.
   card.querySelectorAll('.tab-btn').forEach((btn) => btn.addEventListener('click', () => {
     card.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('is-on', b === btn));
-    card.querySelectorAll('.pane').forEach((p) => { p.hidden = p.dataset.pane !== btn.dataset.pane; });
+    const panes = [...card.querySelectorAll('.pane')];
+    swap(panes.find((p) => !p.hidden), panes.find((p) => p.dataset.pane === btn.dataset.pane));
     card.scrollTop = 0;
   }));
 
@@ -98,7 +100,15 @@ export function createUI() {
   let clock = 0;          // seconds since the page loaded, fed by tick()
   let onClose = () => {};
 
-  const close = () => { current = null; card.hidden = true; card.classList.remove('is-open'); onClose(); };
+  let handlers = {};
+  // Back into the agent it came out of, wherever they have walked to since.
+  const close = () => {
+    if (!current) return;
+    const point = handlers.where?.(current);
+    current = null;
+    dismiss(card, { to: point });
+    onClose();
+  };
   parts.close.addEventListener('click', close);
   card.addEventListener('click', (e) => e.stopPropagation());
 
@@ -200,12 +210,14 @@ export function createUI() {
       agents.forEach((a) => { a.profile ??= profile(a.seed); if (a.nickname) a.profile.name = a.nickname; });
       network = networkPower(agents.map((a) => a.profile));
     },
-    select(agent, handlers = {}) {
-      onClose = handlers.onClose ?? (() => {});
+    /// `from` is where on screen the card grows out of: the agent that was tapped, or the row of the
+    /// list it was picked from. Picking a second agent while a card is open refills it in place.
+    select(agent, opts = {}) {
+      handlers = opts;
+      onClose = opts.onClose ?? (() => {});
       current = agent;
       fill(agent);
-      card.hidden = false;
-      requestAnimationFrame(() => card.classList.add('is-open'));
+      present(card, { from: opts.from ?? null });
     },
     close,
     tick,

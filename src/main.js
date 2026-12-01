@@ -62,6 +62,127 @@ sun.shadow.bias = -0.0005;
 scene.add(sun);
 scene.add(sun.target);
 
+// --- day and night ----------------------------------------------------------
+// The office keeps the visitor's own hours: daylight from six to six, and after that the sun is a
+// cool moon through the windows while the lamps over the desks come on, because an office at night
+// is not a dark office - it is a lit one in a dark city. The toggle in the header overrides the
+// clock; ?night=1 and ?day=1 pin it for screenshots.
+//
+// Everything eases from day to night over a couple of seconds rather than cutting, because a whole
+// screen changing brightness in one frame is the jolt reduced-motion settings exist to prevent.
+const DAY = { sky: new THREE.Color(0xfff0dc), ground: new THREE.Color(0x3b2a1c), hemi: 1.6, sun: new THREE.Color(0xffd6a2), sunI: 2.2 };
+const NIGHT = { sky: new THREE.Color(0x7d92c8), ground: new THREE.Color(0x10141f), hemi: .62, sun: new THREE.Color(0x9fb3ff), sunI: .55 };
+const hemi = scene.children.find((o) => o.isHemisphereLight);
+const lamps = [];               // warm light over the desks, off by day
+let sign = null;                // the brand on the wall's material, lit from behind at night
+let nightTarget = params.has('night') ? 1 : params.has('day') ? 0 : clockSaysNight() ? 1 : 0;
+let nightMix = nightTarget;     // starts where it should be: nobody wants to watch the sun set on load
+let nightPinned = params.has('night') || params.has('day');
+function clockSaysNight() { const h = new Date().getHours(); return h < 6 || h >= 18; }
+
+function paintTime(k) {
+  hemi.color.copy(DAY.sky).lerp(NIGHT.sky, k);
+  hemi.groundColor.copy(DAY.ground).lerp(NIGHT.ground, k);
+  hemi.intensity = DAY.hemi + (NIGHT.hemi - DAY.hemi) * k;
+  sun.color.copy(DAY.sun).lerp(NIGHT.sun, k);
+  sun.intensity = DAY.sunI + (NIGHT.sunI - DAY.sunI) * k;
+  for (const l of lamps) l.intensity = l.userData.full * k;
+  if (sign) sign.emissiveIntensity = 1.15 * k;
+}
+function setNight(on, { pinned = true } = {}) {
+  nightTarget = on ? 1 : 0;
+  if (pinned) nightPinned = true;
+  document.documentElement.classList.toggle('night', on);
+  hud?.setNight(on);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { nightMix = nightTarget; paintTime(nightMix); }
+}
+document.documentElement.classList.toggle('night', nightTarget === 1);
+paintTime(nightMix);
+// Follow the clock across six o'clock without a reload - unless someone has chosen for themselves.
+setInterval(() => { if (!nightPinned && clockSaysNight() !== (nightTarget === 1)) setNight(clockSaysNight(), { pinned: false }); }, 60_000);
+
+// Lamps over a spread of the desks. Point lights, no shadows: eight warm pools are what says "the
+// lights are on", and eight shadow maps would cost more than the whole office.
+function hangLamps(seats) {
+  const step = Math.max(1, Math.floor(seats.length / 8));
+  for (let i = 0; i < seats.length && lamps.length < 8; i += step) {
+    const [x, , z] = seats[i].pos;
+    const lamp = new THREE.PointLight(0xffb36b, 0, 9, 1.6);
+    lamp.position.set(x, 3.4, z);
+    lamp.userData.full = 14;
+    scene.add(lamp);
+    lamps.push(lamp);
+  }
+  paintTime(nightMix);
+}
+
+// --- the name on the wall -----------------------------------------------------
+// The mark and the wordmark, as a decal on the back wall of the corner office - the room with the
+// red rug, whose far wall the camera looks straight at and nothing stands in front of. (The storage
+// room's back wall was tried first: its shelving covered half the name.) Drawn on a canvas so it is
+// the brand's own type, not a picture of it. At night it is backlit: a second, white copy is the
+// emissive map, so the letters glow warm while the wall around them stays dark.
+// Unity coordinates, before the mirror into Three space.
+const SIGN_WALL = [[23, 10], [23, 15]];
+async function hangSign(walls) {
+  if (!walls.length) return;
+  const box = new THREE.Box3();
+  walls.forEach((w) => box.expandByObject(w));
+  await document.fonts?.load('600 200px "Chakra Petch"').catch(() => {});
+  const mark = await new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = '/mark.png'; });
+
+  const H = 256;
+  const draw = (ink) => {
+    const c = document.createElement('canvas');
+    const g = c.getContext('2d');
+    g.font = `600 ${H * .62}px "Chakra Petch", sans-serif`;
+    const markW = mark ? mark.width * (H * .74) / mark.height : 0;
+    const textW = g.measureText('NINE2FIVE').width;
+    c.width = Math.ceil(markW + (mark ? H * .22 : 0) + textW + 16);
+    c.height = H;
+    g.font = `600 ${H * .62}px "Chakra Petch", sans-serif`;
+    g.textBaseline = 'middle';
+    if (mark) {
+      g.drawImage(mark, 8, H * .13, markW, H * .74);
+      if (ink) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = ink; g.fillRect(0, 0, markW + 8, H); g.globalCompositeOperation = 'source-over'; }
+    }
+    g.fillStyle = ink ?? '#1d1710';
+    g.fillText('NINE2FIVE', 8 + markW + (mark ? H * .22 : 0), H * .54);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return t;
+  };
+  const day = draw(null);
+  const glow = draw('#ffffff');
+  const aspect = day.image.width / day.image.height;
+  // Which way the wall runs decides which face the camera sees: a wall long in z is seen from +x, a
+  // wall long in x from +z (the camera stands off at +x, +z). The plane faces +z as built, and a
+  // quarter turn about y faces it +x with its text still reading left to right on screen.
+  const alongZ = (box.max.z - box.min.z) > (box.max.x - box.min.x);
+  const length = alongZ ? box.max.z - box.min.z : box.max.x - box.min.x;
+  const width = Math.min(length * .7, (box.max.y - box.min.y) * .55 * aspect);
+  const height = width / aspect;
+  sign = new THREE.MeshLambertMaterial({
+    map: day, transparent: true, alphaTest: .04, depthWrite: false,
+    emissive: 0xffa24d, emissiveMap: glow, emissiveIntensity: 0,
+  });
+  const decal = new THREE.Mesh(new THREE.PlaneGeometry(width, height), sign);
+  // On the face toward the camera, a hair off it so the wall never shows through, and above the
+  // furniture line so a cabinet against the wall never cuts the name in half.
+  const y = box.min.y + (box.max.y - box.min.y) * .66;
+  if (alongZ) {
+    decal.rotation.y = Math.PI / 2;
+    decal.position.set(box.max.x + .02, y, (box.min.z + box.max.z) / 2);
+  } else {
+    decal.position.set((box.min.x + box.max.x) / 2, y, box.max.z + .02);
+  }
+  decal.renderOrder = 2;
+  scene.add(decal);
+  if (params.has('dbg')) window.__sign = { box: [box.min.toArray(), box.max.toArray()], at: decal.position.toArray(), width, height };
+  paintTime(nightMix);
+}
+
 const tex = new THREE.TextureLoader().load('/tex/SimpleOffice_Texture.png');
 tex.colorSpace = THREE.SRGBColorSpace;
 const material = new THREE.MeshLambertMaterial({ map: tex });
@@ -139,6 +260,7 @@ async function build() {
   const bounds = new THREE.Box3();
   let loaded = 0;
   progress(0, layout.length, 'Loading the floor');
+  const backWall = [];
   await Promise.all(layout.map(async (it) => {
     if (HIDDEN.test(it.model)) { progress(++loaded, layout.length); return; }
     const src = await loadModel(it.model).catch(() => null);
@@ -149,8 +271,10 @@ async function build() {
     obj.scale.set(...it.scale);
     scene.add(obj);
     bounds.expandByPoint(obj.position);
+    if (it.model === 'SO_Wall' && SIGN_WALL.some(([x, z]) => Math.abs(it.pos[0] - x) < .05 && Math.abs(it.pos[2] - z) < .05)) backWall.push(obj);
   }));
   frame(bounds);
+  hangSign(backWall);
   progress(layout.length, layout.length, 'Hiring the agents');
   // Nobody is "you" yet. The office opens on the floor, and a visitor who has not connected is
   // looking at it rather than working in it; a desk becomes theirs the moment they do.
@@ -159,6 +283,7 @@ async function build() {
     pool: +(params.get('pool') ?? 0),
   });
   player = guest ? agents.list[0] : null;
+  hangLamps(agents.list[0]?.world.seats ?? []);
   refreshPanels();
   tags.update(agents.list);     // profiles only exist once the panels have been handed the roster
   agents.list.forEach((a) => byRoot.set(a.root, a));
@@ -283,9 +408,22 @@ const agentUnder = (x, y) => {
   return null;
 };
 
-function select(agent) {
+// Where an agent stands on the screen right now, for a card to grow out of and shrink back into.
+const _p = new THREE.Vector3();
+function onScreen(agent) {
+  _p.copy(agent.root.position);
+  _p.y += 1.6;   // chest height rather than the feet
+  _p.project(camera);
+  return { x: (_p.x + 1) / 2 * innerWidth, y: (1 - _p.y) / 2 * innerHeight };
+}
+
+function select(agent, from = null) {
   marker.visible = true;
-  ui.select(agent, { onClose: () => { marker.visible = false; } });
+  ui.select(agent, {
+    from: from ?? onScreen(agent),
+    where: onScreen,
+    onClose: () => { marker.visible = false; },
+  });
 }
 
 // Glide the view over to someone picked from search or the leaderboard, keeping the current angle.
@@ -301,7 +439,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   pressedAt = null;
   const agent = agentUnder(e.clientX, e.clientY);
   if (!agent) { ui.close(); marker.visible = false; return; }
-  select(agent);
+  select(agent, { x: e.clientX, y: e.clientY });
 });
 
 const mine = createMyAgent({
@@ -326,10 +464,11 @@ const mine = createMyAgent({
 const music = createMusic();
 const floorStats = createStats();
 const hud = createHUD({
-  onPick: (agent) => { if (!agent) return; select(agent); focusOn(agent); },
-  onMe: () => mine.open(),
+  onPick: (agent, row) => { if (!agent) return; select(agent, row); focusOn(agent); },
+  onMe: (btn) => mine.open(btn),
   onSound: () => music.toggle(),
-  onStats: () => { mine.close(); floorStats.toggle(); },
+  onStats: (btn) => { mine.close(); floorStats.toggle(btn); },
+  onTime: (night) => setNight(night),
   // Connecting is the whole of joining. A wallet that has been here keeps its character and is
   // seated without a word; a new one is asked who it wants to be.
   async onConnect(session) {
@@ -376,6 +515,12 @@ let sinceRefresh = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
   elapsed += dt;
+  // Dusk and dawn take a couple of seconds, per second rather than per frame.
+  if (Math.abs(nightTarget - nightMix) > .001) {
+    nightMix += (nightTarget - nightMix) * (1 - Math.exp(-dt * 1.8));
+    if (Math.abs(nightTarget - nightMix) <= .001) nightMix = nightTarget;
+    paintTime(nightMix);
+  }
   agents?.update(dt);
   const picked = ui.selected;
   if (picked) marker.position.set(picked.root.position.x, 0.03, picked.root.position.z);

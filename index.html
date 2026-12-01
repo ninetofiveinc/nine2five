@@ -177,6 +177,15 @@
     }
     .btn:hover:not(:disabled) { border-color: rgba(255, 154, 61,.45); background: rgba(255, 154, 61,.07); }
     .btn:disabled { opacity: .35; cursor: default; }
+    /* Pressed, every control gives under the finger at once - on the press, not on the release -
+       and springs back when it is let go. `scale`, the property on its own, so it never fights a
+       transform a control already carries (the carousel arrows are centred with one). */
+    .icon-btn, .menu-btn, .btn, .pop__list button, .board__list button {
+      transition: border-color .15s, background .15s, color .15s, scale .34s cubic-bezier(.2, .9, .25, 1);
+    }
+    :is(.icon-btn, .menu-btn, .btn, .chip, .tab-btn, .gate__arrow, .pop__list button, .board__list button, .swatch):active:not(:disabled) {
+      scale: .95; transition-duration: .15s, .15s, .15s, .07s;
+    }
     .btn--primary {
       background: var(--accent); border-color: transparent; color: var(--accent-ink);
     }
@@ -311,9 +320,10 @@
        black canvas without this. */
     /* Sits just under the gate: a first-time visitor sees the character picker, everyone
        else sees this until the floor is ready. */
+    /* Paper whatever the hour: its mark and its text are ink, and the night's navy would swallow both. */
     .boot {
       position: fixed; z-index: 38; inset: 0; display: grid; place-items: center;
-      gap: 18px; background: var(--bg); transition: opacity .45s ease;
+      gap: 18px; background: var(--paper-lit); transition: opacity .45s ease;
     }
     .boot[hidden] { display: none; }
     .boot.is-done { opacity: 0; pointer-events: none; }
@@ -467,12 +477,11 @@
     .card {
       --hue: 246, 116, 136;                                  /* an agent wears rose */
       position: fixed; z-index: 10;
-      left: 18px; top: 92px; transform: translateX(-14px);
+      left: 18px; top: 92px;
       width: 310px; max-height: calc(100vh - 112px); overflow-y: auto;
       padding: 16px; border-radius: var(--r-lg);
-      opacity: 0; transition: opacity .2s ease, transform .2s cubic-bezier(.2, .9, .3, 1);
+      /* Its entrance is src/motion.js: it grows out of the agent that was tapped. */
     }
-    .card.is-open { opacity: 1; transform: translateX(0); }
     .card__grab { display: none; }
     .card__close {
       position: absolute; top: 10px; right: 10px; width: 28px; height: 28px;
@@ -560,6 +569,36 @@
         radial-gradient(52% 38% at 4% 106%, rgba(224, 83, 31, .17), transparent 68%),
         radial-gradient(132% 98% at 50% 46%, transparent 48%, rgba(201, 73, 26, .13));
     }
+    /* Night. The sheet behind the office goes to the navy of a city after hours, and a second layer
+       fades in over the day's: a few stars, a cool moon glow off the top right where the sun was,
+       and the city's own orange still burning low at the edges. Opacity, not a swapped gradient, so
+       dusk can take its time - a gradient cannot be transitioned, a layer's opacity can. */
+    html { transition: background-color 1.8s ease; }
+    html.night { --bg: #131b2c; }
+    .weather::before {
+      content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity 1.8s ease;
+      background:
+        radial-gradient(1.4px 1.4px at 12% 18%, rgba(255, 255, 255, .55), transparent),
+        radial-gradient(1.2px 1.2px at 27% 9%, rgba(255, 255, 255, .4), transparent),
+        radial-gradient(1.6px 1.6px at 41% 22%, rgba(255, 255, 255, .5), transparent),
+        radial-gradient(1.2px 1.2px at 58% 7%, rgba(255, 255, 255, .35), transparent),
+        radial-gradient(1.4px 1.4px at 66% 26%, rgba(255, 255, 255, .45), transparent),
+        radial-gradient(1.2px 1.2px at 79% 14%, rgba(255, 255, 255, .4), transparent),
+        radial-gradient(1.5px 1.5px at 88% 31%, rgba(255, 255, 255, .5), transparent),
+        radial-gradient(1.2px 1.2px at 7% 38%, rgba(255, 255, 255, .3), transparent),
+        radial-gradient(1.2px 1.2px at 94% 8%, rgba(255, 255, 255, .35), transparent),
+        radial-gradient(46% 36% at 92% -6%, rgba(158, 182, 255, .22), transparent 70%),
+        radial-gradient(70% 40% at 50% 112%, rgba(255, 140, 60, .16), transparent 70%);
+    }
+    html.night .weather::before { opacity: 1; }
+
+    /* The time toggle: the sun's rays draw in and the disc shrinks as a crescent turns in over it. */
+    .hud__timeBtn svg * { transform-origin: 12px 12px; transition: opacity .45s ease, transform .6s cubic-bezier(.2, .9, .25, 1); }
+    .hud__timeBtn .moon { opacity: 0; transform: scale(.55) rotate(-50deg); }
+    .hud__timeBtn.is-night .rays { opacity: 0; transform: scale(.45) rotate(60deg); }
+    .hud__timeBtn.is-night .disc { opacity: 0; transform: scale(.3); }
+    .hud__timeBtn.is-night .moon { opacity: 1; transform: none; }
+
     /* One horizon line, the way the landing rules its sheets. */
     .weather::after {
       content: ''; position: absolute; inset: 0; top: auto; height: 1px;
@@ -601,134 +640,208 @@
     /* Paper, like every other panel in the app. Every accent is passed in from src/stats.js, taken
        from the object it describes and turned into a pigment there: an LED is a light, and a light
        laid on cream is a pastel nobody can read a figure in.
-       The layout is three columns then two rather than one column of six, so the whole sheet lands
-       inside the window on a normal desktop and there is nothing to scroll. */
+
+       Room to breathe over fitting in one screen. The previous version was packed to land without a
+       scroll; this one lets every row keep its own space - two columns at most, no fixed widths
+       for a figure to collide with - and scrolls, without a scrollbar, where the window is short. */
     .statsheet {
-      --st-panel: rgba(255, 255, 255, .52);
+      --st-panel: rgba(255, 255, 255, .55);
       --st-line: var(--line);
       --st-text: var(--text);
       --st-dim: var(--muted);
+      --st-gap: 16px;
+      --spring: cubic-bezier(.2, .9, .25, 1);   /* the settle every value here eases with */
+      padding: 18px;
     }
-    /* A tighter margin than the other sheets get. This one is a dashboard and the last 16px a side
-       is the difference between the whole of it landing inside a 900px-tall window and not. */
-    .statsheet { padding: 16px; }
-    .statsheet__box { width: min(1240px, 100%); max-height: min(calc(100vh - 32px), 940px); }
-    .statsheet__head { padding: 17px 24px 13px; border-bottom: 1px solid var(--st-line); }
-    .statsheet__head h2 { margin: 0; font: 700 20px var(--font-display); letter-spacing: -.01em; }
-    .statsheet__sub { margin: 4px 0 0; font-size: 12px; color: var(--st-dim); }
+    .statsheet__box { position: relative; width: min(1180px, 100%); max-height: min(calc(100vh - 36px), 980px); }
+    .statsheet__head {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+      padding: 22px 64px 18px 28px; border-bottom: 1px solid var(--st-line);
+    }
+    .statsheet__head h2 { margin: 0; font: 700 23px var(--font-display); letter-spacing: -.015em; }
+    .statsheet__sub { margin: 5px 0 0; font-size: 12.5px; color: var(--st-dim); }
+    /* The one green on the sheet, because it is the one thing on it that is happening right now. */
+    .st-live {
+      display: inline-flex; align-items: center; gap: 7px; margin-top: 4px; padding: 5px 10px;
+      border: 1px solid color-mix(in srgb, var(--signal) 40%, transparent); border-radius: 99px;
+      font: 600 10px var(--font-display); letter-spacing: .12em; text-transform: uppercase; color: var(--signal);
+    }
+    .st-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--signal); animation: st-beat 1.6s ease-in-out infinite; }
+    @keyframes st-beat { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--signal) 0%, transparent); } 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal) 45%, transparent); } }
     /* min-height:0 is what lets this scroll instead of stretching the box past the viewport. */
-    .statsheet__body { min-height: 0; padding: 13px 20px 15px; overflow-y: auto; }
+    .statsheet__body { min-height: 0; padding: 22px 28px 26px; overflow-y: auto; }
+    .statsheet__body > * + * { margin-top: var(--st-gap); }
     .statsheet__body h4 {
-      display: flex; align-items: center; gap: 8px; margin: 0 0 11px;
-      font: 600 10.5px var(--font-display); letter-spacing: .11em;
-      text-transform: uppercase; color: var(--st-text);
+      display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px; margin: 0 0 16px;
+      font: 600 11px var(--font-display); letter-spacing: .11em; text-transform: uppercase; color: var(--st-text);
     }
-    .statsheet__body h4 em {
-      font: 400 10px var(--font-mono); letter-spacing: 0; text-transform: none; color: var(--st-dim);
-    }
-    .st-h4__ico { display: grid; place-items: center; width: 17px; height: 17px; color: var(--st-dim); }
-    .st-h4__ico svg { width: 17px; height: 17px; }
+    .statsheet__body h4 em { font: 400 10.5px var(--font-mono); letter-spacing: 0; text-transform: none; color: var(--st-dim); }
+    .st-h4__ico { display: grid; place-items: center; width: 18px; height: 18px; color: var(--st-dim); align-self: center; }
+    .st-h4__ico svg { width: 18px; height: 18px; }
 
     .st-panel {
-      padding: 13px 14px 14px; border-radius: var(--r-lg);
+      padding: 20px 22px 22px; border-radius: 10px;
       background: var(--st-panel); border: 1px solid var(--edge);
+      transition: border-color .3s, box-shadow .4s var(--spring);
     }
-    .st-split { display: grid; grid-template-columns: 1.45fr 1fr; gap: 10px; }
-    .st-split--3 { grid-template-columns: 1.3fr 1.05fr .92fr; }
-    .statsheet__body > * + * { margin-top: 10px; }
+    .st-panel:hover { border-color: rgba(20, 20, 20, .2); box-shadow: 0 14px 30px -22px rgba(60, 36, 12, .35); }
+    .st-split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--st-gap); }
 
-    /* The four figures the sheet is about, each with its own colour and a wash behind it so the
-       row reads as four lit panels rather than four boxes. */
-    .st-heroes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    /* --- the entrance ---
+       Every block is held back until the sheet says it is shown, then lands in reading order. The
+       bars, rings and columns grow on their own transitions from the zeroes the script sets. */
+    .statsheet .st-anim { opacity: 0; transform: translate3d(0, 16px, 0) scale(.985); }
+    .statsheet.is-shown .st-anim {
+      opacity: 1; transform: none;
+      transition: opacity .5s ease calc(var(--i, 0) * 32ms), transform .75s var(--spring) calc(var(--i, 0) * 32ms);
+    }
+
+    /* --- the four figures ---
+       Each with its own colour, an icon, and a sparkline of what it has done for the last minute. */
+    .st-heroes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--st-gap); }
     .st-hero {
       position: relative; overflow: hidden; min-width: 0;
-      padding: 12px 14px 13px; border-radius: var(--r-lg);
+      padding: 18px 18px 52px; border-radius: 12px;
       background:
-        radial-gradient(130% 100% at 100% 0, color-mix(in srgb, var(--tint) 15%, transparent), transparent 64%),
-        rgba(255, 255, 255, .55);
-      border: 1px solid color-mix(in srgb, var(--tint) 30%, var(--edge));
+        radial-gradient(130% 100% at 100% 0, color-mix(in srgb, var(--tint) 16%, transparent), transparent 64%),
+        rgba(255, 255, 255, .6);
+      border: 1px solid color-mix(in srgb, var(--tint) 28%, var(--edge));
     }
+    /* Lifting under the pointer is a hover on a figure that is already settled, so it may spring;
+       nothing about it was thrown, so it does not bounce. */
+    .statsheet.is-shown .st-hero { transition: opacity .5s ease calc(var(--i, 0) * 32ms), transform .55s var(--spring), box-shadow .55s var(--spring), border-color .3s; }
+    .statsheet.is-shown .st-hero:hover { transform: translateY(-4px); box-shadow: 0 18px 34px -20px color-mix(in srgb, var(--tint) 60%, transparent); border-color: color-mix(in srgb, var(--tint) 55%, var(--edge)); }
     .st-hero__ico {
-      display: grid; place-items: center; width: 27px; height: 27px; margin-bottom: 9px;
-      border-radius: 8px; color: var(--tint);
-      background: color-mix(in srgb, var(--tint) 13%, transparent);
+      display: grid; place-items: center; width: 32px; height: 32px; margin-bottom: 14px;
+      border-radius: 9px; color: var(--tint); background: color-mix(in srgb, var(--tint) 13%, transparent);
+      transition: transform .6s var(--spring);
     }
-    .st-hero__ico svg { width: 17px; height: 17px; }
-    .st-hero__label {
-      display: block; font: 600 9.5px var(--font-display); letter-spacing: .1em;
-      text-transform: uppercase; color: var(--st-dim);
-    }
+    .st-hero:hover .st-hero__ico { transform: rotate(-8deg) scale(1.08); }
+    .st-hero__ico svg { width: 18px; height: 18px; }
+    .st-hero__label { display: block; font: 600 10px var(--font-display); letter-spacing: .11em; text-transform: uppercase; color: var(--st-dim); }
     .st-hero__v {
-      display: block; margin-top: 3px; font: 700 24px var(--font-display);
-      font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--tint);
+      display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; margin-top: 6px;
+      font: 700 30px/1.05 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -.025em; color: var(--tint);
     }
-    /* Direct child only. As `.st-hero small` this also caught the unit riding inside the figure,
-       and "24 / 200" came out as "24" with "/ 200" on the line below it. */
-    .st-hero > small { display: block; margin-top: 4px; font: 400 10.5px var(--font-mono); line-height: 1.5; color: var(--st-dim); }
-    .st-of { margin-left: 5px; white-space: nowrap; font: 500 12px var(--font-mono); color: var(--st-dim); }
+    .st-of { white-space: nowrap; font: 500 12.5px var(--font-mono); letter-spacing: 0; color: var(--st-dim); }
+    .st-hero__note { display: block; margin-top: 6px; font: 400 10.5px var(--font-mono); line-height: 1.5; color: var(--st-dim); }
+    /* The sparkline lies along the foot of the tile, its last point marked by a dot that breathes. */
+    .st-spark { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 40px; overflow: visible; }
+    .st-spark__line { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+    .st-spark__area { opacity: .13; }
+    .st-spark__line, .st-spark__area { transition: d .9s var(--spring); }
+    .st-spark__dot {
+      position: absolute; right: 0; bottom: calc(40px - var(--dot, 70%) * .4); width: 7px; height: 7px; margin: 0 -3px -3px 0;
+      border-radius: 50%; box-shadow: 0 0 0 3px rgba(255, 255, 255, .8); transition: bottom .9s var(--spring);
+      animation: st-beat-dot 2.2s ease-in-out infinite;
+    }
+    @keyframes st-beat-dot { 50% { scale: 1.35; } }
 
-    /* One bar row. Flex rather than a grid, because the lead cell is a card render here, five
-       asset chips there, and nothing at all in the pool list. */
-    .st-bar { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--st-line); }
-    .st-bar:last-child { border-bottom: 0; padding-bottom: 0; }
-    .st-cardlist .st-bar, .st-tiers .st-bar { padding: 5px 0; }
-    .st-gpu { width: 72px; height: auto; flex: none; filter: drop-shadow(0 4px 8px rgba(20,20,20,.22)); }
-    .st-bar__text { flex: none; width: 172px; min-width: 0; }
-    .st-bar__text span { display: block; font: 600 12px var(--font-display); color: var(--st-text); }
-    .st-bar__text span em { font: 400 10px var(--font-mono); font-style: normal; color: var(--st-dim); }
-    .st-bar__text b { display: block; margin-top: 2px; font: 500 11px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--st-dim); }
-    .st-bar__track { flex: 1; min-width: 40px; height: 9px; border-radius: 99px; background: rgba(20,20,20,.08); overflow: hidden; }
-    .st-bar__track i { display: block; height: 100%; border-radius: 99px; transition: width .4s ease; }
-    .st-bar__pct { flex: none; width: 58px; text-align: right; font: 600 12px var(--font-display); font-variant-numeric: tabular-nums; }
-    .st-bar__chips { display: flex; flex-wrap: wrap; gap: 4px; flex: none; width: 158px; }
+    /* --- bar rows ---
+       A grid with flexible tracks rather than fixed widths, so a long figure takes room from the
+       track instead of running into the next column. Hovering one row dims the rest. */
+    .st-list .st-bar {
+      display: grid; grid-template-columns: auto minmax(110px, 168px) minmax(60px, 1fr) 62px;
+      align-items: center; gap: 16px; padding: 12px 10px; margin: 0 -10px;
+      border-radius: 8px; border-bottom: 1px solid var(--st-line);
+      transition: background .25s, opacity .3s, transform .5s var(--spring);
+    }
+    .st-list .st-bar:last-child { border-bottom-color: transparent; }
+    .st-list:hover .st-bar:not(:hover) { opacity: .42; }
+    .st-list .st-bar:hover { background: color-mix(in srgb, var(--tint) 8%, transparent); transform: translateX(3px); }
+    .st-gpu { width: 78px; height: auto; filter: drop-shadow(0 5px 9px rgba(20, 20, 20, .22)); transition: transform .6s var(--spring); }
+    .st-bar:hover .st-gpu { transform: rotate(-4deg) translateY(-3px) scale(1.06); }
+    .st-bar__text { min-width: 0; }
+    .st-bar__text span { display: block; font: 600 13px var(--font-display); color: var(--st-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .st-bar__text span em { font: 400 10.5px var(--font-mono); font-style: normal; color: var(--st-dim); }
+    .st-bar__text b { display: block; margin-top: 3px; font: 500 11.5px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--st-dim); }
+    .st-bar__track { height: 10px; border-radius: 99px; background: rgba(20, 20, 20, .07); overflow: hidden; }
+    .st-bar__track i { display: block; height: 100%; border-radius: 99px; transition: width .95s var(--spring); }
+    .st-bar:hover .st-bar__track i { filter: saturate(1.25) brightness(1.06); }
+    .st-bar__pct { text-align: right; font: 700 13.5px var(--font-display); font-variant-numeric: tabular-nums; }
+    .st-tiers .st-bar { grid-template-columns: 150px minmax(110px, 168px) minmax(60px, 1fr) 62px; }
+    .st-bar__chips { display: flex; flex-wrap: wrap; gap: 5px; }
     .st-chip {
-      padding: 3px 7px; border-radius: 5px; font: 600 9px var(--font-mono); letter-spacing: .04em;
-      background: rgba(20,20,20,.05); color: rgba(20,20,20,.3);
+      padding: 3px 7px; border-radius: 6px; font: 600 9px var(--font-mono); letter-spacing: .04em;
+      background: rgba(20, 20, 20, .05); color: rgba(20, 20, 20, .3);
+      transition: transform .5s var(--spring) calc(var(--i) * 30ms), background .25s;
     }
     .st-chip.is-real { background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); }
+    .st-bar:hover .st-chip.is-real { transform: translateY(-2px); background: color-mix(in srgb, var(--c) 22%, transparent); }
 
-    .st-rings { display: grid; grid-template-columns: auto auto; gap: 8px 14px; justify-content: start; align-items: start; }
-    .st-ring { width: 96px; height: 96px; }
-    .st-ring__v { font: 700 19px var(--font-display); fill: var(--st-text); }
-    .st-ring__u { font: 400 8px var(--font-mono); fill: var(--st-dim); letter-spacing: .04em; }
-    .st-ringnote { grid-column: 1 / -1; }
-    .st-ringnote p { margin: 0 0 6px; font-size: 11px; line-height: 1.5; color: var(--st-dim); }
-    .st-epoch { display: flex; align-items: center; gap: 7px; margin: 8px 0 0 !important; padding-top: 8px; border-top: 1px solid var(--st-line); }
+    /* --- rings --- */
+    .st-rings { display: flex; flex-wrap: wrap; gap: 18px 28px; }
+    .st-ringbox { cursor: default; }
+    .st-ring { display: block; width: 128px; height: 128px; overflow: visible; }
+    .st-ring__track { fill: none; stroke: rgba(20, 20, 20, .08); stroke-width: 10; }
+    .st-ring__arc {
+      fill: none; stroke-width: 10; stroke-linecap: round;
+      transition: stroke-dashoffset 1.3s var(--spring), stroke-width .45s var(--spring);
+    }
+    .st-ringbox:hover .st-ring__arc { stroke-width: 13; }
+    .st-ring__v { font: 700 22px var(--font-display); fill: var(--st-text); font-variant-numeric: tabular-nums; }
+    .st-ring__u { font: 400 8.5px var(--font-mono); fill: var(--st-dim); letter-spacing: .05em; text-transform: uppercase; }
+    .st-ringnote { margin-top: 18px; }
+    .st-ringnote p { margin: 0 0 9px; font-size: 12px; line-height: 1.6; color: var(--st-dim); }
+    .st-epoch { display: flex; align-items: center; gap: 8px; margin: 14px 0 0 !important; padding-top: 12px; border-top: 1px solid var(--st-line); }
     .st-epoch svg { width: 15px; height: 15px; flex: none; }
 
-    /* A column chart for the sinks: three bars that only mean anything against each other. */
-    .st-cols { display: flex; align-items: flex-end; gap: 14px; height: 124px; }
-    .st-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; height: 100%; min-width: 0; }
-    .st-col b { font: 700 15px var(--font-display); font-variant-numeric: tabular-nums; }
-    .st-col__bar { flex: 1; width: 100%; display: flex; align-items: flex-end; border-radius: 7px 7px 0 0; background: rgba(20,20,20,.05); }
-    .st-col__bar i { display: block; width: 100%; border-radius: 7px 7px 0 0; transition: height .45s ease; }
-    .st-col span { font: 500 9.5px var(--font-mono); color: var(--st-dim); text-align: center; line-height: 1.3; }
-    .st-sinktotal { margin: 11px 0 0; padding-top: 9px; border-top: 1px solid var(--st-line); font: 400 11px var(--font-mono); color: var(--st-dim); }
-    .st-sinktotal b { color: var(--ember); font-family: var(--font-display); font-size: 13px; }
+    /* --- the sinks, as columns --- */
+    .st-cols { display: flex; align-items: flex-end; gap: 18px; height: 196px; }
+    .st-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 9px; height: 100%; min-width: 0; transition: opacity .3s; }
+    .st-cols:hover .st-col:not(:hover) { opacity: .45; }
+    .st-col b { font: 700 17px var(--font-display); font-variant-numeric: tabular-nums; transition: transform .5s var(--spring); }
+    .st-col:hover b { transform: translateY(-4px) scale(1.08); }
+    .st-col__bar { flex: 1; width: 100%; display: flex; align-items: flex-end; border-radius: 9px 9px 3px 3px; background: rgba(20, 20, 20, .045); overflow: hidden; }
+    .st-col__bar i { display: block; width: 100%; border-radius: 9px 9px 3px 3px; transition: height 1.1s var(--spring), filter .25s; }
+    .st-col:hover .st-col__bar i { filter: saturate(1.25) brightness(1.06); }
+    .st-col span { font: 500 10px var(--font-mono); color: var(--st-dim); text-align: center; line-height: 1.3; }
+    .st-sinktotal { margin: 16px 0 0; padding-top: 13px; border-top: 1px solid var(--st-line); font: 400 11.5px var(--font-mono); color: var(--st-dim); }
+    .st-sinktotal b { color: var(--ember); font-family: var(--font-display); font-size: 14px; font-variant-numeric: tabular-nums; }
 
-    /* The pool sits in the narrowest column, so its ring goes above its figures rather than beside
-       them; everywhere the column is wide enough, the media queries below put them back in a row. */
-    .st-poolrow { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-    .st-poolgrid { width: 100%; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
-    .st-mini span { display: block; font: 600 9px var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--st-dim); }
-    .st-mini b { display: block; margin-top: 2px; font: 700 16px var(--font-display); font-variant-numeric: tabular-nums; }
-    .st-mini small { display: block; margin-top: 2px; font: 400 9.5px var(--font-mono); color: var(--st-dim); }
+    /* --- the pool --- */
+    .st-pool { display: flex; align-items: center; gap: 32px; }
+    .st-poolside { flex: 1; min-width: 0; }
+    .st-poolgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 22px; }
+    .st-mini span { display: block; font: 600 9.5px var(--font-display); letter-spacing: .11em; text-transform: uppercase; color: var(--st-dim); }
+    .st-mini b { display: block; margin-top: 4px; font: 700 21px var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+    .st-mini small { display: block; margin-top: 3px; font: 400 10px var(--font-mono); color: var(--st-dim); }
+    /* Where the pool is against where it settles: a track with the balance as a marker riding it. */
+    .st-poolbar { margin-top: 22px; }
+    .st-poolbar__track { position: relative; height: 8px; border-radius: 99px; background: rgba(20, 20, 20, .07); }
+    .st-poolbar__track i {
+      position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px;
+      background: linear-gradient(90deg, var(--gold), var(--accent)); transition: width 1.3s var(--spring);
+    }
+    .st-poolbar__track b {
+      position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%;
+      background: var(--paper-lit); border: 3px solid var(--accent); transition: left 1.3s var(--spring), scale .4s var(--spring);
+    }
+    .st-poolbar:hover .st-poolbar__track b { scale: 1.25; }
+    .st-poolbar__ends { display: flex; justify-content: space-between; margin-top: 8px; font: 400 10px var(--font-mono); color: var(--st-dim); }
 
-    .st-foot { margin-top: 10px; }
-    .st-note { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--st-dim); }
-    .statsheet .st-source { margin: 5px 0 0; }
+    .st-foot { padding: 4px 2px 0; }
+    .st-note { margin: 0; max-width: 92ch; font-size: 12px; line-height: 1.65; color: var(--st-dim); }
+    .statsheet .st-source { margin: 6px 0 0; }
 
-    /* Two columns before one: the pool drops to the full width and gets its ring back beside its
-       figures, which is a better use of the space than three cramped columns. */
-    @media (max-width: 1140px) {
-      .st-split, .st-split--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .st-panel--pool { grid-column: 1 / -1; }
-      .st-poolrow { flex-direction: row; align-items: center; gap: 20px; }
-      .st-poolgrid { flex: 1; }
+    /* One tooltip for the sheet, carrying the exact figure the bars and rings round off. */
+    .st-tip {
+      position: absolute; left: 0; top: 0; z-index: 5; max-width: 300px; padding: 8px 11px; pointer-events: none;
+      border-radius: 8px; background: rgba(20, 20, 20, .9); color: #f4ecdc;
+      font: 500 11px/1.45 var(--font-ui); box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .5);
+    }
+
+    @media (max-width: 1040px) {
+      .st-heroes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .st-poolgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 880px) {
-      .st-heroes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .st-split, .st-split--3 { grid-template-columns: minmax(0, 1fr); }
+      .st-split { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .statsheet .st-anim, .statsheet.is-shown .st-anim { opacity: 1; transform: none; transition: none; }
+      .st-bar__track i, .st-ring__arc, .st-col__bar i, .st-poolbar__track i, .st-poolbar__track b { transition: none; }
+      .st-live i, .st-spark__dot { animation: none; }
     }
 
     @media (max-width: 700px) {
@@ -746,24 +859,26 @@
       .menu-btn--wallet.is-on span { display: none; }
       .menu-btn--wallet.is-on { padding: 0 9px; }
       .wpop { width: auto; left: 10px; right: 10px; top: 76px; }
-      .statsheet__head { padding: 16px 16px 12px; }
-      .statsheet__body { padding: 14px 14px calc(20px + env(safe-area-inset-bottom)); }
-      .statsheet__box { max-height: 92vh; }
-      .st-heroes { gap: 8px; }
-      .st-hero { padding: 12px 13px 13px; }
-      .st-hero__v { font-size: 21px; }
-      .st-panel { padding: 13px 13px 14px; }
+      .statsheet { padding: 0; place-items: end stretch; }
+      .statsheet__box { max-height: 94dvh; border-radius: 14px 14px 0 0; }
+      .statsheet__head { padding: 18px 56px 14px 18px; }
+      .statsheet__head h2 { font-size: 20px; }
+      .st-live { display: none; }
+      .statsheet__body { padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+      .statsheet { --st-gap: 12px; }
+      .st-hero { padding: 14px 14px 46px; }
+      .st-hero__v { font-size: 23px; }
+      .st-panel { padding: 16px 16px 18px; }
       /* The card render and the asset chips are the first things to go: a bar that has lost its
          track says nothing, and these two are both captioned by the row beside them anyway. */
       .st-gpu, .st-bar__chips { display: none; }
-      .st-bar { gap: 9px; }
-      .st-bar__text { width: 128px; }
-      .st-bar__pct { width: 48px; font-size: 11px; }
-      .st-poolrow { flex-direction: column; align-items: stretch; gap: 12px; }
+      .st-list .st-bar, .st-tiers .st-bar { grid-template-columns: minmax(0, 1fr) minmax(48px, 30%) 52px; gap: 12px; }
+      .st-pool { flex-direction: column; align-items: stretch; gap: 18px; }
+      .st-pool .st-ringbox { align-self: center; }
       .st-rings { justify-content: space-around; }
-      /* The note belongs under the heading here, not wedged beside a title that has itself wrapped. */
-      .statsheet__body h4 { flex-wrap: wrap; }
-      .statsheet__body h4 em { width: 100%; margin-left: 25px; }
+      .st-ring { width: 112px; height: 112px; }
+      .st-cols { height: 160px; }
+      .statsheet__body h4 em { width: 100%; margin-left: 27px; }
       .hud { top: 10px; left: 10px; right: 10px; }
       .hud__bar { grid-template-columns: auto auto; justify-content: space-between; gap: 10px; }
       .hud__stats { display: none; }
@@ -772,6 +887,22 @@
       .hud__brand b { display: none; }
       .hud__brand { margin-right: 0; }
       .hud__actions { gap: 6px; }
+      /* Seven controls since the day-and-night toggle joined them; a little off each one is what
+         keeps "Connect" on a 390px bar without running it off the edge. */
+      .hud__bar { padding: 0 10px; }
+      .hud__actions { gap: 5px; }
+      .hud .icon-btn { width: 30px; height: 30px; }
+      .hud .menu-btn { height: 30px; margin-right: 0; padding: 0 8px; }
+      .hud .menu-btn--wallet { padding: 0 10px; }
+    }
+    /* The narrowest phones, 360px: the live pip goes before "Connect" does. Measured, not guessed - at
+       360 the bar was twelve pixels short with it. */
+    @media (max-width: 380px) {
+      .hud__dot { display: none; }
+      .hud__brand { gap: 0; }
+      .hud__actions { gap: 4px; }
+    }
+    @media (max-width: 700px) {
       .gate { padding: 0; place-items: stretch; }
       /* Not 100vh. On iOS Safari that measures the viewport as if the address bar were hidden, so
          the foot of this panel - which is where the button that finishes the form lives - sits
@@ -807,9 +938,7 @@
         left: 0; right: 0; top: auto; bottom: 0; width: auto;
         max-height: 82vh; padding: 10px 16px calc(18px + env(safe-area-inset-bottom));
         border-radius: var(--r-lg) var(--r-lg) 0 0; border-width: 1px 0 0;
-        transform: translateY(100%);
       }
-      .card.is-open { transform: translateY(0); }
       .card::before { display: none; }
       .card__grab { display: block; width: 36px; height: 4px; margin: 2px auto 12px; border-radius: 2px; background: rgba(20, 20, 20, .2); }
       .card__close { top: 8px; right: 8px; }

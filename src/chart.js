@@ -111,9 +111,10 @@ export function createChart(host, { format = (v) => v.toFixed(2), label = 'Value
   svg.addEventListener('pointermove', (e) => showTip(nearest(e.clientX)));
   svg.addEventListener('pointerleave', hide);
 
+  // Layout size, not on-screen size: this first fires the moment the panel appears, which is while it
+  // is still growing out of its button at a fraction of its scale.
   new ResizeObserver(() => {
-    const r = host.getBoundingClientRect();
-    size = { w: Math.round(r.width), h: Math.round(r.height) };
+    size = { w: host.clientWidth, h: host.clientHeight };
     svg.setAttribute('viewBox', `0 0 ${size.w} ${size.h}`);
     svg.setAttribute('width', size.w);
     svg.setAttribute('height', size.h);

@@ -10,14 +10,23 @@
 // describes - the card bars use each card's own LED colour out of CARDS, so the chart and the thing
 // on the desk cannot drift apart - but a colour that is a light on a dark desk is not a colour that
 // can be read on cream, so each one is turned into a pigment on the way in. See `pigment` below.
+//
+// It is built once and then moved. The first version rebuilt its whole body ten times a second, which
+// is why nothing on it could ever animate - every bar, ring and figure was thrown away and drawn
+// fresh before a transition had a frame to run in, and a hover lasted a tenth of a second. Now every
+// element is made the first time the sheet opens and only its values change after that: figures glide
+// to their new value, bars and rings ease to their new length, and the sheet plays its entrance
+// every time it is opened.
 import {
   stats, dropUsd, protocol, totalSpent, SINK_NAMES, hashrate, money, usd, compact, percent,
   TOKEN, POOL_PER_WEEK, POOL_STEADY_STATE, SEATS, CARDS, TIER_ASSETS, CONDITION_FLOOR,
 } from './mining.js';
 import { SOURCE_NOTE } from './ui.js';
 import { sfx } from './sfx.js';
+import { present, dismiss, isOpen } from './motion.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /// Every accent on this sheet goes through here. The source colours are lights - an LED on a card,
 /// a glow on a tier chip - and a light laid on cream is a pastel nobody can read a figure in. This
@@ -73,53 +82,75 @@ const ICONS = {
   epoch: I('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3 1.8"/>'),
 };
 
-// --- chart primitives -------------------------------------------------------
-// Hand-written SVG. There is no chart library in this project and these are three shapes; adding
-// one to draw a ring and some rectangles would be the heaviest dependency in the app.
-
-/// A progress ring. `value` is 0..1, and the gap at the end keeps the cap off its own tail.
-function ring(value, tint, centre, under) {
-  const R = 42;
-  const C = 2 * Math.PI * R;
-  const on = Math.max(0, Math.min(1, value)) * C;
-  return `<svg class="st-ring" viewBox="0 0 110 110" role="img" aria-label="${percent(value)}">
-    <circle cx="55" cy="55" r="${R}" fill="none" stroke="rgba(20,20,20,.09)" stroke-width="11" />
-    <circle cx="55" cy="55" r="${R}" fill="none" stroke="${tint}" stroke-width="11" stroke-linecap="round"
-      stroke-dasharray="${on.toFixed(1)} ${(C - on).toFixed(1)}" transform="rotate(-90 55 55)" />
-    <text class="st-ring__v" x="55" y="52" text-anchor="middle">${centre}</text>
-    <text class="st-ring__u" x="55" y="68" text-anchor="middle">${under}</text>
-  </svg>`;
+// --- moving figures -----------------------------------------------------------
+/// A number that glides to its new value instead of jumping to it. A new target arriving mid-glide
+/// takes over from wherever the figure has got to, so ten updates a second read as one smooth run
+/// rather than ten small jolts. `format` is the sheet's own formatter, applied every frame.
+function figure(node, format) {
+  let shown = 0;
+  let target = 0;
+  let from = 0;
+  let start = 0;
+  let raf = 0;
+  const DUR = 650;
+  const frame = (now) => {
+    const k = Math.min(1, (now - start) / DUR);
+    shown = from + (target - from) * (1 - (1 - k) ** 3);
+    node.textContent = format(shown);
+    raf = k < 1 ? requestAnimationFrame(frame) : 0;
+  };
+  return {
+    set(v, now = false) {
+      if (now || calm()) { cancelAnimationFrame(raf); raf = 0; shown = target = v; node.textContent = format(v); return; }
+      if (v === target) return;
+      from = shown;
+      target = v;
+      start = performance.now();
+      if (!raf) raf = requestAnimationFrame(frame);
+    },
+  };
 }
 
-/// One row of a horizontal bar chart: a label, a track, and the figure at the end.
-const barRow = (label, value, share, tint, lead = '') => `
-  <div class="st-bar">
-    ${lead}
-    <div class="st-bar__text"><span>${label}</span><b>${value}</b></div>
-    <div class="st-bar__track"><i style="width:${(share * 100).toFixed(1)}%;background:${tint}"></i></div>
-    <div class="st-bar__pct" style="color:${tint}">${percent(share)}</div>
+/// A sparkline of the last few dozen samples, drawn into a fixed 100×30 box. Scaled to its own range,
+/// with a floor on that range of a few tenths of a percent: enough that the network's slow wear and
+/// the pool's slow climb show as the motion they are, not so little that rounding noise in the last
+/// decimal draws as a cliff. It has no axis; it says which way, not how much.
+function sparkPath(values) {
+  if (values.length < 2) return { line: 'M0 22 L100 22', area: 'M0 22 L100 22 L100 30 L0 30 Z', y: 22 };
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const span = Math.max(hi - lo, Math.abs(hi) * .004, 1e-9);
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * 100, 26 - ((v - lo) / span) * 20]);
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  return { line, area: `${line} L100 30 L0 30 Z`, y: pts.at(-1)[1] };
+}
+
+// --- markup -------------------------------------------------------------------
+const R = 46;
+const CIRC = 2 * Math.PI * R;
+
+const ring = (cls, tint, label) => `
+  <div class="st-ringbox st-anim" data-tip="">
+    <svg class="st-ring ${cls}" viewBox="0 0 120 120" role="img" aria-label="${label}">
+      <circle class="st-ring__track" cx="60" cy="60" r="${R}" />
+      <circle class="st-ring__arc" cx="60" cy="60" r="${R}" stroke="${tint}"
+        stroke-dasharray="${CIRC.toFixed(1)}" stroke-dashoffset="${CIRC.toFixed(1)}" transform="rotate(-90 60 60)" />
+      <text class="st-ring__v" x="60" y="58" text-anchor="middle">0</text>
+      <text class="st-ring__u" x="60" y="76" text-anchor="middle">${label}</text>
+    </svg>
   </div>`;
 
-/// A column chart. Values are drawn against the largest of them, so a small series still fills
-/// the box rather than hugging the floor of it.
-function columns(items) {
-  const top = Math.max(...items.map((i) => i.value), 1);
-  return `<div class="st-cols">${items.map((i) => `
-    <div class="st-col">
-      <b style="color:${i.tint}">${i.figure}</b>
-      <div class="st-col__bar"><i style="height:${Math.max(4, i.value / top * 100).toFixed(1)}%;background:${i.tint}"></i></div>
-      <span>${i.label}</span>
-    </div>`).join('')}</div>`;
-}
-
-/// The hero tiles across the top. Big figure, its own colour, an icon that is not decoration -
-/// it is how the eye finds the tile again on the second visit.
-const hero = (icon, label, value, note, tint) => `
-  <div class="st-hero" style="--tint:${tint}">
-    <span class="st-hero__ico">${icon}</span>
+const hero = (key, label, note, tint) => `
+  <div class="st-hero st-anim" style="--tint:${tint}" data-key="${key}">
+    <span class="st-hero__ico">${ICONS[key === 'burned' ? 'burn' : key]}</span>
     <span class="st-hero__label">${label}</span>
-    <b class="st-hero__v">${value}</b>
-    <small>${note}</small>
+    <b class="st-hero__v"><span class="st-hero__n">0</span><small class="st-of"></small></b>
+    <small class="st-hero__note">${note}</small>
+    <svg class="st-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
+      <path class="st-spark__area" d="" fill="${tint}" />
+      <path class="st-spark__line" d="" stroke="${tint}" />
+    </svg>
+    <i class="st-spark__dot" style="background:${tint}"></i>
   </div>`;
 
 const head = (icon, title, note = '') =>
@@ -130,43 +161,71 @@ const MARKUP = `
   <div class="sheet__box statsheet__box">
     <button class="sheet__close stats__close" type="button" aria-label="Close">&times;</button>
     <header class="statsheet__head">
-      <h2>The floor, in numbers</h2>
-      <p class="statsheet__sub">Everything the office is doing, read off the floor rather than stored.</p>
+      <div>
+        <h2>The floor, in numbers</h2>
+        <p class="statsheet__sub">Everything the office is doing, read off the floor rather than stored.</p>
+      </div>
+      <span class="st-live"><i></i>Live</span>
     </header>
     <div class="statsheet__body">
-      <div class="st-heroes"></div>
+      <div class="st-heroes">
+        ${hero('network', 'Network', 'every desk, worn as it stands', HERO_TINT.network)}
+        ${hero('agents', 'Agents seated', '', HERO_TINT.agents)}
+        ${hero('paid', 'Paid to date', 'in real assets, not in tokens', HERO_TINT.paid)}
+        ${hero('burned', 'Supply burned', 'and none was ever minted', HERO_TINT.burn)}
+      </div>
 
-      <div class="st-split st-split--3">
-        <section class="st-panel st-panel--cards">
+      <div class="st-split">
+        <section class="st-panel st-anim">
           ${head(ICONS.card, 'Mining power, by card', 'each card&rsquo;s share of the floor')}
-          <div class="st-cardlist"></div>
+          <div class="st-list st-cardlist"></div>
         </section>
-        <section class="st-panel st-panel--floor">
+        <section class="st-panel st-anim">
           ${head(ICONS.condition, 'The floor')}
-          <div class="st-rings"></div>
-        </section>
-        <section class="st-panel st-panel--pool">
-          ${head(ICONS.pool, 'The reward pool')}
-          <div class="st-pool"></div>
+          <div class="st-rings">
+            ${ring('st-ring--seats', HERO_TINT.agents, 'seats taken')}
+            ${ring('st-ring--cond', HERO_TINT.paid, 'condition')}
+          </div>
+          <div class="st-ringnote">
+            <p><b style="color:${HERO_TINT.agents}">Seats</b> fill once and free only when a holder sells below the threshold.</p>
+            <p><b style="color:${HERO_TINT.paid}">Condition</b> falls from the moment a desk is refurbished and stops at
+              ${percent(CONDITION_FLOOR)}. Anything below 100% is output nobody is paid.</p>
+            <p class="st-epoch">${ICONS.epoch}<span class="st-epoch__t"></span></p>
+          </div>
         </section>
       </div>
 
       <div class="st-split">
-        <section class="st-panel">
+        <section class="st-panel st-anim">
           ${head(ICONS.tier, 'Desks, by tier', 'and what each one may be paid in')}
-          <div class="st-tiers"></div>
+          <div class="st-list st-tiers"></div>
         </section>
-        <section class="st-panel">
+        <section class="st-panel st-anim">
           ${head(ICONS.sink, 'Volume through the sinks', 'every token of it destroyed')}
-          <div class="st-sinks"></div>
+          <div class="st-sinks"><div class="st-cols"></div><p class="st-sinktotal"></p></div>
         </section>
       </div>
 
-      <footer class="st-foot">
+      <section class="st-panel st-panel--pool st-anim">
+        ${head(ICONS.pool, 'The reward pool', 'refilled by hand, drawn at a fixed share a day')}
+        <div class="st-pool">
+          ${ring('st-ring--pool', GOLD, 'on hand')}
+          <div class="st-poolside">
+            <div class="st-poolgrid"></div>
+            <div class="st-poolbar" data-tip="">
+              <div class="st-poolbar__track"><i></i><b></b></div>
+              <div class="st-poolbar__ends"><span>$0</span><span class="st-poolbar__goal"></span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="st-foot st-anim">
         <p class="st-note"></p>
         <p class="card__note st-source"></p>
       </footer>
     </div>
+    <div class="st-tip" role="tooltip" hidden></div>
   </div>
 </div>`;
 
@@ -174,98 +233,261 @@ export function createStats() {
   const wrap = el(MARKUP);
   document.body.appendChild(wrap);
   const $ = (s) => wrap.querySelector(s);
-  const fill = (s, html) => { $(s).innerHTML = html; };
+  const box = $('.statsheet__box');
+  const body = $('.statsheet__body');
 
   let roster = [];
   let elapsed = 0;
+  let built = false;
+  let fresh = true;       // the next draw is the first since opening: run the entrance
 
-  $('.stats__close').addEventListener('click', () => { wrap.hidden = true; sfx('close'); });
-  wrap.addEventListener('click', (e) => { if (e.target === wrap) wrap.hidden = true; });   // the backdrop
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wrap.hidden) wrap.hidden = true; });
+  // --- what the hero tiles have been doing --------------------------------------------------
+  // Sampled once a second whether the sheet is open or not, so a sparkline has a history the
+  // moment it is first seen rather than starting flat.
+  const HISTORY = 48;
+  const history = { network: [], agents: [], paid: [], burned: [] };
+  let sampledAt = -1;
 
-  function draw() {
-    if (wrap.hidden) return;
-    const s = stats(roster.map((a) => a.profile).filter(Boolean), elapsed);
+  // --- the parts that move -------------------------------------------------------------------
+  const heroFig = {};
+  const rowsOf = { cards: [], tiers: [] };
+  const cols = [];
+  const rings = {};
+  const minis = {};
 
-    fill('.st-heroes', [
-      hero(ICONS.network, 'Network', hashrate(s.network), 'every desk, worn as it stands', HERO_TINT.network),
-      hero(ICONS.agents, 'Agents seated', `${s.agents}<small class="st-of">/ ${s.seats}</small>`,
-        `${percent(s.agents / SEATS)} of the floor`, HERO_TINT.agents),
-      hero(ICONS.paid, 'Paid this epoch', usd(dropUsd()), 'in real assets, not in tokens', HERO_TINT.paid),
-      hero(ICONS.burn, 'Supply burned', `${compact(protocol.burned)}<small class="st-of">$${TOKEN}</small>`,
-        'and none was ever minted', HERO_TINT.burn),
-    ].join(''));
+  function build(s) {
+    // Figures on the four tiles.
+    const fmt = { network: hashrate, agents: (v) => String(Math.round(v)), paid: usd, burned: (v) => compact(v) };
+    for (const key of Object.keys(fmt)) {
+      const tile = $(`.st-hero[data-key="${key}"]`);
+      heroFig[key] = { fig: figure(tile.querySelector('.st-hero__n'), fmt[key]), tile };
+    }
+    $('.st-hero[data-key="agents"] .st-of').textContent = `/ ${s.seats}`;
+    $('.st-hero[data-key="burned"] .st-of').textContent = `$${TOKEN}`;
 
-    // Share of the floor's power, not of the headcount: one Arbiter desk is worth two Ledgers, and
-    // a count alone would hide exactly that. The card is pictured because this is the one table
-    // where the object and the number are the same decision.
-    fill('.st-cardlist', s.byCard.map((c, i) => {
+    // One row per card. Share of the floor's power, not of the headcount: one Arbiter desk is worth
+    // two Ledgers, and a count alone would hide exactly that.
+    const cardList = $('.st-cardlist');
+    s.byCard.forEach((c, i) => {
       const spec = CARDS[i];
       const tint = cardTint(spec);
-      return barRow(
-        `${c.name} <em>${c.count} desk${c.count === 1 ? '' : 's'}</em>`,
-        hashrate(c.power),
-        s.network ? c.power / s.network : 0,
-        tint,
-        `<img class="st-gpu" src="/gpu/${spec.id}.png" alt="" loading="lazy" decoding="async" />`,
-      );
-    }).join(''));
+      const row = el(`
+        <div class="st-bar st-anim" style="--tint:${tint}">
+          <img class="st-gpu" src="/gpu/${spec.id}.png" alt="" loading="lazy" decoding="async" />
+          <div class="st-bar__text"><span>${c.name} <em class="st-bar__count"></em></span><b>0</b></div>
+          <div class="st-bar__track"><i style="width:0%;background:${tint}"></i></div>
+          <div class="st-bar__pct" style="color:${tint}">0%</div>
+        </div>`);
+      cardList.append(row);
+      rowsOf.cards.push({
+        row, count: row.querySelector('.st-bar__count'), bar: row.querySelector('.st-bar__track i'),
+        val: figure(row.querySelector('.st-bar__text b'), hashrate),
+        pct: figure(row.querySelector('.st-bar__pct'), (v) => percent(v)),
+      });
+    });
 
-    fill('.st-rings', [
-      ring(s.agents / SEATS, HERO_TINT.agents, `${s.agents}`, `of ${s.seats} seats`),
-      ring(s.agents ? s.condition : 0, HERO_TINT.paid, s.agents ? percent(s.condition) : '—', 'condition'),
-    ].join('') + `
-      <div class="st-ringnote">
-        <p><b style="color:${HERO_TINT.agents}">Seats</b> fill once and free only when a holder sells below the threshold.</p>
-        <p><b style="color:${HERO_TINT.paid}">Condition</b> falls from the moment a desk is refurbished and stops at
-        ${percent(CONDITION_FLOOR)}. Anything below 100% is output nobody is paid.</p>
-        <p class="st-epoch">${ICONS.epoch}<span>Epoch ${money(Math.floor(protocol.epoch))} &middot; one a day since launch</span></p>
-      </div>`);
-
-    // Every level above the first holds exactly one more asset, so the row shows what it buys as
-    // well as how many desks took it - a level that unlocks nothing is visible as an empty slot.
-    fill('.st-tiers', s.byTier.map((t) => {
-      const assets = TIER_ASSETS.slice(0, t.level).flat();
-      const chips = assets.map((a, i) => {
+    // The ladder: each level holds one more asset than the last, and shows it, so a level that
+    // unlocks nothing yet is visible as an empty slot.
+    const tierList = $('.st-tiers');
+    s.byTier.forEach((t, k) => {
+      const chips = TIER_ASSETS.slice(0, t.level).flat().map((a, i) => {
         const real = a.length <= 5;
-        return `<span class="st-chip${real ? ' is-real' : ''}" style="${real ? `--c:${TIER_TINT[i]}` : ''}">${real ? a : '&mdash;'}</span>`;
+        return `<span class="st-chip${real ? ' is-real' : ''}" style="${real ? `--c:${TIER_TINT[i]}` : ''};--i:${i}">${real ? a : '&mdash;'}</span>`;
       }).join('');
-      return barRow(
-        `L${t.level} &middot; ${t.name}`,
-        `${t.count} desk${t.count === 1 ? '' : 's'}`,
-        s.agents ? t.count / s.agents : 0,
-        TIER_TINT[t.level - 1],
-        `<div class="st-bar__chips">${chips}</div>`,
-      );
-    }).join(''));
+      const tint = TIER_TINT[t.level - 1];
+      const row = el(`
+        <div class="st-bar st-anim" style="--tint:${tint}">
+          <div class="st-bar__chips">${chips}</div>
+          <div class="st-bar__text"><span>L${t.level} &middot; ${t.name}</span><b>0 desks</b></div>
+          <div class="st-bar__track"><i style="width:0%;background:${tint}"></i></div>
+          <div class="st-bar__pct" style="color:${tint}">0%</div>
+        </div>`);
+      tierList.append(row);
+      rowsOf.tiers.push({
+        row, bar: row.querySelector('.st-bar__track i'),
+        val: figure(row.querySelector('.st-bar__text b'), (v) => `${Math.round(v)} desk${Math.round(v) === 1 ? '' : 's'}`),
+        pct: figure(row.querySelector('.st-bar__pct'), (v) => percent(v)),
+      });
+      row.dataset.k = k;
+    });
 
-    const volume = totalSpent();
-    const sinks = Object.entries(protocol.spent).sort((a, b) => b[1] - a[1]);
-    fill('.st-sinks', columns(sinks.map(([kind, amount]) => ({
-      label: SINK_NAMES[kind] ?? kind,
-      figure: `${compact(amount)}`,
-      value: amount,
-      tint: SINK_TINT[kind] ?? STEEL,
-    }))) + `<p class="st-sinktotal"><b>${compact(volume)} $${TOKEN}</b> all time, every token of it destroyed</p>`);
+    // The sinks: three columns that only mean anything against each other.
+    const colBox = $('.st-cols');
+    for (const kind of Object.keys(protocol.spent)) {
+      const tint = SINK_TINT[kind] ?? STEEL;
+      const col = el(`
+        <div class="st-col st-anim" style="--tint:${tint}">
+          <b style="color:${tint}">0</b>
+          <div class="st-col__bar"><i style="height:0%;background:${tint}"></i></div>
+          <span>${SINK_NAMES[kind] ?? kind}</span>
+        </div>`);
+      colBox.append(col);
+      cols.push({ kind, col, bar: col.querySelector('i'), fig: figure(col.querySelector('b'), (v) => compact(v)) });
+    }
+    $('.st-sinktotal').innerHTML = '<b class="st-sinktotal__n">0</b> $' + TOKEN + ' all time, every token of it destroyed';
+    minis.sinkTotal = figure($('.st-sinktotal__n'), (v) => compact(v));
+
+    for (const [key, cls] of [['seats', '.st-ring--seats'], ['cond', '.st-ring--cond'], ['pool', '.st-ring--pool']]) {
+      const svg = $(cls);
+      rings[key] = { box: svg.parentElement, arc: svg.querySelector('.st-ring__arc'), label: svg.querySelector('.st-ring__v') };
+    }
+    rings.seats.fig = figure(rings.seats.label, (v) => String(Math.round(v)));
+    rings.cond.fig = figure(rings.cond.label, (v) => percent(v));
+    rings.pool.fig = figure(rings.pool.label, (v) => usd(v).replace('.00', ''));
+
+    // The pool's four figures. Figures, not bars: three of them are not a share of anything, and a
+    // track drawn for them would sit at 100% every time it was looked at.
+    const mini = (key, label, note, tint) => `
+      <div class="st-mini st-anim"><span>${label}</span><b style="color:${tint}" data-mini="${key}">0</b><small>${note}</small></div>`;
+    $('.st-poolgrid').innerHTML = [
+      mini('settles', 'Settles at', 'where in and out balance', GOLD),
+      mini('topped', 'Topped up', 'a week, by hand', HERO_TINT.paid),
+      mini('owed', 'Owed right now', 'earned, not yet pulled', HERO_TINT.agents),
+      mini('daily', 'Pays every day', 'at the settled level', HERO_TINT.network),
+    ].join('');
+    minis.settles = figure($('[data-mini="settles"]'), (v) => usd(v).replace('.00', ''));
+    minis.topped = figure($('[data-mini="topped"]'), (v) => usd(v).replace('.00', ''));
+    minis.owed = figure($('[data-mini="owed"]'), usd);
+    minis.daily = figure($('[data-mini="daily"]'), usd);
+    $('.st-poolbar__goal').textContent = usd(POOL_STEADY_STATE).replace('.00', '');
+
+    // Stagger order for the entrance: reading order, top to bottom.
+    body.querySelectorAll('.st-anim').forEach((n, i) => n.style.setProperty('--i', i));
+    built = true;
+  }
+
+  // --- the entrance ------------------------------------------------------------------------
+  // Everything starts from nothing each time the sheet opens - zero on every figure, every bar and
+  // ring empty - and then grows to where the floor actually is, in reading order. Played each time,
+  // not once, because each opening is a fresh look at a floor that has moved since.
+  function zero() {
+    Object.values(heroFig).forEach(({ fig }) => fig.set(0, true));
+    for (const r of [...rowsOf.cards, ...rowsOf.tiers]) { r.bar.style.width = '0%'; r.val.set(0, true); r.pct.set(0, true); }
+    cols.forEach((c) => { c.bar.style.height = '0%'; c.fig.set(0, true); });
+    Object.values(rings).forEach((r) => { r.arc.style.strokeDashoffset = CIRC; r.fig.set(0, true); });
+    Object.values(minis).forEach((m) => m.set(0, true));
+    $('.st-poolbar__track i').style.width = '0%';
+    wrap.classList.remove('is-shown');
+  }
+
+  // --- tooltips --------------------------------------------------------------------------
+  // Anything carrying data-tip shows its exact figure at the pointer: the bars round, the tooltip
+  // does not. One element for the whole sheet, moved rather than recreated.
+  const tip = $('.st-tip');
+  const tipFor = new WeakMap();
+  box.addEventListener('pointermove', (e) => {
+    const target = e.target.closest('[data-tip]');
+    const text = target && (tipFor.get(target) ?? target.dataset.tip);
+    if (!text) { tip.hidden = true; return; }
+    tip.textContent = text;
+    tip.hidden = false;
+    const r = box.getBoundingClientRect();
+    const x = Math.min(e.clientX - r.left + 14, r.width - tip.offsetWidth - 10);
+    tip.style.transform = `translate(${x}px, ${e.clientY - r.top + 16}px)`;
+  });
+  box.addEventListener('pointerleave', () => { tip.hidden = true; });
+
+  // --- drawing ---------------------------------------------------------------------------
+  function sample(s) {
+    const second = Math.floor(elapsed);
+    // Nothing until the floor has people on it: a sample taken before the roster arrives is a zero,
+    // and every sparkline then opens on a cliff that never happened.
+    if (second === sampledAt || !s.agents) return;
+    sampledAt = second;
+    const now = { network: s.network, agents: s.agents, paid: s.claimed, burned: protocol.burned };
+    for (const k of Object.keys(history)) {
+      history[k].push(now[k]);
+      if (history[k].length > HISTORY) history[k].shift();
+    }
+  }
+
+  function draw() {
+    const s = stats(roster.map((a) => a.profile).filter(Boolean), elapsed);
+    sample(s);
+    if (wrap.hidden) return;
+    if (!built) build(s);
+    if (fresh) {
+      fresh = false;
+      zero();
+      // Two frames: one to commit the zeroes, one to let the transitions see them change.
+      requestAnimationFrame(() => requestAnimationFrame(() => { wrap.classList.add('is-shown'); paint(s); }));
+      return;
+    }
+    paint(s);
+  }
+
+  function paint(s) {
+    heroFig.network.fig.set(s.network);
+    heroFig.agents.fig.set(s.agents);
+    heroFig.paid.fig.set(s.claimed);
+    heroFig.burned.fig.set(protocol.burned);
+    $('.st-hero[data-key="agents"] .st-hero__note').textContent = `${percent(s.agents / SEATS)} of the floor`;
+    for (const [key, { tile }] of Object.entries(heroFig)) {
+      const { line, area, y } = sparkPath(history[key]);
+      tile.querySelector('.st-spark__line').setAttribute('d', line);
+      tile.querySelector('.st-spark__area').setAttribute('d', area);
+      tile.style.setProperty('--dot', `${(y / 30 * 100).toFixed(1)}%`);
+    }
+
+    s.byCard.forEach((c, i) => {
+      const r = rowsOf.cards[i];
+      const share = s.network ? c.power / s.network : 0;
+      r.count.textContent = `${c.count} desk${c.count === 1 ? '' : 's'}`;
+      r.val.set(c.power);
+      r.pct.set(share);
+      r.bar.style.width = `${(share * 100).toFixed(2)}%`;
+      tipFor.set(r.row, `${c.name}: ${c.count} desks, ${hashrate(c.power)} — ${percent(share)} of all mining power`);
+      r.row.dataset.tip = '1';
+    });
+
+    s.byTier.forEach((t, i) => {
+      const r = rowsOf.tiers[i];
+      const share = s.agents ? t.count / s.agents : 0;
+      r.val.set(t.count);
+      r.pct.set(share);
+      r.bar.style.width = `${(share * 100).toFixed(2)}%`;
+      const pays = TIER_ASSETS.slice(0, t.level).flat().filter((a) => a.length <= 5);
+      tipFor.set(r.row, `Level ${t.level}, ${t.name}: ${t.count} of ${s.agents} desks — paid in ${pays.join(' and ')}`);
+      r.row.dataset.tip = '1';
+    });
+
+    const top = Math.max(...cols.map((c) => protocol.spent[c.kind] ?? 0), 1);
+    for (const c of cols) {
+      const v = protocol.spent[c.kind] ?? 0;
+      c.fig.set(v);
+      c.bar.style.height = `${Math.max(3, (v / top) * 100).toFixed(1)}%`;
+      tipFor.set(c.col, `${SINK_NAMES[c.kind] ?? c.kind}: ${money(Math.round(v))} $${TOKEN} burned`);
+      c.col.dataset.tip = '1';
+    }
+    minis.sinkTotal.set(totalSpent());
+
+    const seat = s.agents / SEATS;
+    rings.seats.arc.style.strokeDashoffset = CIRC * (1 - seat);
+    rings.seats.fig.set(s.agents);
+    tipFor.set(rings.seats.box, `${s.agents} of ${s.seats} seats taken — ${percent(seat)}`);
+    rings.seats.box.dataset.tip = '1';
+    const cond = s.agents ? s.condition : 0;
+    rings.cond.arc.style.strokeDashoffset = CIRC * (1 - cond);
+    rings.cond.fig.set(cond);
+    tipFor.set(rings.cond.box, `Average condition across the floor: ${percent(cond)} (it never falls below ${percent(CONDITION_FLOOR)})`);
+    rings.cond.box.dataset.tip = '1';
 
     // The pool is drawn at a fixed share a day and refilled at a fixed rate, so it does not run
     // out - it settles. Saying where it settles is more use than any balance on any one day.
-    // Figures, not bars. Three of these four are not a share of anything - a track drawn for them
-    // would sit at 100% every time it was looked at, which is a chart that cannot say no.
     const full = Math.min(1, protocol.stockPool / POOL_STEADY_STATE);
-    const mini = (label, value, note, tint) =>
-      `<div class="st-mini"><span>${label}</span><b style="color:${tint}">${value}</b><small>${note}</small></div>`;
-    fill('.st-pool', `
-      <div class="st-poolrow">
-        ${ring(full, GOLD, usd(protocol.stockPool).replace('.00', ''), 'on hand')}
-        <div class="st-poolgrid">
-          ${mini('Settles at', usd(POOL_STEADY_STATE).replace('.00', ''), `${percent(full)} of the way there`, GOLD)}
-          ${mini('Topped up', `${usd(POOL_PER_WEEK).replace('.00', '')}`, 'a week, by hand', HERO_TINT.paid)}
-          ${mini('Paid to date', usd(s.claimed), 'in assets, across every desk', HERO_TINT.network)}
-          ${mini('Owed right now', usd(s.unclaimed), 'earned, not yet pulled', HERO_TINT.agents)}
-        </div>
-      </div>`);
+    rings.pool.arc.style.strokeDashoffset = CIRC * (1 - full);
+    rings.pool.fig.set(protocol.stockPool);
+    tipFor.set(rings.pool.box, `${usd(protocol.stockPool)} in the pool — ${percent(full)} of the way to ${usd(POOL_STEADY_STATE)}`);
+    rings.pool.box.dataset.tip = '1';
+    minis.settles.set(POOL_STEADY_STATE);
+    minis.topped.set(POOL_PER_WEEK);
+    minis.owed.set(s.unclaimed);
+    minis.daily.set(dropUsd());
+    $('.st-poolbar__track i').style.width = `${(full * 100).toFixed(2)}%`;
+    $('.st-poolbar__track b').style.left = `${(full * 100).toFixed(2)}%`;
+    tipFor.set($('.st-poolbar'), `${percent(full)} of the way to where the pool settles`);
 
+    $('.st-epoch__t').textContent = `Epoch ${money(Math.floor(protocol.epoch))} · one a day since launch`;
     $('.st-note').textContent = `The office emits nothing. It holds no reward and cannot mint: `
       + `agents are paid out of this pool, and every $${TOKEN} spent on a desk is burned. `
       + `At ${usd(POOL_PER_WEEK)} a week the pool settles around ${usd(POOL_STEADY_STATE)} `
@@ -273,11 +495,34 @@ export function createStats() {
     $('.st-source').textContent = SOURCE_NOTE();
   }
 
+  // --- open and close ----------------------------------------------------------------------
+  let trigger = null;
+  const close = () => {
+    if (!isOpen(wrap)) return;
+    sfx('close');
+    tip.hidden = true;
+    dismiss(wrap);
+  };
+  $('.stats__close').addEventListener('click', close);
+  wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });   // the backdrop
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+
+  function open(from) {
+    trigger = from ?? trigger;
+    fresh = true;
+    // Built before it is shown, so the box the entrance measures is the box that lands.
+    if (!built) build(stats(roster.map((a) => a.profile).filter(Boolean), elapsed));
+    present(wrap, { from: trigger, box });
+    body.scrollTop = 0;
+    sfx('open');
+    draw();
+  }
+
   return {
     setAgents(agents) { roster = agents; },
-    toggle() { wrap.hidden = !wrap.hidden; sfx(wrap.hidden ? 'close' : 'open'); draw(); return !wrap.hidden; },
-    close() { wrap.hidden = true; },
+    toggle(from) { if (isOpen(wrap)) close(); else open(from); return isOpen(wrap); },
+    close,
     tick(seconds) { elapsed = seconds; draw(); },
-    get isOpen() { return !wrap.hidden; },
+    get isOpen() { return isOpen(wrap); },
   };
 }

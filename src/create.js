@@ -8,6 +8,7 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { createTurntable } from './turntable.js';
 import { SKIN_TONES, setSkin } from './skin.js';
 import { remembered, short } from './wallet.js';
+import { present, dismiss } from './motion.js';
 import { TOKEN, HOLD_AMOUNT, money } from './mining.js';
 import { configured, held, tokens, claimSeat, setLook, readAgent } from './chain.js';
 
@@ -133,7 +134,7 @@ export function createCreator(cast) {
 
     // Shown here rather than by the caller, so a returning visitor - finished on the line above -
     // never gets a frame of the panel they did not need.
-    wrap.hidden = false;
+    present(wrap, { box: wrap.querySelector('.gate__inner') });
     $('.gate__title').textContent = editing ? 'Edit your agent' : 'Create your agent';
     $('.gate__sub').textContent = editing ? 'Change how your agent looks on the floor.' : 'Pick who works your shift.';
     $('.gate__who').textContent = session ? `Wallet ${short(session.address)}` : '';
@@ -228,7 +229,7 @@ export function createCreator(cast) {
     resolve = null;
   }
 
-  function close() { wrap.hidden = true; stage.stop(); }
+  function close() { dismiss(wrap, { done: () => stage.stop() }); }
 
   return {
     /// Take a desk. The caller has already connected, so this is the character step alone; it

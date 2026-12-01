@@ -85,8 +85,14 @@ if (!(portfolio > 0)) problems.push(`portfolio value is ${portfolio}`);
 // 6. clicking empty floor closes the card
 await page.click('.tab-btn[data-pane="mining"]');
 await page.mouse.click(1410, 880);   // bottom-right void: clear of the menu bar and of the card
-await page.waitForTimeout(400);
-if (await page.locator('#card').isVisible()) problems.push('card did not close when clicking away');
+// It shrinks back into the agent before it is gone. Polled rather than waited for: under software
+// rendering the animation can sit on its first frame for a third of a second before it moves.
+let shut = false;
+for (let waited = 0; waited < 4000 && !shut; waited += 200) {
+  await page.waitForTimeout(200);
+  shut = await page.locator('#card').isHidden();
+}
+if (!shut) problems.push('card did not close when clicking away');
 
 console.log(JSON.stringify({
   agent: name, holdings: rows, portfolio,

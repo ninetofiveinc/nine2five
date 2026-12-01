@@ -18,8 +18,12 @@ export function createTurntable(canvas) {
   const clock = new THREE.Clock();
   let model = null, mixer = null, spin = 0, dragging = null, auto = true, raf = 0, tick = null;
 
+  // The layout size, not the size on screen. Panels now grow out of their trigger from a fifth of
+  // their size, and getBoundingClientRect reports that scaled box: measured mid-entrance, the canvas
+  // was sized for a stamp and then stretched up to fill the real one.
   function resize() {
-    const box = canvas.parentElement.getBoundingClientRect();
+    const host = canvas.parentElement;
+    const box = { width: host.clientWidth, height: host.clientHeight };
     if (!box.width || !box.height) return;
     renderer.setSize(box.width, box.height, false);
     camera.aspect = box.width / box.height;
