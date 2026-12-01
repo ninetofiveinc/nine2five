@@ -65,7 +65,7 @@ scene.add(sun.target);
 
 // --- day and night ----------------------------------------------------------
 // The office keeps the visitor's own hours: daylight from six to six, and after that the sun is a
-// cool moon through the windows while the lamps over the desks come on, because an office at night
+// cool moon through the windows while a lamp comes on in every room, because an office at night
 // is not a dark office - it is a lit one in a dark city. The toggle in the header overrides the
 // clock; ?night=1 and ?day=1 pin it for screenshots.
 //
@@ -74,7 +74,7 @@ scene.add(sun.target);
 const DAY = { sky: new THREE.Color(0xfff0dc), ground: new THREE.Color(0x3b2a1c), hemi: 1.6, sun: new THREE.Color(0xffd6a2), sunI: 2.2 };
 const NIGHT = { sky: new THREE.Color(0x7d92c8), ground: new THREE.Color(0x10141f), hemi: .62, sun: new THREE.Color(0x9fb3ff), sunI: .55 };
 const hemi = scene.children.find((o) => o.isHemisphereLight);
-const lamps = [];               // warm light over the desks, off by day
+const lamps = [];               // warm light in every room, off by day
 let sign = null;                // the brand on the wall's material, lit from behind at night
 let nightTarget = params.has('night') ? 1 : params.has('day') ? 0 : clockSaysNight() ? 1 : 0;
 let nightMix = nightTarget;     // starts where it should be: nobody wants to watch the sun set on load
@@ -102,18 +102,75 @@ paintTime(nightMix);
 // Follow the clock across six o'clock without a reload - unless someone has chosen for themselves.
 setInterval(() => { if (!nightPinned && clockSaysNight() !== (nightTarget === 1)) setNight(clockSaysNight(), { pinned: false }); }, 60_000);
 
-// Lamps over a spread of the desks. Point lights, no shadows: eight warm pools are what says "the
-// lights are on", and eight shadow maps would cost more than the whole office.
-function hangLamps(seats) {
-  const step = Math.max(1, Math.floor(seats.length / 8));
-  for (let i = 0; i < seats.length && lamps.length < 8; i += step) {
-    const [x, , z] = seats[i].pos;
-    const lamp = new THREE.PointLight(0xffb36b, 0, 9, 1.6);
-    lamp.position.set(x, 3.4, z);
-    lamp.userData.full = 14;
+// The layout has no notion of a room, so rooms are found the way a person would see them: lay the
+// floor on a half-metre grid, stamp every wall and door on it as a barrier, and flood each enclosed
+// patch of floor. Door frames span their opening, so a doorway separates two rooms rather than
+// joining them.
+const CELL = .5;
+function findRooms(floors, walls) {
+  const area = new THREE.Box3();
+  floors.forEach((f) => area.expandByObject(f));
+  const w = Math.ceil((area.max.x - area.min.x) / CELL), h = Math.ceil((area.max.z - area.min.z) / CELL);
+  const grid = new Uint8Array(w * h);           // 0 nothing, 1 floor, 2 wall
+  const stamp = (obj, v) => {
+    const b = new THREE.Box3().setFromObject(obj);
+    const x0 = Math.max(0, Math.floor((b.min.x - area.min.x) / CELL)), x1 = Math.min(w - 1, Math.floor((b.max.x - area.min.x) / CELL));
+    const z0 = Math.max(0, Math.floor((b.min.z - area.min.z) / CELL)), z1 = Math.min(h - 1, Math.floor((b.max.z - area.min.z) / CELL));
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (v === 2 || !grid[z * w + x]) grid[z * w + x] = v;
+  };
+  floors.forEach((f) => stamp(f, 1));
+  walls.forEach((o) => stamp(o, 2));
+  const rooms = [];
+  for (let s = 0; s < grid.length; s++) {
+    if (grid[s] !== 1) continue;
+    const cells = [];
+    const label = 3 + rooms.length;
+    const queue = [s]; grid[s] = label;
+    while (queue.length) {
+      const c = queue.pop(); cells.push(c);
+      const x = c % w;
+      for (const n of [c - w, c + w, x > 0 ? c - 1 : -1, x < w - 1 ? c + 1 : -1]) {
+        if (n >= 0 && n < grid.length && grid[n] === 1) { grid[n] = label; queue.push(n); }
+      }
+    }
+    rooms.push(cells.map((c) => [area.min.x + (c % w + .5) * CELL, area.min.z + (Math.floor(c / w) + .5) * CELL]));
+  }
+  if (params.has('dbg')) window.__grid = { w, h, rows: Array.from({ length: h }, (_, z) => Array.from(grid.slice(z * w, z * w + w), (v) => (v < 3 ? ' .#'[v] : String.fromCharCode(62 + v))).join('')) };
+  return rooms.filter((r) => r.length * CELL * CELL >= 3);   // slivers between walls are not rooms
+}
+
+// A light in every room, and one per seven-metre bay of the big open ones, so no corner is left dark
+// at night. Point lights, no shadows: a shadow map each would cost more than the whole office.
+const BAY = 7;
+const MAX_LAMPS = 20;
+const middle = (cells) => cells.reduce((s, c) => [s[0] + c[0] / cells.length, s[1] + c[1] / cells.length], [0, 0]);
+function hangLamps(rooms) {
+  const spots = rooms.flatMap((cells) => {
+    const xs = cells.map((c) => c[0]), zs = cells.map((c) => c[1]);
+    const x0 = Math.min(...xs), z0 = Math.min(...zs);
+    const wide = Math.max(...xs) - x0 + CELL, deep = Math.max(...zs) - z0 + CELL;
+    const nx = Math.max(1, Math.round(wide / BAY)), nz = Math.max(1, Math.round(deep / BAY));
+    const bays = new Map();
+    for (const c of cells) {
+      const k = Math.min(nx - 1, Math.floor((c[0] - x0) / wide * nx)) + nx * Math.min(nz - 1, Math.floor((c[1] - z0) / deep * nz));
+      if (!bays.has(k)) bays.set(k, []);
+      bays.get(k).push(c);
+    }
+    // Lit on its own floor, so the lamp of a bay that is half wall sits over the half that is room.
+    const full = (wide / nx) * (deep / nz) / (CELL * CELL);
+    const lit = [...bays.values()].filter((b) => b.length >= full * .25);
+    const reach = Math.max(7, Math.hypot(wide / nx, deep / nz) * 1.1);
+    return (lit.length ? lit : [cells]).map((b) => ({ at: middle(b), reach }));
+  }).slice(0, MAX_LAMPS);
+  for (const { at, reach } of spots) {
+    // Low and with a steep falloff, so each room reads as a pool of light rather than a lifted floor.
+    const lamp = new THREE.PointLight(0xffb36b, 0, reach, 1.8);
+    lamp.position.set(at[0], 2.7, at[1]);
+    lamp.userData.full = 20;
     scene.add(lamp);
     lamps.push(lamp);
   }
+  if (params.has('dbg')) window.__rooms = { rooms: rooms.length, lamps: spots.map((s) => s.at.map((v) => +v.toFixed(1))) };
   paintTime(nightMix);
 }
 
@@ -262,6 +319,7 @@ async function build() {
   let loaded = 0;
   progress(0, layout.length, 'Loading the floor');
   const backWall = [];
+  const floors = [], walls = [];
   await Promise.all(layout.map(async (it) => {
     if (HIDDEN.test(it.model)) { progress(++loaded, layout.length); return; }
     const src = await loadModel(it.model).catch(() => null);
@@ -272,10 +330,14 @@ async function build() {
     obj.scale.set(...it.scale);
     scene.add(obj);
     bounds.expandByPoint(obj.position);
+    if (/Floor/.test(it.model)) floors.push(obj);
+    else if (/^SO_(Wall|Door$)/.test(it.model)) walls.push(obj);
     if (it.model === 'SO_Wall' && SIGN_WALL.some(([x, z]) => Math.abs(it.pos[0] - x) < .05 && Math.abs(it.pos[2] - z) < .05)) backWall.push(obj);
   }));
   frame(bounds);
   hangSign(backWall);
+  scene.updateMatrixWorld(true);
+  hangLamps(findRooms(floors, walls));
   progress(layout.length, layout.length, 'Hiring the agents');
   // Nobody is "you" yet. The office opens on the floor, and a visitor who has not connected is
   // looking at it rather than working in it; a desk becomes theirs the moment they do.
@@ -284,7 +346,6 @@ async function build() {
     pool: +(params.get('pool') ?? 0),
   });
   player = guest ? agents.list[0] : null;
-  hangLamps(agents.list[0]?.world.seats ?? []);
   refreshPanels();
   tags.update(agents.list);     // profiles only exist once the panels have been handed the roster
   agents.list.forEach((a) => byRoot.set(a.root, a));
