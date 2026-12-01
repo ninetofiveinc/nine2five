@@ -50,6 +50,12 @@
       --font-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
     }
     * { box-sizing: border-box; }
+    /* No scrollbar chrome anywhere in the app. Every panel here is a sheet of paper laid on the
+       office, and a grey system gutter down the right of one is the loudest thing on the screen.
+       The scrolling itself is untouched: wheel, trackpad, touch, arrow keys, Page Up/Down, Home/End
+       and find-on-page all still move these panels. */
+    * { scrollbar-width: none; }
+    *::-webkit-scrollbar { width: 0; height: 0; }
     /* Panels below set their own display, which would otherwise beat the hidden attribute and leave
        an invisible panel still swallowing clicks. */
     [hidden] { display: none !important; }
@@ -579,28 +585,28 @@
     .gpu__note { margin: 10px 0 0; font-size: 11px; line-height: 1.55; color: var(--muted); }
 
     /* --- the floor, in numbers ------------------------------------------------ */
-    /* The one dark screen in a cream app, and deliberately so: it covers the office completely,
-       it is where the game talks about itself in aggregate, and the three things it exists to show
-       off - the cards, the agents, the colour coding - all die against paper. Every accent is
-       passed in from src/stats.js, taken from the object it describes. */
+    /* Paper, like every other panel in the app. Every accent is passed in from src/stats.js, taken
+       from the object it describes and turned into a pigment there: an LED is a light, and a light
+       laid on cream is a pastel nobody can read a figure in.
+       The layout is three columns then two rather than one column of six, so the whole sheet lands
+       inside the window on a normal desktop and there is nothing to scroll. */
     .statsheet {
-      --st-panel: #161b22; --st-line: rgba(255,255,255,.085);
-      --st-text: #e8edf4; --st-dim: rgba(232,237,244,.5);
+      --st-panel: rgba(255, 255, 255, .52);
+      --st-line: var(--line);
+      --st-text: var(--text);
+      --st-dim: var(--muted);
     }
-    .statsheet__box {
-      width: min(1240px, 100%); max-height: min(calc(100vh - 48px), 900px);
-      background: radial-gradient(120% 90% at 50% -20%, #1b2330, #0e1116 62%) !important;
-      border-color: rgba(255,255,255,.1) !important; color: var(--st-text);
-    }
-    .statsheet__head { padding: 20px 24px 16px; border-bottom: 1px solid var(--st-line); }
-    .statsheet__head h2 { margin: 0; font: 600 21px var(--font-display); letter-spacing: -.01em; color: #fff; }
-    .statsheet__sub { margin: 5px 0 0; font-size: 12.5px; color: var(--st-dim); }
-    .statsheet .sheet__close { color: var(--st-dim); }
-    .statsheet .sheet__close:hover { color: #fff; }
+    /* A tighter margin than the other sheets get. This one is a dashboard and the last 16px a side
+       is the difference between the whole of it landing inside a 900px-tall window and not. */
+    .statsheet { padding: 16px; }
+    .statsheet__box { width: min(1240px, 100%); max-height: min(calc(100vh - 32px), 940px); }
+    .statsheet__head { padding: 17px 24px 13px; border-bottom: 1px solid var(--st-line); }
+    .statsheet__head h2 { margin: 0; font: 700 20px var(--font-display); letter-spacing: -.01em; }
+    .statsheet__sub { margin: 4px 0 0; font-size: 12px; color: var(--st-dim); }
     /* min-height:0 is what lets this scroll instead of stretching the box past the viewport. */
-    .statsheet__body { min-height: 0; padding: 18px 24px 24px; overflow-y: auto; }
+    .statsheet__body { min-height: 0; padding: 13px 20px 15px; overflow-y: auto; }
     .statsheet__body h4 {
-      display: flex; align-items: center; gap: 8px; margin: 0 0 13px;
+      display: flex; align-items: center; gap: 8px; margin: 0 0 11px;
       font: 600 10.5px var(--font-display); letter-spacing: .11em;
       text-transform: uppercase; color: var(--st-text);
     }
@@ -611,94 +617,105 @@
     .st-h4__ico svg { width: 17px; height: 17px; }
 
     .st-panel {
-      padding: 16px 17px 17px; border-radius: var(--r-lg);
-      background: var(--st-panel); border: 1px solid var(--st-line);
+      padding: 13px 14px 14px; border-radius: var(--r-lg);
+      background: var(--st-panel); border: 1px solid var(--edge);
     }
-    .st-split { display: grid; grid-template-columns: 1.3fr 1fr; gap: 12px; margin-top: 12px; }
-    .st-split > * { margin-top: 0; }
-    .statsheet__body > section { margin-top: 12px; }
+    .st-split { display: grid; grid-template-columns: 1.45fr 1fr; gap: 10px; }
+    .st-split--3 { grid-template-columns: 1.3fr 1.05fr .92fr; }
+    .statsheet__body > * + * { margin-top: 10px; }
 
-    /* The four figures the sheet is about, each with its own colour and a glow behind it so the
+    /* The four figures the sheet is about, each with its own colour and a wash behind it so the
        row reads as four lit panels rather than four boxes. */
-    .st-heroes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .st-heroes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
     .st-hero {
       position: relative; overflow: hidden; min-width: 0;
-      padding: 15px 16px 16px; border-radius: var(--r-lg);
+      padding: 12px 14px 13px; border-radius: var(--r-lg);
       background:
-        radial-gradient(130% 100% at 100% 0, color-mix(in srgb, var(--tint) 16%, transparent), transparent 62%),
-        var(--st-panel);
-      border: 1px solid color-mix(in srgb, var(--tint) 24%, var(--st-line));
+        radial-gradient(130% 100% at 100% 0, color-mix(in srgb, var(--tint) 15%, transparent), transparent 64%),
+        rgba(255, 255, 255, .55);
+      border: 1px solid color-mix(in srgb, var(--tint) 30%, var(--edge));
     }
     .st-hero__ico {
-      display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 11px;
-      border-radius: 9px; color: var(--tint);
-      background: color-mix(in srgb, var(--tint) 15%, transparent);
+      display: grid; place-items: center; width: 27px; height: 27px; margin-bottom: 9px;
+      border-radius: 8px; color: var(--tint);
+      background: color-mix(in srgb, var(--tint) 13%, transparent);
     }
-    .st-hero__ico svg { width: 18px; height: 18px; }
+    .st-hero__ico svg { width: 17px; height: 17px; }
     .st-hero__label {
       display: block; font: 600 9.5px var(--font-display); letter-spacing: .1em;
       text-transform: uppercase; color: var(--st-dim);
     }
     .st-hero__v {
-      display: block; margin-top: 4px; font: 700 27px var(--font-display);
+      display: block; margin-top: 3px; font: 700 24px var(--font-display);
       font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--tint);
     }
     /* Direct child only. As `.st-hero small` this also caught the unit riding inside the figure,
        and "24 / 200" came out as "24" with "/ 200" on the line below it. */
-    .st-hero > small { display: block; margin-top: 5px; font: 400 10.5px var(--font-mono); line-height: 1.5; color: var(--st-dim); }
+    .st-hero > small { display: block; margin-top: 4px; font: 400 10.5px var(--font-mono); line-height: 1.5; color: var(--st-dim); }
     .st-of { margin-left: 5px; white-space: nowrap; font: 500 12px var(--font-mono); color: var(--st-dim); }
 
     /* One bar row. Flex rather than a grid, because the lead cell is a card render here, five
        asset chips there, and nothing at all in the pool list. */
-    .st-bar { display: flex; align-items: center; gap: 13px; padding: 9px 0; border-bottom: 1px solid var(--st-line); }
+    .st-bar { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--st-line); }
     .st-bar:last-child { border-bottom: 0; padding-bottom: 0; }
-    .st-cardlist .st-bar { padding: 7px 0; }
-    .st-gpu { width: 76px; height: auto; flex: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
-    .st-bar__text { flex: none; width: 184px; min-width: 0; }
+    .st-cardlist .st-bar, .st-tiers .st-bar { padding: 5px 0; }
+    .st-gpu { width: 72px; height: auto; flex: none; filter: drop-shadow(0 4px 8px rgba(20,20,20,.22)); }
+    .st-bar__text { flex: none; width: 172px; min-width: 0; }
     .st-bar__text span { display: block; font: 600 12px var(--font-display); color: var(--st-text); }
     .st-bar__text span em { font: 400 10px var(--font-mono); font-style: normal; color: var(--st-dim); }
     .st-bar__text b { display: block; margin-top: 2px; font: 500 11px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--st-dim); }
-    .st-bar__track { flex: 1; min-width: 40px; height: 9px; border-radius: 99px; background: rgba(255,255,255,.07); overflow: hidden; }
+    .st-bar__track { flex: 1; min-width: 40px; height: 9px; border-radius: 99px; background: rgba(20,20,20,.08); overflow: hidden; }
     .st-bar__track i { display: block; height: 100%; border-radius: 99px; transition: width .4s ease; }
-    .st-bar__pct { flex: none; width: 60px; text-align: right; font: 600 12px var(--font-display); font-variant-numeric: tabular-nums; }
-    .st-bar__chips { display: flex; flex-wrap: wrap; gap: 4px; flex: none; width: 168px; }
+    .st-bar__pct { flex: none; width: 58px; text-align: right; font: 600 12px var(--font-display); font-variant-numeric: tabular-nums; }
+    .st-bar__chips { display: flex; flex-wrap: wrap; gap: 4px; flex: none; width: 158px; }
     .st-chip {
       padding: 3px 7px; border-radius: 5px; font: 600 9px var(--font-mono); letter-spacing: .04em;
-      background: rgba(255,255,255,.05); color: rgba(232,237,244,.3);
+      background: rgba(20,20,20,.05); color: rgba(20,20,20,.3);
     }
-    .st-chip.is-real { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+    .st-chip.is-real { background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); }
 
-    .st-rings { display: grid; grid-template-columns: auto auto; gap: 10px 16px; justify-content: start; align-items: start; }
-    .st-ring { width: 108px; height: 108px; }
+    .st-rings { display: grid; grid-template-columns: auto auto; gap: 8px 14px; justify-content: start; align-items: start; }
+    .st-ring { width: 96px; height: 96px; }
     .st-ring__v { font: 700 19px var(--font-display); fill: var(--st-text); }
     .st-ring__u { font: 400 8px var(--font-mono); fill: var(--st-dim); letter-spacing: .04em; }
     .st-ringnote { grid-column: 1 / -1; }
-    .st-ringnote p { margin: 0 0 7px; font-size: 11px; line-height: 1.55; color: var(--st-dim); }
-    .st-epoch { display: flex; align-items: center; gap: 7px; margin-top: 10px !important; padding-top: 10px; border-top: 1px solid var(--st-line); }
+    .st-ringnote p { margin: 0 0 6px; font-size: 11px; line-height: 1.5; color: var(--st-dim); }
+    .st-epoch { display: flex; align-items: center; gap: 7px; margin: 8px 0 0 !important; padding-top: 8px; border-top: 1px solid var(--st-line); }
     .st-epoch svg { width: 15px; height: 15px; flex: none; }
 
     /* A column chart for the sinks: three bars that only mean anything against each other. */
-    .st-cols { display: flex; align-items: flex-end; gap: 14px; height: 138px; }
+    .st-cols { display: flex; align-items: flex-end; gap: 14px; height: 124px; }
     .st-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; height: 100%; min-width: 0; }
     .st-col b { font: 700 15px var(--font-display); font-variant-numeric: tabular-nums; }
-    .st-col__bar { flex: 1; width: 100%; display: flex; align-items: flex-end; border-radius: 7px 7px 0 0; background: rgba(255,255,255,.04); }
+    .st-col__bar { flex: 1; width: 100%; display: flex; align-items: flex-end; border-radius: 7px 7px 0 0; background: rgba(20,20,20,.05); }
     .st-col__bar i { display: block; width: 100%; border-radius: 7px 7px 0 0; transition: height .45s ease; }
     .st-col span { font: 500 9.5px var(--font-mono); color: var(--st-dim); text-align: center; line-height: 1.3; }
-    .st-sinktotal { margin: 13px 0 0; padding-top: 11px; border-top: 1px solid var(--st-line); font: 400 11px var(--font-mono); color: var(--st-dim); }
-    .st-sinktotal b { color: #ff6b35; font-family: var(--font-display); font-size: 13px; }
+    .st-sinktotal { margin: 11px 0 0; padding-top: 9px; border-top: 1px solid var(--st-line); font: 400 11px var(--font-mono); color: var(--st-dim); }
+    .st-sinktotal b { color: var(--ember); font-family: var(--font-display); font-size: 13px; }
 
-    .st-poolrow { display: flex; align-items: center; gap: 20px; }
-    .st-poolgrid { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+    /* The pool sits in the narrowest column, so its ring goes above its figures rather than beside
+       them; everywhere the column is wide enough, the media queries below put them back in a row. */
+    .st-poolrow { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .st-poolgrid { width: 100%; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
     .st-mini span { display: block; font: 600 9px var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--st-dim); }
-    .st-mini b { display: block; margin-top: 3px; font: 700 17px var(--font-display); font-variant-numeric: tabular-nums; }
+    .st-mini b { display: block; margin-top: 2px; font: 700 16px var(--font-display); font-variant-numeric: tabular-nums; }
     .st-mini small { display: block; margin-top: 2px; font: 400 9.5px var(--font-mono); color: var(--st-dim); }
 
-    .st-note { margin: 14px 0 0; font-size: 12px; line-height: 1.65; color: var(--st-dim); }
-    .statsheet .st-source { color: rgba(232,237,244,.34); }
+    .st-foot { margin-top: 10px; }
+    .st-note { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--st-dim); }
+    .statsheet .st-source { margin: 5px 0 0; }
 
-    @media (max-width: 1080px) {
+    /* Two columns before one: the pool drops to the full width and gets its ring back beside its
+       figures, which is a better use of the space than three cramped columns. */
+    @media (max-width: 1140px) {
+      .st-split, .st-split--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .st-panel--pool { grid-column: 1 / -1; }
+      .st-poolrow { flex-direction: row; align-items: center; gap: 20px; }
+      .st-poolgrid { flex: 1; }
+    }
+    @media (max-width: 880px) {
       .st-heroes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .st-split { grid-template-columns: minmax(0, 1fr); }
+      .st-split, .st-split--3 { grid-template-columns: minmax(0, 1fr); }
     }
 
     @media (max-width: 700px) {
