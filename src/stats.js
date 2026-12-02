@@ -19,9 +19,9 @@
 // every time it is opened.
 import {
   stats, dropUsd, protocol, totalSpent, SINK_NAMES, hashrate, money, usd, compact, percent,
-  TOKEN, POOL_PER_WEEK, POOL_STEADY_STATE, POOL_SOURCES, FEE_TO_POOL, SEATS, CARDS, TIER_ASSETS, CONDITION_FLOOR,
+  TOKEN, POOL_PER_WEEK, POOL_STEADY_STATE, POOL_SOURCES, FEE_TO_POOL, SEATS, CARDS, TIER_ASSETS, CONDITION_FLOOR, agentCount,
 } from './mining.js';
-import { ADDRESS } from './chain.js';
+import { ADDRESS, readCreatorFees } from './chain.js';
 import { SOURCE_NOTE } from './ui.js';
 import { sfx } from './sfx.js';
 import { present, dismiss, isOpen } from './motion.js';
@@ -99,6 +99,8 @@ async function readMarket() {
     volume: sum((p) => p.volume?.h24), buys: sum((p) => p.txns?.h24?.buys), sells: sum((p) => p.txns?.h24?.sells),
     liquidity: sum((p) => p.liquidity?.usd), price: Number(top.priceUsd) || 0, change: Number(top.priceChange?.h24) || 0,
     url: top.url,
+    // The deepest pool quotes $925 in HYPE, so its two prices of the same token give HYPE in dollars.
+    hypeUsd: top.quoteToken?.symbol === 'HYPE' && Number(top.priceNative) > 0 ? Number(top.priceUsd) / Number(top.priceNative) : 0,
   };
 }
 // A token price has more leading zeros than any fixed number of decimals allows for.
@@ -192,7 +194,7 @@ const MARKUP = `
     <div class="statsheet__body">
       <div class="st-heroes">
         ${hero('network', 'Network', 'every desk, worn as it stands', HERO_TINT.network)}
-        ${hero('agents', 'Agents seated', '', HERO_TINT.agents)}
+        ${hero('agents', 'Agents', '', HERO_TINT.agents)}
         ${hero('paid', 'Paid to date', 'in real assets, not in tokens', HERO_TINT.paid)}
         ${hero('burned', 'Supply burned', 'and none was ever minted', HERO_TINT.burn)}
       </div>
@@ -265,6 +267,7 @@ export function createStats() {
   const body = $('.statsheet__body');
 
   let roster = [];
+  let holderOnFloor = false;   // somebody connected is sitting in one of the floor's chairs
   let elapsed = 0;
   let built = false;
   let fresh = true;       // the next draw is the first since opening: run the entrance
@@ -369,11 +372,16 @@ export function createStats() {
     const mini = (key, label, note, tint) => `
       <div class="st-mini st-anim"><span>${label}</span><b style="color:${tint}" data-mini="${key}">0</b><small data-note="${key}">${note}</small></div>`;
     const share = (n) => `${Math.round(n * 100)}%`;
+    // On the sample floor the two sources are a split of the sample pool. Once the office is
+    // deployed they are what they really are: the dev has topped nothing up yet, and the fees are
+    // what the token has earned on Montra, filled in when Montra's contracts have been read.
     $('.st-poolgrid').innerHTML = [
-      mini('dev', 'Dev pool', `${share(POOL_SOURCES.dev)} of the pool, the dev&rsquo;s top-up`, HERO_TINT.agents),
-      mini('fees', 'Fees pool', `${share(POOL_SOURCES.fees)} of the pool, ${share(FEE_TO_POOL)} of every trading fee`, HERO_TINT.burn),
-      mini('settles', 'Settles at', 'where in and out balance', GOLD),
-      mini('topped', 'Topped up', 'a week, by hand', HERO_TINT.paid),
+      mini('dev', 'Dev pool', protocol.live ? 'nothing topped up yet' : `${share(POOL_SOURCES.dev)} of the pool, the dev&rsquo;s top-up`, HERO_TINT.agents),
+      mini('fees', 'Fees pool', protocol.live ? 'reading Montra&hellip;' : `${share(POOL_SOURCES.fees)} of the pool, ${share(FEE_TO_POOL)} of every trading fee`, HERO_TINT.burn),
+      // The weekly top-up is the plan, and on the deployed office it has not started: the two
+      // figures that follow from it are marked as the plan there rather than stated as fact.
+      mini('settles', 'Settles at', protocol.live ? `at the planned ${usd(POOL_PER_WEEK).replace('.00', '')} a week` : 'where in and out balance', GOLD),
+      mini('topped', 'Topped up', protocol.live ? `so far; ${usd(POOL_PER_WEEK).replace('.00', '')} a week is the plan` : 'a week, by hand', HERO_TINT.paid),
       mini('owed', 'Owed right now', 'earned, not yet pulled', HERO_TINT.agents),
       mini('daily', 'Pays every day', 'at the settled level', HERO_TINT.network),
     ].join('');
@@ -382,7 +390,9 @@ export function createStats() {
     minis.owed = figure($('[data-mini="owed"]'), usd);
     minis.daily = figure($('[data-mini="daily"]'), usd);
     minis.dev = figure($('[data-mini="dev"]'), usd);
-    minis.fees = figure($('[data-mini="fees"]'), usd);
+    // In dollars once HYPE has a price to convert at, and in HYPE - which is what it is held in -
+    // until then.
+    minis.fees = figure($('[data-mini="fees"]'), (v) => (protocol.live && !feesInUsd ? `${v.toFixed(3)} HYPE` : usd(v)));
     $('.st-poolbar__goal').textContent = usd(POOL_STEADY_STATE).replace('.00', '');
 
     $('.st-marketgrid').innerHTML = [
@@ -435,7 +445,9 @@ export function createStats() {
   // --- drawing ---------------------------------------------------------------------------
   /// How many seats are taken. On the sample floor that is everyone on it. Once the office is
   /// deployed it is the contract's count: the house agents sit on the floor and hold no seat.
+  /// The tile above the ring counts agents instead, the same figure the header shows.
   const seatedOf = (s) => (protocol.live ? protocol.seatsTaken : s.agents);
+  const agentsOf = (s) => agentCount(s.agents, holderOnFloor);
 
   function sample(s) {
     const second = Math.floor(elapsed);
@@ -443,7 +455,7 @@ export function createStats() {
     // and every sparkline then opens on a cliff that never happened.
     if (second === sampledAt || !s.agents) return;
     sampledAt = second;
-    const now = { network: s.network, agents: seatedOf(s), paid: s.claimed, burned: protocol.burned };
+    const now = { network: s.network, agents: agentsOf(s), paid: s.claimed, burned: protocol.burned };
     for (const k of Object.keys(history)) {
       history[k].push(now[k]);
       if (history[k].length > HISTORY) history[k].shift();
@@ -454,9 +466,18 @@ export function createStats() {
   // Read when the sheet opens and once a minute while it stays open; never while it is shut.
   let market = null;
   let marketAt = -Infinity;
+  let fees = null;            // the creator fee $925 has earned on Montra, in HYPE; live office only
+  let feesInUsd = false;
   async function refreshMarket() {
     if (performance.now() - marketAt < 60_000) return;
     marketAt = performance.now();
+    if (protocol.live) {
+      fees = await readCreatorFees().catch(() => null);
+      const hype = (n) => n.toFixed(2);
+      $('[data-note="fees"]').textContent = !fees ? 'Montra could not be read just now'
+        : fees.collected === null ? `${hype(fees.waiting)} HYPE waiting on Montra`
+          : `${hype(fees.earned)} HYPE in creator fees on Montra: ${hype(fees.collected)} claimed, ${hype(fees.waiting)} waiting`;
+    }
     try { market = await readMarket(); } catch { market = null; }
     $('[data-note="volume"]').textContent = market ? 'traded in the last 24 hours' : 'the market could not be read just now';
     if (!market) return;
@@ -484,10 +505,10 @@ export function createStats() {
 
   function paint(s) {
     heroFig.network.fig.set(s.network);
-    heroFig.agents.fig.set(seatedOf(s));
+    heroFig.agents.fig.set(agentsOf(s));
     heroFig.paid.fig.set(s.claimed);
     heroFig.burned.fig.set(protocol.burned);
-    $('.st-hero[data-key="agents"] .st-hero__note').textContent = `${percent(seatedOf(s) / SEATS)} of the floor`;
+    $('.st-hero[data-key="agents"] .st-hero__note').textContent = `${percent(agentsOf(s) / SEATS)} of the floor`;
     for (const [key, { tile }] of Object.entries(heroFig)) {
       const { line, area, y } = sparkPath(history[key]);
       tile.querySelector('.st-spark__line').setAttribute('d', line);
@@ -545,10 +566,18 @@ export function createStats() {
     rings.pool.fig.set(protocol.stockPool);
     tipFor.set(rings.pool.box, `${usd(protocol.stockPool)} in the pool — ${percent(full)} of the way to ${usd(POOL_STEADY_STATE)}`);
     rings.pool.box.dataset.tip = '1';
-    minis.dev.set(protocol.stockPool * POOL_SOURCES.dev);
-    minis.fees.set(protocol.stockPool * POOL_SOURCES.fees);
+    if (protocol.live) {
+      // Where the pool's money is to come from, as it stands today. Neither figure is in the pool
+      // yet - the ring beside them is what the pool contract holds - so nothing is paid out of them.
+      minis.dev.set(0);
+      feesInUsd = Boolean(market?.hypeUsd);
+      minis.fees.set((fees?.earned ?? 0) * (feesInUsd ? market.hypeUsd : 1));
+    } else {
+      minis.dev.set(protocol.stockPool * POOL_SOURCES.dev);
+      minis.fees.set(protocol.stockPool * POOL_SOURCES.fees);
+    }
     minis.settles.set(POOL_STEADY_STATE);
-    minis.topped.set(POOL_PER_WEEK);
+    minis.topped.set(protocol.live ? 0 : POOL_PER_WEEK);
     minis.owed.set(s.unclaimed);
     minis.daily.set(dropUsd());
     $('.st-poolbar__track i').style.width = `${(full * 100).toFixed(2)}%`;
@@ -565,9 +594,14 @@ export function createStats() {
     $('.st-epoch__t').textContent = `Epoch ${money(Math.floor(protocol.epoch))} · one a day since launch`;
     $('.st-note').textContent = `The office emits nothing. It holds no reward and cannot mint: `
       + `agents are paid out of this pool, and every $${TOKEN} spent on a desk is burned. `
-      + `At ${usd(POOL_PER_WEEK)} a week the pool settles around ${usd(POOL_STEADY_STATE)} `
-      + `and pays ${usd(dropUsd())} a day indefinitely. For now half of what goes in is the dev's `
-      + `top-up and half is the pool's cut of the trading fee.`;
+      + (protocol.live
+        ? `It holds ${usd(protocol.stockPool)} today. The dev pool is empty for now, and the fees pool is what `
+          + `$${TOKEN} has earned in creator fees on Montra, read from Montra's own contracts; it reaches the `
+          + `pool when it is sent there. At the planned ${usd(POOL_PER_WEEK)} a week the pool would settle around `
+          + `${usd(POOL_STEADY_STATE)}.`
+        : `At ${usd(POOL_PER_WEEK)} a week the pool settles around ${usd(POOL_STEADY_STATE)} `
+          + `and pays ${usd(dropUsd())} a day indefinitely. `
+          + `For now half of what goes in is the dev's top-up and half is the pool's cut of the trading fee.`);
     $('.st-source').textContent = SOURCE_NOTE();
   }
 
@@ -595,7 +629,7 @@ export function createStats() {
   }
 
   return {
-    setAgents(agents) { roster = agents; },
+    setAgents(agents, player) { roster = agents; holderOnFloor = Boolean(player); },
     toggle(from) { if (isOpen(wrap)) close(); else open(from); return isOpen(wrap); },
     close,
     tick(seconds) { elapsed = seconds; draw(); },

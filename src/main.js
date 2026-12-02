@@ -450,7 +450,7 @@ function refreshPanels() {
   }
   hud.setAgents(agents.list, player);
   mine.setAgents(agents.list, player);
-  floorStats.setAgents(agents.list);
+  floorStats.setAgents(agents.list, player);
 }
 
 function frame(bounds) {

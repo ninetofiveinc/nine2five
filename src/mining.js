@@ -230,6 +230,14 @@ export const HOUSE_WALLETS = [
   '0xF1fa852E8859Bb090816282Cf58baACD0311962f', '0xe94AeC6d1a951AC0Ff1741BAAe233803B256FD37',
   '0xd00cd24eaD5791E3e69b832c5b183C5E9A0C67dB',
 ];
+/// How many agents the office has, which is what the header counts. On the sample floor that is
+/// everyone on it. Once the office is deployed it is the house agents on the floor plus every desk
+/// a holder has taken on chain - and a holder who is on the floor took a house agent's chair, so
+/// is not counted twice. Agents, not seats: a house agent holds none.
+export const agentCount = (onFloor, holderOnFloor = false) => (protocol.live
+  ? onFloor - (holderOnFloor ? 1 : 0) + Math.max(protocol.seatsTaken, holderOnFloor ? 1 : 0)
+  : onFloor);
+
 /// A desk nobody has touched: level one, the standard card, as good as new, nothing earned.
 export const freshDesk = (seed, i) => ({
   name: profile(seed).name, wallet: HOUSE_WALLETS[i % HOUSE_WALLETS.length],

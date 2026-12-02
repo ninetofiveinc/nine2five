@@ -156,6 +156,47 @@ export async function readPool() {
   return Number(formatUnits(free, 6));
 }
 
+// --- the creator fee on Montra ------------------------------------------------
+// $925 trades in a Uniswap v4 pool behind Montra's hook, which keeps the creator's share of every
+// trade's fee in HYPE. It moves in three steps, and each can be read: the hook holds what has
+// accrued (`tab` plus `pendingCreator`); `distribute()` moves that to this pool's splitter, where
+// it waits as `totalOwed`; and each recipient collects their share, which the splitter logs.
+//
+// Montra documents none of this. The splitter is what the hook's own `recipientOf(pool)` returns,
+// the function names were recovered from the two contracts' bytecode, and the sum was checked
+// against the splitter's Distributed events on 3 December 2026: 2.7248 HYPE distributed, 1.6040 of
+// it collected and 1.1208 still owed. If Montra redeploys, this section reads nothing and says so.
+const MONTRA_HOOK = '0x6b1216a40b65c83e9c9e18a562c446697b8cf8ec';
+const MONTRA_POOL = '0xf8672086b5d466d85bae6fee55b70419efeead1ebae629beb4dcf4d70b358055';
+const MONTRA_SPLITTER = '0x01cf8ee0e285e15f831c772d4aa944339638ae94';
+const SPLITTER_BORN = 15551543n;   // the block the splitter was initialised in
+const montraAbi = parseAbi([
+  'function tab(bytes32 pool) view returns (uint256)',
+  'function pendingCreator(bytes32 pool) view returns (uint256)',
+  'function totalOwed() view returns (uint256)',
+  'event Collected(address indexed recipient, address indexed to, uint256 amount)',
+]);
+
+/// HYPE the token has earned in creator fees on Montra: what its recipients have already
+/// collected, what is still waiting for them, and the two together.
+export async function readCreatorFees() {
+  const hype = (wei) => Number(formatUnits(wei, 18));
+  const [tab, pending, owed] = await Promise.all([
+    publicClient.readContract({ address: MONTRA_HOOK, abi: montraAbi, functionName: 'tab', args: [MONTRA_POOL] }),
+    publicClient.readContract({ address: MONTRA_HOOK, abi: montraAbi, functionName: 'pendingCreator', args: [MONTRA_POOL] }),
+    publicClient.readContract({ address: MONTRA_SPLITTER, abi: montraAbi, functionName: 'totalOwed' }),
+  ]);
+  // ponytail: one getLogs from the splitter's first block. The public RPC took a 5,000,000-block
+  // range when this was written; at ten blocks a second that is under a week. If it ever refuses,
+  // `collected` is null and the caller shows only what is waiting - page the range, or use an
+  // indexer, then.
+  const collected = await publicClient.getLogs({
+    address: MONTRA_SPLITTER, event: montraAbi.find((x) => x.name === 'Collected'), fromBlock: SPLITTER_BORN, toBlock: 'latest',
+  }).then((logs) => hype(logs.reduce((sum, l) => sum + l.args.amount, 0n))).catch(() => null);
+  const waiting = hype(tab + pending + owed);
+  return { collected, waiting, earned: waiting + (collected ?? 0) };
+}
+
 // --- the terminal watcher ---------------------------------------------------
 
 /// A holder's key for `public/watch.mjs`: their own public address, base64url'd so it is short

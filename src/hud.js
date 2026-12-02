@@ -4,7 +4,7 @@
 // It also owns connecting, and is the only place in the app that does. The office opens on the
 // floor rather than on a gate, so there is no step before this one to put a wallet button in.
 import {
-  power, pending, networkPower, hashrate, profitAt, protocol, epochSecondsIn,
+  power, pending, networkPower, hashrate, profitAt, protocol, epochSecondsIn, agentCount,
   BRAND, X_HANDLE, EPOCH_SECONDS, HOLD_TO_CREATE, SUPPLY, TOKEN, SEATS, token, money, usd, compact,
 } from './mining.js';
 import { ADDRESS } from './chain.js';
@@ -46,7 +46,7 @@ const MARKUP = `
     <div class="hud__brand"><img class="hud__mark" src="/mark.png" alt="" /><b>${BRAND}</b><span class="hud__dot" title="Live"></span></div>
     <div class="hud__stats">
       <div class="stat"><span>Network</span><b class="hud__hashrate">—</b></div>
-      <div class="stat"><span>Seats</span><b class="hud__miners">—</b></div>
+      <div class="stat"><span>Agents</span><b class="hud__miners">—</b></div>
       <div class="stat"><span>Burned</span><b class="hud__vault">—</b></div>
       <div class="stat"><span>Epoch ends</span><b class="hud__epoch">—</b></div>
     </div>
@@ -326,9 +326,9 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
       // than no button.
       meBtn.hidden = !player;
       network = networkPower(agents.map((a) => a.profile));
-      // Until the office is deployed the sample floor is the count. After that the contract is.
+      // Until the office is deployed the sample floor is the seat count. After that the contract is.
       if (!protocol.live) protocol.seatsTaken = agents.length;
-      minersOut.textContent = `${protocol.seatsTaken} / ${SEATS}`;
+      minersOut.textContent = `${agentCount(roster.length, Boolean(player))} / ${SEATS}`;
       hashrateOut.textContent = hashrate(network);
     },
     // Called a few times a second: network power moves whenever someone upgrades their desk, so it is
@@ -337,7 +337,7 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
       elapsed = seconds;
       network = networkPower(roster.map((a) => a.profile));
       hashrateOut.textContent = hashrate(network);
-      minersOut.textContent = `${protocol.seatsTaken} / ${SEATS}`;
+      minersOut.textContent = `${agentCount(roster.length, Boolean(player))} / ${SEATS}`;
       // There is no vault to run down, so the figure worth watching is the supply that is gone.
       vaultOut.textContent = `${compact(protocol.burned)} $${TOKEN}`;
       const left = EPOCH_SECONDS - epochSecondsIn(seconds);
