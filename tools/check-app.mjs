@@ -211,7 +211,11 @@ if (!/Arbiter/.test(after.name)) problems.push(`the fitted card still reads ${af
 if (!after.disabled) problems.push('the fit button stayed live on the card already fitted');
 
 // Share PnL from your own sheet: a picture is drawn, and the post links back to this agent.
-await tap('.me__share');
+// Its label and the network share beside it, since the two once shared a class and swapped text.
+const pnlLabel = (await page.textContent('.me__pnl')).trim();
+if (pnlLabel !== 'Share PnL') problems.push(`My agent's share button reads "${pnlLabel}"`);
+if (!/%/.test(await page.textContent('.me__share'))) problems.push('My agent\'s network share is blank');
+await tap('.me__pnl');
 let picture = '';
 for (let waited = 0; waited < 15000 && !picture.startsWith('data:image/png'); waited += 300) {
   await page.waitForTimeout(300);
