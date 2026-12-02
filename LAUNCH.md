@@ -8,14 +8,35 @@ Read step 0 once. After that each step is one command.
 
 | Step | State |
 | --- | --- |
-| 1 Fill in four values | waiting on you |
-| 2 Deploy the contracts | re-simulate against chain 99901 — the old clean run was Robinhood Chain |
-| 3 Record the addresses | ready; tested against the simulation's log |
+| 1 Fill in four values | **done** 3 Dec 2026 — owner, guardian and deployer were generated into `secrets/` |
+| 2 Deploy the contracts | **done** 3 Dec 2026 — see the addresses below |
+| 3 Record the addresses | **done** — `src/chain.js` |
 | 4 GitHub | needs `gh` installed and your account |
-| 5 Fund the pool | ready |
+| 5 Fund the pool | ready; nothing is in it yet |
 | 6 First epoch | after 4 and 5 |
-| 7 Deploy the site | **done** — re-run after step 3 |
+| 7 Deploy the site | **done**, re-run after step 3 |
 | 8 Revoke the Vercel token | waiting on you |
+
+Deployed on Elysium (chain 99901), read back off chain after the broadcast:
+
+| | |
+| --- | --- |
+| `Nine2Five` | `0x18549BA5E65190d4254CE9184E24b78F54ad9333` |
+| `StockDrop` | `0xfB5D12210ea54C4801FF4425b487C87b200Ea40C` |
+| `$925` | `0x1928E398cfEEC8479CAC7cAa901cBf6bf25ab2b1` |
+| owner and guardian | `0xa707BE7666ce8139Ec5B55326464931F6593c7E4` — key in `secrets/owner.json` |
+| publisher | `0x1A52A746af4837D9741cf86B753245228F31e581` — key in `secrets/publisher.json` |
+| deployer | `0x90F220e0b9f54e2088cCF984A0E80Fe15480E882` — key in `secrets/deployer.json`, about 0.088 HYPE left on Elysium |
+
+`secrets/owner.json` is the pool's custodian. Back it up somewhere that is not this folder, or move
+the roles to a wallet held properly with `setRoles`.
+
+HYPE reaches Elysium through `node tools/bridge-hype.mjs <amount> --send`, from HyperEVM.
+
+**What the app shows now.** Seats, levels and burns are real transactions. The other agents on the
+floor, the pool and every earnings figure are still the sample floor: the app does not read the
+on-chain roster (`readFloor` in `src/chain.js` is written and not wired in), and nobody is paid
+until steps 4 to 6 are done. The note at the foot of each panel says so.
 
 ---
 
