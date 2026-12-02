@@ -114,6 +114,13 @@ export const POOL_PER_EPOCH = POOL_PER_WEEK / 7;
 export const RELEASE_PER_DAY = 0.04;
 export const POOL_STEADY_STATE = POOL_PER_EPOCH / RELEASE_PER_DAY;
 
+// Where the pool's money comes from. For now, and by decision rather than by mechanism: half is the
+// dev's own top-up, and half is the pool's cut of the fee $925 earns when it trades - which is
+// itself half of that fee. StockDrop keys its buckets by asset, not by who paid in, so nothing on
+// chain enforces this split; it is how the top-ups are made.
+export const POOL_SOURCES = { dev: 0.5, fees: 0.5 };
+export const FEE_TO_POOL = 0.5;
+
 // Live protocol state. The sinks move it, so the loop is visible rather than asserted.
 //
 // `spent` is the protocol's volume: every $925 that has passed through a sink, split by which one.

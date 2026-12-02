@@ -19,8 +19,9 @@
 // every time it is opened.
 import {
   stats, dropUsd, protocol, totalSpent, SINK_NAMES, hashrate, money, usd, compact, percent,
-  TOKEN, POOL_PER_WEEK, POOL_STEADY_STATE, SEATS, CARDS, TIER_ASSETS, CONDITION_FLOOR,
+  TOKEN, POOL_PER_WEEK, POOL_STEADY_STATE, POOL_SOURCES, FEE_TO_POOL, SEATS, CARDS, TIER_ASSETS, CONDITION_FLOOR,
 } from './mining.js';
+import { ADDRESS } from './chain.js';
 import { SOURCE_NOTE } from './ui.js';
 import { sfx } from './sfx.js';
 import { present, dismiss, isOpen } from './motion.js';
@@ -81,6 +82,27 @@ const ICONS = {
   condition: I('<path d="M12 3l7.5 3.4v5.1c0 4.4-3.1 8.1-7.5 9.5-4.4-1.4-7.5-5.1-7.5-9.5V6.4L12 3z"/><path d="M9 12l2.2 2.2L15.5 10"/>'),
   epoch: I('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3 1.8"/>'),
 };
+
+// --- the market -----------------------------------------------------------------
+// The one part of this sheet that is real before the contracts are: what $925 actually traded.
+// DexScreener indexes Elysium, so this is one request from the browser rather than a walk over swap
+// logs on an RPC every user of the network shares. Every pool the token trades in is added up; the
+// price is the deepest pool's, since that is the one a buyer would actually get.
+const MARKET_URL = `https://api.dexscreener.com/latest/dex/tokens/${ADDRESS.token}`;
+async function readMarket() {
+  const { pairs } = await (await fetch(MARKET_URL)).json();
+  const ours = (pairs ?? []).filter((p) => p.chainId === 'elysium');
+  if (!ours.length) return null;
+  const sum = (f) => ours.reduce((s, p) => s + (Number(f(p)) || 0), 0);
+  const top = ours.reduce((a, b) => ((b.liquidity?.usd ?? 0) > (a.liquidity?.usd ?? 0) ? b : a));
+  return {
+    volume: sum((p) => p.volume?.h24), buys: sum((p) => p.txns?.h24?.buys), sells: sum((p) => p.txns?.h24?.sells),
+    liquidity: sum((p) => p.liquidity?.usd), price: Number(top.priceUsd) || 0, change: Number(top.priceChange?.h24) || 0,
+    url: top.url,
+  };
+}
+// A token price has more leading zeros than any fixed number of decimals allows for.
+const price = (v) => `$${v.toLocaleString('en-US', { maximumSignificantDigits: 3 })}`;
 
 // --- moving figures -----------------------------------------------------------
 /// A number that glides to its new value instead of jumping to it. A new target arriving mid-glide
@@ -220,6 +242,12 @@ const MARKUP = `
         </div>
       </section>
 
+      <section class="st-panel st-panel--market st-anim">
+        ${head(ICONS.network, `The $${TOKEN} market`, 'live from DexScreener, the last 24 hours')}
+        <div class="st-marketgrid"></div>
+        <a class="st-marketlink" target="_blank" rel="noopener" hidden>Open the chart &#8599;</a>
+      </section>
+
       <footer class="st-foot st-anim">
         <p class="st-note"></p>
         <p class="card__note st-source"></p>
@@ -335,11 +363,15 @@ export function createStats() {
     rings.cond.fig = figure(rings.cond.label, (v) => percent(v));
     rings.pool.fig = figure(rings.pool.label, (v) => usd(v).replace('.00', ''));
 
-    // The pool's four figures. Figures, not bars: three of them are not a share of anything, and a
-    // track drawn for them would sit at 100% every time it was looked at.
+    // The pool's figures. Figures, not bars: most of them are not a share of anything, and a
+    // track drawn for them would sit at 100% every time it was looked at. The first two are where
+    // what is on hand came from.
     const mini = (key, label, note, tint) => `
-      <div class="st-mini st-anim"><span>${label}</span><b style="color:${tint}" data-mini="${key}">0</b><small>${note}</small></div>`;
+      <div class="st-mini st-anim"><span>${label}</span><b style="color:${tint}" data-mini="${key}">0</b><small data-note="${key}">${note}</small></div>`;
+    const share = (n) => `${Math.round(n * 100)}%`;
     $('.st-poolgrid').innerHTML = [
+      mini('dev', 'Dev pool', `${share(POOL_SOURCES.dev)} of the pool, the dev&rsquo;s top-up`, HERO_TINT.agents),
+      mini('fees', 'Fees pool', `${share(POOL_SOURCES.fees)} of the pool, ${share(FEE_TO_POOL)} of every trading fee`, HERO_TINT.burn),
       mini('settles', 'Settles at', 'where in and out balance', GOLD),
       mini('topped', 'Topped up', 'a week, by hand', HERO_TINT.paid),
       mini('owed', 'Owed right now', 'earned, not yet pulled', HERO_TINT.agents),
@@ -349,7 +381,20 @@ export function createStats() {
     minis.topped = figure($('[data-mini="topped"]'), (v) => usd(v).replace('.00', ''));
     minis.owed = figure($('[data-mini="owed"]'), usd);
     minis.daily = figure($('[data-mini="daily"]'), usd);
+    minis.dev = figure($('[data-mini="dev"]'), usd);
+    minis.fees = figure($('[data-mini="fees"]'), usd);
     $('.st-poolbar__goal').textContent = usd(POOL_STEADY_STATE).replace('.00', '');
+
+    $('.st-marketgrid').innerHTML = [
+      mini('volume', 'Volume', 'reading the market&hellip;', HERO_TINT.network),
+      mini('trades', 'Trades', '', HERO_TINT.agents),
+      mini('price', 'Price', '', HERO_TINT.paid),
+      mini('liquidity', 'Liquidity', 'across every pool', GOLD),
+    ].join('');
+    minis.volume = figure($('[data-mini="volume"]'), usd);
+    minis.trades = figure($('[data-mini="trades"]'), (v) => money(Math.round(v)));
+    minis.price = figure($('[data-mini="price"]'), price);
+    minis.liquidity = figure($('[data-mini="liquidity"]'), usd);
 
     // Stagger order for the entrance: reading order, top to bottom.
     body.querySelectorAll('.st-anim').forEach((n, i) => n.style.setProperty('--i', i));
@@ -401,11 +446,28 @@ export function createStats() {
     }
   }
 
+  // --- the market ------------------------------------------------------------------------------
+  // Read when the sheet opens and once a minute while it stays open; never while it is shut.
+  let market = null;
+  let marketAt = -Infinity;
+  async function refreshMarket() {
+    if (performance.now() - marketAt < 60_000) return;
+    marketAt = performance.now();
+    try { market = await readMarket(); } catch { market = null; }
+    $('[data-note="volume"]').textContent = market ? 'traded in the last 24 hours' : 'the market could not be read just now';
+    if (!market) return;
+    $('[data-note="trades"]').textContent = `${money(market.buys)} buys, ${money(market.sells)} sells`;
+    $('[data-note="price"]').textContent = `${market.change >= 0 ? '+' : ''}${market.change.toFixed(1)}% in 24 hours`;
+    // The address comes from someone else's API, so it is only followed where it is expected to lead.
+    if (/^https:\/\/dexscreener\.com\//.test(market.url ?? '')) Object.assign($('.st-marketlink'), { href: market.url, hidden: false });
+  }
+
   function draw() {
     const s = stats(roster.map((a) => a.profile).filter(Boolean), elapsed);
     sample(s);
     if (wrap.hidden) return;
     if (!built) build(s);
+    refreshMarket();
     if (fresh) {
       fresh = false;
       zero();
@@ -479,6 +541,8 @@ export function createStats() {
     rings.pool.fig.set(protocol.stockPool);
     tipFor.set(rings.pool.box, `${usd(protocol.stockPool)} in the pool — ${percent(full)} of the way to ${usd(POOL_STEADY_STATE)}`);
     rings.pool.box.dataset.tip = '1';
+    minis.dev.set(protocol.stockPool * POOL_SOURCES.dev);
+    minis.fees.set(protocol.stockPool * POOL_SOURCES.fees);
     minis.settles.set(POOL_STEADY_STATE);
     minis.topped.set(POOL_PER_WEEK);
     minis.owed.set(s.unclaimed);
@@ -487,11 +551,19 @@ export function createStats() {
     $('.st-poolbar__track b').style.left = `${(full * 100).toFixed(2)}%`;
     tipFor.set($('.st-poolbar'), `${percent(full)} of the way to where the pool settles`);
 
+    if (market) {
+      minis.volume.set(market.volume);
+      minis.trades.set(market.buys + market.sells);
+      minis.price.set(market.price);
+      minis.liquidity.set(market.liquidity);
+    }
+
     $('.st-epoch__t').textContent = `Epoch ${money(Math.floor(protocol.epoch))} · one a day since launch`;
     $('.st-note').textContent = `The office emits nothing. It holds no reward and cannot mint: `
       + `agents are paid out of this pool, and every $${TOKEN} spent on a desk is burned. `
       + `At ${usd(POOL_PER_WEEK)} a week the pool settles around ${usd(POOL_STEADY_STATE)} `
-      + `and pays ${usd(dropUsd())} a day indefinitely.`;
+      + `and pays ${usd(dropUsd())} a day indefinitely. For now half of what goes in is the dev's `
+      + `top-up and half is the pool's cut of the trading fee.`;
     $('.st-source').textContent = SOURCE_NOTE();
   }
 

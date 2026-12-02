@@ -849,7 +849,10 @@
     /* --- the pool --- */
     .st-pool { display: flex; align-items: center; gap: 32px; }
     .st-poolside { flex: 1; min-width: 0; }
-    .st-poolgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 22px; }
+    .st-poolgrid, .st-marketgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 22px; }
+    .st-marketgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .st-marketlink { display: inline-block; margin-top: 16px; font: 400 11px var(--font-mono); color: var(--st-dim); text-decoration: none; }
+    .st-marketlink:hover { color: var(--accent-deep); }
     .st-mini span { display: block; font: 600 9.5px var(--font-display); letter-spacing: .11em; text-transform: uppercase; color: var(--st-dim); }
     .st-mini b { display: block; margin-top: 4px; font: 700 21px var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
     .st-mini small { display: block; margin-top: 3px; font: 400 10px var(--font-mono); color: var(--st-dim); }
@@ -880,7 +883,7 @@
 
     @media (max-width: 1040px) {
       .st-heroes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .st-poolgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .st-poolgrid, .st-marketgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 880px) {
       .st-split { grid-template-columns: minmax(0, 1fr); }
