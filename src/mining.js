@@ -10,6 +10,7 @@
 // contracts land this file is the only one that changes.
 
 export const BRAND = 'Nine2Five';
+export const X_HANDLE = 'Nine2Five_Inc';
 export const TOKEN = '925';
 export const TOKEN_USD = 0.085;
 export const SUPPLY = 1_000_000_000;

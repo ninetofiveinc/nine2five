@@ -5,8 +5,9 @@
 // floor rather than on a gate, so there is no step before this one to put a wallet button in.
 import {
   power, pending, networkPower, hashrate, profitAt, protocol,
-  BRAND, EPOCH_SECONDS, HOLD_TO_CREATE, SUPPLY, TOKEN, SEATS, token, money, usd, compact,
+  BRAND, X_HANDLE, EPOCH_SECONDS, HOLD_TO_CREATE, SUPPLY, TOKEN, SEATS, token, money, usd, compact,
 } from './mining.js';
+import { ADDRESS } from './chain.js';
 import { connect, forget, onWallets, rescan, short, wallets } from './wallet.js';
 import { present, dismiss, isOpen } from './motion.js';
 
@@ -69,6 +70,14 @@ const MARKUP = `
   <p class="wpop__lead"></p>
   <div class="wpop__list"></div>
   <p class="wpop__err" hidden></p>
+  <!-- What someone needs before a desk is possible at all: the token to buy, and where the office
+       talks. Here rather than on the bar, which has no room left on a phone. -->
+  <div class="wpop__meta">
+    <button class="wpop__ca" type="button" title="Copy the $${TOKEN} contract address">
+      <span>$${TOKEN} CA</span><code>${ADDRESS.token.slice(0, 8)}…${ADDRESS.token.slice(-6)}</code><i>Copy</i>
+    </button>
+    <a class="wpop__x" href="https://x.com/${X_HANDLE}" target="_blank" rel="noopener">X @${X_HANDLE} ↗</a>
+  </div>
 </div>
 
 <div class="pop" hidden>
@@ -152,6 +161,19 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
   });
 
   wpop.addEventListener('click', async (e) => {
+    const ca = e.target.closest('.wpop__ca');
+    if (ca) {
+      const tag = ca.querySelector('i');
+      try {
+        await navigator.clipboard.writeText(ADDRESS.token);
+        tag.textContent = 'Copied';
+        sfx('tick');
+        setTimeout(() => { tag.textContent = 'Copy'; }, 1800);
+      } catch {
+        prompt(`The $${TOKEN} contract address on Elysium:`, ADDRESS.token);   // no clipboard on http, or refused
+      }
+      return;
+    }
     if (e.target.closest('.wpop__off')) {
       forget();
       session = null;

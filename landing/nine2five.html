@@ -139,10 +139,19 @@
     font-family: var(--mono); font-size: 11px; letter-spacing: .04em;
     transition: transform .5s var(--ease);
   }
-  .topbar b { font-weight: 500; }
-  .topbar span { opacity: .78; text-transform: uppercase; }
-  .topbar button { margin-left: auto; font-size: 13px; line-height: 1; opacity: .7; padding: 6px; }
-  .topbar button:hover { opacity: 1; }
+  .topbar b { font-weight: 500; white-space: nowrap; }
+  /* The address keeps its own capitals: they are its checksum, and uppercasing it would print a
+     different, invalid one. */
+  .ca { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; font-family: var(--mono); letter-spacing: 0; }
+  .ca span { white-space: nowrap; }
+  .ca i { font-style: normal; font-size: 10px; letter-spacing: .07em; text-transform: uppercase; opacity: .6; }
+  .ca:hover i { opacity: 1; }
+  .ca__short { display: none; }
+  .topbar .ca span { color: var(--gold); }
+  .topbar__x { margin-left: auto; white-space: nowrap; opacity: .78; text-transform: uppercase; }
+  .topbar__x:hover { opacity: 1; }
+  #dismiss { font-size: 13px; line-height: 1; opacity: .7; padding: 6px; }
+  #dismiss:hover { opacity: 1; }
   body.scrolled .topbar, body.dismissed .topbar { transform: translateY(-100%); }
 
   .nav {
@@ -700,8 +709,10 @@
     .navbtn { padding-right: var(--g); }
     .launch { height: 32px; padding: 0 12px; font-size: 10.5px; }
     /* One line or none: it wrapped to two inside a 30px bar and spilled out of the bottom of it. */
-    .topbar { padding: 0 6px 0 var(--g); }
-    .topbar span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+    /* The whole address does not fit a phone, so it prints both ends; the button still copies all of it. */
+    .topbar { padding: 0 6px 0 var(--g); gap: 8px; }
+    .ca__full, .topbar__x span { display: none; }
+    .ca__short { display: inline; }
 
     /* The office comes back on a phone, as a photograph of itself: the live frame is the whole app,
        which is too much to ask a phone to download for a backdrop. Same floor, same framing, same
@@ -849,7 +860,11 @@
 </defs></svg>
 
 <div class="topbar" id="topbar">
-  <b>New:</b><span>Nine2Five V1 is live - the office floor on Elysium &#8599;</span>
+  <b>$925 CA</b>
+  <button type="button" class="ca" data-ca title="Copy the $925 contract address">
+    <span class="ca__full">0x1928E398cfEEC8479CAC7cAa901cBf6bf25ab2b1</span><span class="ca__short">0x1928E3&hellip;5ab2b1</span><i>Copy</i>
+  </button>
+  <a class="topbar__x" href="https://x.com/Nine2Five_Inc" target="_blank" rel="noopener">X<span> @Nine2Five_Inc</span> &#8599;</a>
   <button type="button" id="dismiss" aria-label="Dismiss announcement">&times;</button>
 </div>
 
@@ -867,6 +882,7 @@
     <a href="#cast">$925&#9662;</a>
     <a href="#reviews">Community&#9662;</a>
     <a href="/docs/">Docs</a>
+    <a href="https://x.com/Nine2Five_Inc" target="_blank" rel="noopener">X &#8599;</a>
   </div>
   <div class="pad">Open the app &#8599;</div>
   <div class="navbtn"><button class="launch" type="button">&bull;&bull; Enter the office</button></div>
@@ -1275,6 +1291,7 @@
           <li><a href="#cast">The cast</a></li>
           <li><a href="#faq">Questions</a></li>
           <li><a href="/docs/">Docs &mdash; every number</a></li>
+          <li><a href="https://x.com/Nine2Five_Inc" target="_blank" rel="noopener">X &mdash; @Nine2Five_Inc &#8599;</a></li>
           <li><a href="/">Open the app &#8599;</a></li>
         </ul>
       </nav>
@@ -1297,7 +1314,8 @@
           <li>Network <span class="is-set">Elysium</span></li>
           <li>Chain id <span>99901</span></li>
           <li>Gas <span>HYPE</span></li>
-          <li>$925 <span>launched on Montra</span></li>
+          <li>$925 <button type="button" class="ca" data-ca title="Copy the $925 contract address"><span class="is-set">0x1928E3&hellip;5ab2b1</span><i>Copy</i></button></li>
+          <li>Launched on <span>Montra</span></li>
           <li>Office contract <span>at launch</span></li>
           <li>Emission <span>none, ever</span></li>
           <li><a href="https://elysium.kinetiq.xyz/explorer" target="_blank" rel="noopener">Explorer &#8599;</a></li>
@@ -1471,6 +1489,22 @@
       }, 420);
     });
   }
+
+  /* ----- the contract address --------------------------------------------- */
+  // Every place the $925 address is shown is a button that copies the whole of it, however much of
+  // it there was room to print. If the clipboard is refused, the browser's own prompt offers the
+  // whole address selected, which is ugly and works everywhere.
+  const CA = '0x1928E398cfEEC8479CAC7cAa901cBf6bf25ab2b1';
+  document.querySelectorAll('[data-ca]').forEach((btn) => btn.addEventListener('click', async () => {
+    const tag = btn.querySelector('i');
+    try {
+      await navigator.clipboard.writeText(CA);
+      tag.textContent = 'Copied';
+      setTimeout(() => { tag.textContent = 'Copy'; }, 1800);
+    } catch {
+      prompt('The $925 contract address on Elysium:', CA);
+    }
+  }));
 
   window.__motion = true;
 })();
