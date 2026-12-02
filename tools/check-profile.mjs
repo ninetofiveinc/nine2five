@@ -17,7 +17,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
 
-await page.goto('http://localhost:5174/?guest=1&people=20&t=20&dbg=1');
+await page.goto('http://localhost:5174/?office=0x0000000000000000000000000000000000000000&guest=1&people=20&t=20&dbg=1');
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
 await page.waitForTimeout(700);
 await page.click('.hud__meBtn');

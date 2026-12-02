@@ -27,7 +27,7 @@ page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${
 // waiting for a frame. This check is about logic, not hit targets.
 const tap = (sel) => page.$eval(sel, (el) => el.click());
 
-await page.goto(`${base}?guest=1`, { waitUntil: 'load', timeout: 90000 });
+await page.goto(`${base}?office=0x0000000000000000000000000000000000000000&guest=1`, { waitUntil: 'load', timeout: 90000 });
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 180000 })
   .catch(() => problems.push('the office never finished loading'));
 await page.waitForTimeout(1200);

@@ -584,6 +584,9 @@ async function syncProtocol() {
     protocol.epoch = Number(p.epoch);
     protocol.burned = tokens(p.burned);
     protocol.seatsTaken = Number(p.seatsTaken);
+    // The sample floor's sink volume would sit beside a real burn count that it does not add up to.
+    // The contract keeps one total and no split, so the split starts from nothing here.
+    if (!protocol.live) protocol.spent = { upgrade: 0, card: 0, refurbish: 0 };
     protocol.live = true;
   } catch { /* an RPC hiccup should leave the last known figures on screen */ }
 }

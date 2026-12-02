@@ -17,7 +17,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const problems = [];
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 
-page.goto('http://localhost:5174/?guest=1').catch(() => {});
+page.goto('http://localhost:5174/?office=0x0000000000000000000000000000000000000000&guest=1').catch(() => {});
 await page.waitForSelector('#boot', { state: 'visible', timeout: 20000 })
   .catch(() => problems.push('loading screen never appeared'));
 

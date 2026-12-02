@@ -14,7 +14,7 @@ const openPage = browser.newPage.bind(browser);
 browser.newPage = async (...a) => { const p = await openPage(...a); p.setDefaultTimeout(150000); return p; };
 const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
 page.on('pageerror', (e) => console.log('pageerror:', e.message));
-await page.goto('http://localhost:5174/?guest=1&dbg=1&people=20');
+await page.goto('http://localhost:5174/?office=0x0000000000000000000000000000000000000000&guest=1&dbg=1&people=20');
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
 
 const report = await page.evaluate(() => {

@@ -326,8 +326,9 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
       // than no button.
       meBtn.hidden = !player;
       network = networkPower(agents.map((a) => a.profile));
-      protocol.seatsTaken = agents.length;
-      minersOut.textContent = `${agents.length} / ${SEATS}`;
+      // Until the office is deployed the sample floor is the count. After that the contract is.
+      if (!protocol.live) protocol.seatsTaken = agents.length;
+      minersOut.textContent = `${protocol.seatsTaken} / ${SEATS}`;
       hashrateOut.textContent = hashrate(network);
     },
     // Called a few times a second: network power moves whenever someone upgrades their desk, so it is
@@ -336,6 +337,7 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
       elapsed = seconds;
       network = networkPower(roster.map((a) => a.profile));
       hashrateOut.textContent = hashrate(network);
+      minersOut.textContent = `${protocol.seatsTaken} / ${SEATS}`;
       // There is no vault to run down, so the figure worth watching is the supply that is gone.
       vaultOut.textContent = `${compact(protocol.burned)} $${TOKEN}`;
       const left = EPOCH_SECONDS - (seconds % EPOCH_SECONDS);

@@ -35,7 +35,7 @@ const fakeWallet = `window.ethereum = {
   const bare = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   bare.setDefaultTimeout(150000);
   const p = await bare.newPage();
-  await p.goto('http://localhost:5174/?fresh=1&people=12&dbg=1');
+  await p.goto('http://localhost:5174/?office=0x0000000000000000000000000000000000000000&fresh=1&people=12&dbg=1');
   await p.waitForSelector('.hud', { timeout: 30000 });
   await p.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
   await p.waitForTimeout(400);
@@ -85,7 +85,7 @@ const fakeWallet = `window.ethereum = {
   `);
   const p = await two.newPage();
   p.on('pageerror', (e) => problems.push(`two-wallet pageerror: ${e.message}`));
-  await p.goto('http://localhost:5174/?fresh=1&people=12&dbg=1');
+  await p.goto('http://localhost:5174/?office=0x0000000000000000000000000000000000000000&fresh=1&people=12&dbg=1');
   await p.waitForSelector('.hud', { timeout: 30000 });
   await p.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
   await p.click('.hud__walletBtn');
@@ -125,7 +125,7 @@ const open = async (width, height, query) => {
 };
 
 // --- first visit ------------------------------------------------------------
-let page = await open(1440, 900, '?fresh=1&people=12&dbg=1');
+let page = await open(1440, 900, '?office=0x0000000000000000000000000000000000000000&fresh=1&people=12&dbg=1');
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
 await page.waitForTimeout(1200);
 
@@ -183,7 +183,7 @@ await page.close();
 
 // --- returning visit --------------------------------------------------------
 // Seated again from storage, with nothing to sign and nothing to answer.
-page = await open(1440, 900, '?people=12&dbg=1');
+page = await open(1440, 900, '?office=0x0000000000000000000000000000000000000000&people=12&dbg=1');
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
 await page.waitForTimeout(1500);
 if (await page.locator('.gate').isVisible()) problems.push('the character sheet came back on a return visit');
@@ -220,7 +220,7 @@ phone.setDefaultTimeout(150000);   // a second context does not inherit the firs
 await phone.addInitScript(fakeWallet);
 page = await phone.newPage();
 page.on('pageerror', (e) => problems.push(`phone pageerror: ${e.message}`));
-await page.goto('http://localhost:5174/?people=12&dbg=1');
+await page.goto('http://localhost:5174/?office=0x0000000000000000000000000000000000000000&people=12&dbg=1');
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
 await page.waitForTimeout(800);
 await page.click('.hud__walletBtn');                     // the preview only exists once connected

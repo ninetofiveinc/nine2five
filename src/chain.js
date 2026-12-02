@@ -26,12 +26,9 @@ export const elysium = defineChain({
 });
 
 const DEPLOYED = {
-  office: zeroAddress,
-  // $925, created by Montra at launch. Read back off chain 99901 on 3 December 2026: name NINE2FIVE,
-  // symbol 925, 18 decimals, a supply of one billion. The office is still unset, so this alone
-  // switches nothing on - it is here so the app can show the address people need in order to buy.
-  token: '0x1928E398cfEEC8479CAC7cAa901cBf6bf25ab2b1',
-  drops: zeroAddress,
+  office: '0x18549BA5E65190d4254CE9184E24b78F54ad9333',
+  token: '0x1928E398cfEEC8479CAC7cAa901cBf6bf25ab2b1',   // $925, created by Montra at launch
+  drops: '0xfB5D12210ea54C4801FF4425b487C87b200Ea40C',
 };
 
 // Guarded so this module can be imported outside a browser: the checks exercise the pure helpers

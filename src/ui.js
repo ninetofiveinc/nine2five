@@ -7,8 +7,12 @@ import {
   money, token, usd, usdFine, percent,
 } from './mining.js';
 
-export const SOURCE_NOTE = () =>
-  (protocol.live ? 'Live from the office contract.' : 'Sample figures until the contracts are live.');
+// Once the office is deployed only part of what is on screen comes from it, and the note has to say
+// which part: a seat, a level and a burn are transactions, while the colleagues on the floor and
+// every dollar figure are still the sample floor until the pool is funded and paying.
+export const SOURCE_NOTE = () => (protocol.live
+  ? 'Seats, levels and burns are live on Elysium. The other agents on the floor, the pool and all earnings are sample figures until the reward pool is funded.'
+  : 'Sample figures until the contracts are live.');
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
