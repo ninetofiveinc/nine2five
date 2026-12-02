@@ -2,6 +2,7 @@
 //
 //   node tools/new-publisher.mjs          # the publisher, which commits the daily roots
 //   node tools/new-publisher.mjs owner    # the owner, which is also given the guardian's seat
+//   node tools/new-publisher.mjs deployer # a throwaway that pays the gas for the deploy
 //
 // The key is written straight to secrets/<role>.json and only the address is printed, because
 // the terminal it would otherwise be printed to is logged. The publisher's key lives in GitHub
@@ -21,6 +22,8 @@ const ROLES = {
   publisher: ['StockDrop publisher', 'Goes in GitHub Actions as PUBLISHER_KEY. Never commit this file.'],
   owner: ['StockDrop owner and guardian', 'Custodian of the pool: holds the catalogue, can withdraw unallocated balance, can veto a root. '
     + 'Import it into a wallet to use it; setRoles moves the roles to another address. Never commit this file.'],
+  // Signs the two creates and is given no role in either contract, so it only ever needs gas.
+  deployer: ['Deployer', 'A throwaway: signs the two create transactions and nothing else. Needs a little HYPE on Elysium for gas. Never commit this file.'],
 };
 const name = process.argv[2] ?? 'publisher';
 if (!ROLES[name]) {
