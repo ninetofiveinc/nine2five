@@ -192,10 +192,11 @@ await page.waitForTimeout(400);
 await page.click('[aria-controls="faq-1"]');
 await page.waitForTimeout(900);
 await page.click('[aria-controls="faq-3"]');
-// Long enough for the close to finish its tail. Opening the first one glides the page to show it,
-// and a click waits for the page to be still before it lands, so the close starts late.
-await page.waitForTimeout(1800);
-const acc = await page.evaluate(() => {
+// Polled, not sampled once after a fixed wait. The state flips at once but the heights are a
+// transition, and under software rendering with the office running in the hero's frame a transition
+// can sit on its first frame for seconds: a fixed 1.8s caught the right state at the wrong height
+// about one run in two.
+const readAcc = () => page.evaluate(() => {
   const one = document.getElementById('faq-1'), three = document.getElementById('faq-3');
   return {
     threeOpen: three.closest('.acc').classList.contains('is-open'),
@@ -206,6 +207,11 @@ const acc = await page.evaluate(() => {
     oneTall: Math.round(one.getBoundingClientRect().height),
   };
 });
+let acc = await readAcc();
+for (let waited = 0; waited < 10000 && (acc.threeTall < 30 || acc.oneTall > 1); waited += 300) {
+  await page.waitForTimeout(300);
+  acc = await readAcc();
+}
 if (!acc.threeOpen || acc.threeSaid !== 'true' || acc.threeInert || acc.threeTall < 30) problems.push(`a question did not open (${JSON.stringify(acc)})`);
 if (!acc.oneClosed || acc.oneTall > 1) problems.push(`opening a question left the previous one open (${JSON.stringify(acc)})`);
 const levers = await page.evaluate(() => document.querySelectorAll('.levers .acc').length);

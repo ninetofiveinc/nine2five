@@ -1561,7 +1561,10 @@ let officeReady = false;
 
 if (innerWidth > 860) {
   if (!calm) addEventListener('load', () => {
-    officeFrame.src = `${OFFICE_URL}?bare=1&people=14&pool=5&cx=-2.5&cz=-6&r=6`;
+    // office= pins the hero to the sample floor. It is an illustration of a working office, and the
+    // deployed one is read by the app itself: pointed at the chain, this frame would show whatever
+    // the floor happens to hold on the day, which at launch is nobody.
+    officeFrame.src = `${OFFICE_URL}?bare=1&people=14&pool=5&cx=-2.5&cz=-6&r=6&office=0x0000000000000000000000000000000000000000`;
     // Same origin, so the frame's own ready flag is readable; main.js sets it once the floor is up.
     const poll = setInterval(() => {
       if (!officeFrame.contentWindow?.__ready) return;

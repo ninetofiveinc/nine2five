@@ -9,7 +9,7 @@
 // the person clicking has no say - which is the bug this module exists to not have. EIP-6963 is the
 // fix and it is two events: the page asks, wallets announce themselves, the page lists them. No
 // library; wagmi and the modal kits solve this, but they solve a hundred other things too.
-import { elysium, setSigner } from './chain.js';
+import { elysium, setReady, setSigner } from './chain.js';
 
 const KEY = 'nine2five.wallet';
 const CHAIN_HEX = `0x${elysium.id.toString(16)}`;   // 0x1863d
@@ -97,6 +97,23 @@ export async function ensureChain() {
     });
   }
 }
+
+/// Before anything is signed: the wallet this desk belongs to, on that account, on Elysium.
+///
+/// Asked every time rather than assumed from the connect. A reload forgets which extension was
+/// picked - the session is remembered, the provider is not - and nothing stops someone changing
+/// account or network between two clicks. A desk moves for its owner's wallet and no other, so a
+/// wallet that is on a different account is refused here, by name, before it is asked to sign.
+async function resume(account) {
+  const eth = chosen ?? pick(remembered()?.rdns) ?? provider();
+  if (!eth) throw new Error('no-wallet');
+  chosen = eth;
+  setSigner(eth);
+  const accounts = await eth.request({ method: 'eth_requestAccounts' });
+  if (!accounts?.some((a) => String(a).toLowerCase() === String(account).toLowerCase())) throw new Error('wrong-account');
+  await ensureChain();
+}
+setReady(resume);
 
 /// `rdns` names which installed wallet to use, from `wallets()`. Empty means the lone injected
 /// provider, for an extension that does not announce.

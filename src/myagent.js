@@ -6,7 +6,7 @@ import { createChart } from './chart.js';
 import {
   power, pending, networkPower, stocks, hashrate, upgradeCost, refurbishCost, profitAt, profitSeries,
   spend, dropUsd, protocol, LEVEL_CAP, tierAssets, DESK_NAMES, TOKEN, EPOCH_SECONDS, FRAMES,
-  POOL_PER_WEEK, CONDITION_FLOOR, SEATS, CARDS, card, ratedPower, refurbishPayback,
+  POOL_PER_WEEK, CONDITION_FLOOR, SEATS, CARDS, card, ratedPower, refurbishPayback, HOLD_AMOUNT,
   money, token, usd, usdFine, usdShort, compact, percent,
 } from './mining.js';
 import { buildCard } from './gpu.js';
@@ -16,7 +16,7 @@ import { SKIN_TONES, setSkin } from './skin.js';
 import { SOURCE_NOTE } from './ui.js';
 import { short } from './wallet.js';
 import {
-  configured, approveIfNeeded, readAgent, readDrops, claimDrop, watchCommand,
+  configured, approveIfNeeded, held, tokens, readAgent, readDrops, claimDrop, watchCommand,
   upgrade as chainUpgrade, fitCard as chainFitCard, refurbish as chainRefurbish,
 } from './chain.js';
 
@@ -220,6 +220,9 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
     AtLevelCap: 'This desk is already on the top tier.',
     NoSeat: 'That wallet has no desk on the floor.',
     NothingToClaim: 'There is nothing to claim yet.',
+    'wrong-account': 'Your wallet is on a different account from the one that holds this desk.',
+    'wrong-chain': 'Your wallet has to be on Elysium to do that.',
+    'no-wallet': 'Reconnect your wallet to do that.',
 
     BadInput: 'The office turned that down.',
   };
@@ -229,32 +232,55 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
     return /user rejected|denied/i.test(err?.message ?? '') ? 'You turned that signature down.' : 'That transaction did not go through.';
   };
 
+  // What the wallet said last, held on screen for a few seconds: the note under the sheet is
+  // otherwise rewritten on every tick, and a refusal that lasts a tenth of a second is no message.
+  let notice = '';
+  let noticeUntil = 0;
+  const say = (text) => { notice = text; noticeUntil = performance.now() + 8000; };
+
+  // While a lever is with the wallet its three buttons belong to it. Without this the next tick
+  // repainted the pressed button as live again, and a second press was a second transaction.
+  let busy = false;
+  const setLever = (btn, label, disabled) => { if (busy) return; btn.textContent = label; btn.disabled = disabled; };
+
+  /// Why this wallet cannot pay a fee right now, or '' if it can. Only asked once the office is on
+  /// chain, where the fee is real $925 burned out of the wallet: it has to hold the fee, and it has
+  /// to still hold a seat's worth afterwards - a desk whose owner falls under the hold can be taken
+  /// by anyone, so a lever that would cost the seat is refused here rather than regretted later.
+  const blocked = (cost) => {
+    const have = me?.profile.held ?? 0;
+    if (!configured() || !cost) return '';
+    if (have < cost) return `Needs ${money(cost)} $${TOKEN}, wallet holds ${money(have)}`;
+    if (have - cost < HOLD_AMOUNT) return `Hold ${money(Math.ceil(HOLD_AMOUNT + cost - have))} more $${TOKEN} first`;
+    return '';
+  };
+
   /// Run a lever. `onChain` signs; `local` moves the sample state. `cost` in whole $925 is approved
   /// first, because every sink pulls the fee rather than being sent it.
-  async function lever(btn, { onChain, local, cost = 0 }) {
+  async function lever(btn, { onChain, local, cost = 0, approve = cost }) {
     const p = me?.profile;
-    if (!p) return;
-    if (!configured() || !me.address) { sfx('spend'); local(); draw(true); return; }
+    if (!p || busy) return;
+    if (!configured()) { sfx('spend'); local(); draw(true); return; }
+    // On chain a desk moves for its owner's wallet and nothing else: no address, no lever.
+    if (!me.address || blocked(cost)) return;
 
-    const label = btn.textContent;
-    btn.disabled = true;
     btn.textContent = 'Confirm in your wallet...';
+    btn.disabled = true;
+    busy = true;
     try {
       sfx('spend');
-    if (cost > 0) await approveIfNeeded(me.address, BigInt(Math.ceil(cost)) * 10n ** 18n);
+      if (approve > 0) await approveIfNeeded(me.address, BigInt(Math.ceil(approve)) * 10n ** 18n);
       await onChain();
-      // The chain is the truth once it exists, so the desk is re-read rather than guessed at.
-      const a = await readAgent(me.address);
+      // The chain is the truth once it exists, so the desk and the wallet are re-read, not guessed.
+      const [a, balance] = await Promise.all([readAgent(me.address), held(me.address)]);
       p.level = a.level;
       p.gpu = a.card;
       p.condition = Number(a.condition) / 1e18;
-      p.claimed = Number(a.claimed) / 1e18;
-      parts.note.textContent = SOURCE_NOTE();
+      p.held = tokens(balance);
     } catch (err) {
-      parts.note.textContent = reason(err);
+      say(reason(err));
     } finally {
-      btn.textContent = label;
-      btn.disabled = false;
+      busy = false;
       draw(true);
     }
   }
@@ -287,6 +313,10 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
     if (!cost) return;
     lever(parts.refurb, {
       cost,
+      // The contract prices a refurbishment to the wei and the second: the figure here is rounded
+      // to a whole token, and the desk goes on wearing while the wallet is being read. An allowance
+      // for exactly what was printed comes up short about half the time, so it is given headroom.
+      approve: Math.ceil(cost * 1.05) + 1,
       onChain: () => chainRefurbish(me.address),
       local: () => { spend(cost, 'refurbish'); p.condition = 1; },
     });
@@ -357,7 +387,7 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
   let chartAt = -99;
   function draw(redrawChart = false) {
     if (!me) return;
-    parts.note.textContent = SOURCE_NOTE();
+    parts.note.textContent = performance.now() < noticeUntil ? notice : SOURCE_NOTE();
     const p = me.profile;
     network = networkPower(roster.map((a) => a.profile));
     const mine = power(p);
@@ -390,8 +420,8 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
     parts.next.textContent = cost === null
       ? 'At the cap'
       : `${DESK_NAMES[p.level]}, adds ${tierAssets(p.level + 1).slice(tierAssets(p.level).length).join(', ')}`;
-    parts.upgrade.textContent = cost === null ? 'Max level reached' : `Upgrade for ${money(cost)} $${TOKEN}`;
-    parts.upgrade.disabled = cost === null;
+    setLever(parts.upgrade, cost === null ? 'Max level reached' : blocked(cost) || `Upgrade for ${money(cost)} $${TOKEN}`,
+      cost === null || Boolean(blocked(cost)));
 
     // The card: what is fitted up top, what the sheet below is describing, and the gap between them.
     const shown = CARDS[viewing];
@@ -414,9 +444,10 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
     ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
     parts.cardNote.textContent = shown.note;
     const alreadyFitted = viewing === (p.gpu ?? 0);
-    parts.cardFit.textContent = alreadyFitted ? `${shown.name} is fitted`
-      : shown.cost ? `Fit ${shown.name} for ${money(shown.cost)} $${TOKEN}` : `Fit ${shown.name}`;
-    parts.cardFit.disabled = alreadyFitted;
+    const fitBlocked = alreadyFitted ? '' : blocked(shown.cost);
+    setLever(parts.cardFit, alreadyFitted ? `${shown.name} is fitted`
+      : fitBlocked || (shown.cost ? `Fit ${shown.name} for ${money(shown.cost)} $${TOKEN}` : `Fit ${shown.name}`),
+    alreadyFitted || Boolean(fitBlocked));
 
     const refurb = refurbishCost(p);
     parts.condition.textContent = `${Math.round(p.condition * 100)}%`;
@@ -424,8 +455,8 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
     parts.wearNote.textContent = p.condition >= 0.999
       ? `As good as new. The ${fitted.name} wears it ${(fitted.wear * 100).toFixed(1)}% an epoch from here.`
       : `A worn desk mines less: ${hashrate(mine)} instead of ${hashrate(ratedPower(p))}.`;
-    parts.refurb.textContent = refurb ? `Refurbish for ${money(refurb)} $${TOKEN}` : 'Nothing to refurbish';
-    parts.refurb.disabled = !refurb;
+    setLever(parts.refurb, refurb ? blocked(refurb) || `Refurbish for ${money(refurb)} $${TOKEN}` : 'Nothing to refurbish',
+      !refurb || Boolean(blocked(refurb)));
     // What the bill actually buys, at the floor as it stands. The answer moves every time somebody
     // else fits a card or leaves, which is the reason to come back and look.
     const back = refurbishPayback(p, network);
@@ -442,6 +473,9 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
     const owed = pending(p, network, elapsed);
     parts.pending.textContent = usdFine(owed);
     parts.claim.disabled = owed < 0.01;
+    // On chain there is nothing behind this button: what is really owed is pulled, asset by asset,
+    // from the list below it.
+    parts.claim.hidden = configured();
 
     const book = stocks(p, share);
     parts.stockTotal.textContent = usd(book.reduce((s, h) => s + h.value, 0));

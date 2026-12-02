@@ -135,7 +135,14 @@ export const protocol = {
   stockPaid: 11_400,        // USD of assets already dropped
   spent: { upgrade: 24_100_000, card: 15_400_000, refurbish: 43_141_200 },
   seatsTaken: 0,
+  startTime: 0,             // unix seconds the office was deployed at; 0 until it is read off chain
 };
+
+/// Seconds into the current epoch. Once the office is live the epoch is the chain's - a day counted
+/// from the block it was deployed in, the same for every visitor. Before that there is no such
+/// clock, and the page's own stands in.
+export const epochSecondsIn = (pageSeconds) =>
+  (protocol.startTime ? Date.now() / 1000 - protocol.startTime : pageSeconds) % EPOCH_SECONDS;
 export const SINK_NAMES = { upgrade: 'Desk upgrades', card: 'Graphics cards', refurbish: 'Refurbishment' };
 export const totalSpent = () => Object.values(protocol.spent).reduce((a, b) => a + b, 0);
 

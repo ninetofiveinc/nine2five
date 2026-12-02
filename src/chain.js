@@ -35,9 +35,15 @@ const DEPLOYED = {
 // below without standing a page up, and an address override from the URL is not worth a hard
 // dependency on there being a URL.
 const params = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
+const onOwnMachine = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const pick = (key) => {
   const q = params.get(key);
-  return /^0x[0-9a-fA-F]{40}$/.test(q ?? '') ? q : DEPLOYED[key];
+  if (!/^0x[0-9a-fA-F]{40}$/.test(q ?? '')) return DEPLOYED[key];
+  // A link may always switch the chain off - the zero address is the sample floor, which is what
+  // the landing's hero and the checks ask for. Pointing the app at a different contract is for a
+  // developer's own machine only: on the live site that would be a link that asks a visitor's
+  // wallet to approve $925 to a stranger's address.
+  return onOwnMachine || /^0x0{40}$/.test(q) ? q : DEPLOYED[key];
 };
 export const ADDRESS = { office: pick('office'), token: pick('token'), drops: pick('drops') };
 
@@ -118,11 +124,11 @@ export const tokens = (wei) => Number(formatUnits(wei, 18));
 
 /// Network-wide figures for the top bar.
 export async function readProtocol() {
-  const [epoch, burned, seats, seatsTaken, totalPower, holdAmount] = await Promise.all([
+  const [epoch, burned, seats, seatsTaken, totalPower, holdAmount, startTime] = await Promise.all([
     read('epoch'), read('burned'),
-    read('seats'), read('seatsTaken'), read('totalCardPower'), read('holdAmount'),
+    read('seats'), read('seatsTaken'), read('totalCardPower'), read('holdAmount'), read('startTime'),
   ]);
-  return { epoch, burned, seats, seatsTaken, totalPower, holdAmount };
+  return { epoch, burned, seats, seatsTaken, totalPower, holdAmount, startTime };
 }
 
 /// Every desk on the floor, paged so a full office is one or two calls rather than one per agent.
@@ -138,6 +144,16 @@ export async function readFloor(page = 250) {
 export async function readAgent(account) {
   const r = await read('agent', [account]);
   return { ...r, nickname: fromNickname(r.nickname) };
+}
+
+/// USD in the reward pool that nobody has been promised yet, which is what the floor still shares.
+// ponytail: only the USDC bucket is counted. HYPE's is tier 2 and empty at launch, and valuing it
+// needs a price; add it here, priced, the day somebody funds it.
+const POOL_USDC = '0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65';
+export async function readPool() {
+  if (ADDRESS.drops === zeroAddress) return 0;
+  const free = await publicClient.readContract({ address: ADDRESS.drops, abi: dropsAbi, functionName: 'unallocated', args: [POOL_USDC] });
+  return Number(formatUnits(free, 6));
 }
 
 // --- the terminal watcher ---------------------------------------------------
@@ -222,6 +238,7 @@ export async function readDrops(account) {
 
 /// Pull one asset's drop. The proof comes from the file; the contract checks it against the root.
 export const claimDrop = async (account, { asset, cumulative, proof }) => {
+  await ready(account);
   const client = wallet(account);
   const { request } = await publicClient.simulateContract({
     address: ADDRESS.drops, abi: dropsAbi, functionName: 'claim',
@@ -246,10 +263,17 @@ export const readRefurbishCost = (account) => read('refurbishCost', [account]);
 let signer = null;
 export const setSigner = (p) => { signer = p; };
 
+// Run before anything is signed, with the account that is meant to sign it. wallet.js supplies it:
+// a reload forgets which extension was picked, and a person can change account or network between
+// one click and the next, so the wallet is put back where it has to be every time, not once.
+let ready = async () => {};
+export const setReady = (fn) => { ready = fn; };
+
 const wallet = (account) =>
   createWalletClient({ chain: elysium, transport: custom(signer ?? window.ethereum), account });
 
 async function send(account, functionName, args = []) {
+  await ready(account);
   const client = wallet(account);
   // Simulate first: a revert comes back as a named error instead of a failed transaction the
   // holder has already paid gas for.
@@ -276,6 +300,7 @@ export async function approveIfNeeded(account, amount) {
     address: ADDRESS.token, abi: erc20Abi, functionName: 'allowance', args: [account, ADDRESS.office],
   });
   if (allowance >= amount) return null;
+  await ready(account);
   const client = wallet(account);
   const hash = await client.writeContract({
     address: ADDRESS.token, abi: erc20Abi, functionName: 'approve', args: [ADDRESS.office, amount],

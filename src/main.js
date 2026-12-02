@@ -6,7 +6,7 @@ import { initAgents, CHAR_SETS } from './agents.js';
 import { createCreator, loadCharacter } from './create.js';
 import { remembered } from './wallet.js';
 import { advance, protocol } from './mining.js';
-import { configured, readProtocol, tokens } from './chain.js';
+import { configured, held, readAgent, readPool, readProtocol, tokens } from './chain.js';
 import { createUI } from './ui.js';
 import { createShare } from './share.js';
 import { createHUD } from './hud.js';
@@ -383,13 +383,28 @@ async function seat(session, character) {
   await onFloor;
   const me = agents?.list[0];
   if (!me) return;
+  // On mainnet a desk is a fact on the chain rather than a choice made in this browser: a wallet
+  // with no desk there has none here, and the desk it does have is the one the contract describes.
+  const desk = configured() ? await deskOf(session?.address) : null;
+  if (configured() && !desk) return;
   me.useModel(await agents.load(character.model), character.skin);
   me.nickname = character.nickname;
   me.address = session?.address ?? null;
+  if (desk) Object.assign(me.profile, desk);
   player = me;
   byRoot.clear();
   agents.list.forEach((a) => byRoot.set(a.root, a));
   refreshPanels();
+}
+/// A wallet's desk as the contract has it, in the shape a profile takes - or null if it holds none,
+/// which is also the answer when the chain cannot be reached: nobody is seated on a guess.
+async function deskOf(address) {
+  if (!address) return null;
+  try {
+    const [a, balance] = await Promise.all([readAgent(address), held(address)]);
+    if (!a.level) return null;
+    return { level: a.level, gpu: a.card, condition: Number(a.condition) / 1e18, held: tokens(balance), wallet: address };
+  } catch { return null; }
 }
 let agents = null;
 let player = null;
@@ -402,10 +417,15 @@ const creator = createCreator(CHAR_SETS[castName] ?? CHAR_SETS.chibi);
 // generated agent as "you" with no wallet at all, which is how the headless tools reach the panels
 // that need an owner. ?bare=1 hides every panel for the landing page's hero.
 if (params.has('bare')) document.body.classList.add('bare');
-const guest = params.has('guest') || params.has('bare');
+// A guest is a sample-floor idea. With the office deployed nobody is handed a desk by a URL: the
+// landing's hero and the headless checks both pin themselves to the sample floor with ?office=.
+const guest = (params.has('guest') || params.has('bare')) && !configured();
 
 function refreshPanels() {
   ui.setAgents(agents.list);
+  // On mainnet nothing has been earned until the pool pays it, so the sample careers - shifts
+  // worked, dollars already claimed - are dropped rather than shown beside real desks.
+  if (configured()) for (const a of agents.list) Object.assign(a.profile, { shifts: 0, claimed: 0, sinceClaim: 0 });
   hud.setAgents(agents.list, player);
   mine.setAgents(agents.list, player);
   floorStats.setAgents(agents.list);
@@ -580,10 +600,16 @@ window.musicDebug = music.debug;   // headless checks only; see tools/check-app.
 async function syncProtocol() {
   if (!configured()) return;
   try {
-    const p = await readProtocol();
+    const [p, pool] = await Promise.all([readProtocol(), readPool()]);
     protocol.epoch = Number(p.epoch);
     protocol.burned = tokens(p.burned);
     protocol.seatsTaken = Number(p.seatsTaken);
+    protocol.startTime = Number(p.startTime);
+    // What the floor shares is what the pool actually holds. Until it is funded that is nothing,
+    // and every earnings figure on the page follows from this one.
+    protocol.stockPool = pool;
+    // The wallet is what pays for a lever, so what it holds is kept current rather than remembered.
+    if (player?.address) player.profile.held = tokens(await held(player.address));
     // The sample floor's sink volume would sit beside a real burn count that it does not add up to.
     // The contract keeps one total and no split, so the split starts from nothing here.
     if (!protocol.live) protocol.spent = { upgrade: 0, card: 0, refurbish: 0 };

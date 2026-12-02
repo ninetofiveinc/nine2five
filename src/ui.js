@@ -1,18 +1,23 @@
 // Agent profile card: a panel on the left on desktop, a sheet that slides up from the bottom on phones.
 import { portrait } from './portrait.js';
 import { present, dismiss, swap } from './motion.js';
+import { configured } from './chain.js';
 import {
   profile, power, networkPower, pending, stocks, hashrate, upgradeCost, refurbishCost, profitAt,
-  spend, dropUsd, protocol, epochLog, LEVEL_CAP, ratedPower, DESK_NAMES, TOKEN, EPOCH_SECONDS, CONDITION_FLOOR,
+  spend, dropUsd, protocol, epochLog, epochSecondsIn, LEVEL_CAP, ratedPower, DESK_NAMES, TOKEN, EPOCH_SECONDS, CONDITION_FLOOR,
   money, token, usd, usdFine, percent,
 } from './mining.js';
 
-// Once the office is deployed only part of what is on screen comes from it, and the note has to say
-// which part: a seat, a level and a burn are transactions, while the colleagues on the floor and
-// every dollar figure are still the sample floor until the pool is funded and paying.
+// Once the office is deployed the note has to say what on screen comes from it. Seats, levels,
+// cards, burns and the pool do. The colleagues on the floor do not: they are the sample staff the
+// office opens with, and the figures beside them are worked out from the real pool, not paid.
 export const SOURCE_NOTE = () => (protocol.live
-  ? 'Seats, levels and burns are live on Elysium. The other agents on the floor, the pool and all earnings are sample figures until the reward pool is funded.'
+  ? 'Seats, levels, cards, burns and the pool are live on Elysium. The other agents on the floor are sample staff, not holders, and nothing is paid until the reward pool is funded.'
   : 'Sample figures until the contracts are live.');
+
+/// True when the office is deployed. From then on nothing on this card can be changed from here:
+/// a desk is moved by its owner's wallet, in My agent, and by nobody else.
+const live = configured;
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
@@ -120,10 +125,11 @@ export function createUI({ onShare } = {}) {
   card.addEventListener('click', (e) => e.stopPropagation());
 
   // Both desk levers spend $925 back into the protocol for a bigger share of every later epoch.
+  // On the sample floor only: with the office deployed these are hidden, and refuse if reached.
   parts.upgrade.addEventListener('click', () => {
     const p = current?.profile;
     const cost = p && upgradeCost(p.level);
-    if (!cost) return;
+    if (!cost || live()) return;
     spend(cost, 'upgrade');
     p.level += 1;
     network = networkPower(roster.map((a) => a.profile));
@@ -134,7 +140,7 @@ export function createUI({ onShare } = {}) {
   parts.refurb.addEventListener('click', () => {
     const p = current?.profile;
     const cost = p && refurbishCost(p);
-    if (!cost) return;
+    if (!cost || live()) return;
     spend(cost, 'refurbish');
     p.condition = 1;
     network = networkPower(roster.map((a) => a.profile));
@@ -146,7 +152,7 @@ export function createUI({ onShare } = {}) {
 
   parts.claim.addEventListener('click', () => {
     const p = current?.profile;
-    if (!p) return;
+    if (!p || live()) return;
     p.claimed += pending(p, network, clock);
     p.sinceClaim = -clock;
     tick(clock);
@@ -165,6 +171,11 @@ export function createUI({ onShare } = {}) {
     parts.pips.innerHTML = Array.from({ length: LEVEL_CAP }, (_, i) => `<i class="${i < p.level ? 'on' : ''}"></i>`).join('');
     parts.power.textContent = hashrate(power(p));
     parts.share.textContent = percent(power(p) / network);
+
+    // A card describes a desk. On mainnet it does not operate one: there is no upgrading, repairing
+    // or claiming for somebody else, and the owner's own controls are in My agent, behind a wallet.
+    parts.upgrade.hidden = live();
+    parts.refurb.parentElement.hidden = live();
 
     const cost = upgradeCost(p.level);
     parts.upgrade.textContent = cost === null ? 'Max level' : `Upgrade desk, ${money(cost)} $${TOKEN}`;
@@ -215,7 +226,7 @@ export function createUI({ onShare } = {}) {
         <b>+${usd(r.usd)}</b></li>`).join('');
     if (parts.log.innerHTML !== rows) parts.log.innerHTML = rows;
 
-    const into = (p.sinceClaim + elapsed) % EPOCH_SECONDS;
+    const into = epochSecondsIn(p.sinceClaim + elapsed);
     parts.epochbar.style.width = `${(into / EPOCH_SECONDS) * 100}%`;
     const left = EPOCH_SECONDS - into;
     parts.epoch.textContent = `Epoch settles in ${String(Math.floor(left / 3600)).padStart(2, '0')}:${String(Math.floor(left / 60) % 60).padStart(2, '0')}:${String(Math.floor(left) % 60).padStart(2, '0')}`;

@@ -4,7 +4,7 @@
 // It also owns connecting, and is the only place in the app that does. The office opens on the
 // floor rather than on a gate, so there is no step before this one to put a wallet button in.
 import {
-  power, pending, networkPower, hashrate, profitAt, protocol,
+  power, pending, networkPower, hashrate, profitAt, protocol, epochSecondsIn,
   BRAND, X_HANDLE, EPOCH_SECONDS, HOLD_TO_CREATE, SUPPLY, TOKEN, SEATS, token, money, usd, compact,
 } from './mining.js';
 import { ADDRESS } from './chain.js';
@@ -340,7 +340,7 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
       minersOut.textContent = `${protocol.seatsTaken} / ${SEATS}`;
       // There is no vault to run down, so the figure worth watching is the supply that is gone.
       vaultOut.textContent = `${compact(protocol.burned)} $${TOKEN}`;
-      const left = EPOCH_SECONDS - (seconds % EPOCH_SECONDS);
+      const left = EPOCH_SECONDS - epochSecondsIn(seconds);
       epochOut.textContent = `${String(Math.floor(left / 3600)).padStart(2, '0')}:${String(Math.floor(left / 60) % 60).padStart(2, '0')}:${String(Math.floor(left) % 60).padStart(2, '0')}`;
       refreshBoard();
     },
