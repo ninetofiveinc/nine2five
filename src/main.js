@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { initAgents, CHAR_SETS } from './agents.js';
 import { createCreator, loadCharacter } from './create.js';
 import { remembered } from './wallet.js';
-import { advance, protocol } from './mining.js';
+import { advance, protocol, freshDesk, HOUSE_ROSTER, HOUSE_WALLETS } from './mining.js';
 import { configured, held, readAgent, readPool, readProtocol, tokens } from './chain.js';
 import { createUI } from './ui.js';
 import { createShare } from './share.js';
@@ -17,6 +17,17 @@ import { createStats } from './stats.js';
 import { setSfx } from './sfx.js';
 
 const params = new URLSearchParams(location.search);
+
+// With the office deployed nothing starts from the sample state. Every protocol figure begins at
+// nothing and is filled in from the chain, so an RPC that is down leaves zeros on screen rather
+// than the sample floor's invented burn count and pool. The sink volume stays at nothing: the
+// contract keeps one burn total and no split by sink.
+if (configured()) {
+  Object.assign(protocol, {
+    live: true, epoch: 0, stockPool: 0, burned: 0, stockPaid: 0, seatsTaken: 0,
+    spent: { upgrade: 0, card: 0, refurbish: 0 },
+  });
+}
 // Unity is left-handed, Three.js right-handed. mirror=x|z|0 picks the axis flipped on conversion.
 const MIRROR = params.get('mirror') ?? 'x';
 const toThree = (obj, [x, y, z], [qx, qy, qz, qw]) => {
@@ -341,9 +352,12 @@ async function build() {
   progress(layout.length, layout.length, 'Hiring the agents');
   // Nobody is "you" yet. The office opens on the floor, and a visitor who has not connected is
   // looking at it rather than working in it; a desk becomes theirs the moment they do.
+  // The deployed office opens with its fifteen house agents, one per wallet it holds, named from
+  // their own seed. The sample floor keeps the roster the checks were written against.
   agents = await initAgents(scene, {
-    people: +(params.get('people') ?? 20), chars: castName,
+    people: configured() ? HOUSE_WALLETS.length : +(params.get('people') ?? 15), chars: castName,
     pool: +(params.get('pool') ?? 0),
+    seed: configured() ? HOUSE_ROSTER : 1,
   });
   player = guest ? agents.list[0] : null;
   refreshPanels();
@@ -423,9 +437,17 @@ const guest = (params.has('guest') || params.has('bare')) && !configured();
 
 function refreshPanels() {
   ui.setAgents(agents.list);
-  // On mainnet nothing has been earned until the pool pays it, so the sample careers - shifts
-  // worked, dollars already claimed - are dropped rather than shown beside real desks.
-  if (configured()) for (const a of agents.list) Object.assign(a.profile, { shifts: 0, claimed: 0, sinceClaim: 0 });
+  // On mainnet the floor is the house agents and whoever has connected. Every house agent sits at
+  // a fresh desk under its own wallet - including the chair a holder has just left, which goes back
+  // to being the office's. Nothing has been earned until the pool pays it, so no career is shown
+  // for anybody.
+  if (configured()) {
+    agents.list.forEach((a, i) => {
+      if (a === player) { Object.assign(a.profile, { shifts: 0, claimed: 0, sinceClaim: 0 }); return; }
+      a.nickname = null;
+      Object.assign(a.profile, freshDesk(a.seed, i));
+    });
+  }
   hud.setAgents(agents.list, player);
   mine.setAgents(agents.list, player);
   floorStats.setAgents(agents.list);
@@ -610,10 +632,6 @@ async function syncProtocol() {
     protocol.stockPool = pool;
     // The wallet is what pays for a lever, so what it holds is kept current rather than remembered.
     if (player?.address) player.profile.held = tokens(await held(player.address));
-    // The sample floor's sink volume would sit beside a real burn count that it does not add up to.
-    // The contract keeps one total and no split, so the split starts from nothing here.
-    if (!protocol.live) protocol.spent = { upgrade: 0, card: 0, refurbish: 0 };
-    protocol.live = true;
   } catch { /* an RPC hiccup should leave the last known figures on screen */ }
 }
 syncProtocol();

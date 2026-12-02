@@ -433,13 +433,17 @@ export function createStats() {
   box.addEventListener('pointerleave', () => { tip.hidden = true; });
 
   // --- drawing ---------------------------------------------------------------------------
+  /// How many seats are taken. On the sample floor that is everyone on it. Once the office is
+  /// deployed it is the contract's count: the house agents sit on the floor and hold no seat.
+  const seatedOf = (s) => (protocol.live ? protocol.seatsTaken : s.agents);
+
   function sample(s) {
     const second = Math.floor(elapsed);
     // Nothing until the floor has people on it: a sample taken before the roster arrives is a zero,
     // and every sparkline then opens on a cliff that never happened.
     if (second === sampledAt || !s.agents) return;
     sampledAt = second;
-    const now = { network: s.network, agents: s.agents, paid: s.claimed, burned: protocol.burned };
+    const now = { network: s.network, agents: seatedOf(s), paid: s.claimed, burned: protocol.burned };
     for (const k of Object.keys(history)) {
       history[k].push(now[k]);
       if (history[k].length > HISTORY) history[k].shift();
@@ -480,10 +484,10 @@ export function createStats() {
 
   function paint(s) {
     heroFig.network.fig.set(s.network);
-    heroFig.agents.fig.set(s.agents);
+    heroFig.agents.fig.set(seatedOf(s));
     heroFig.paid.fig.set(s.claimed);
     heroFig.burned.fig.set(protocol.burned);
-    $('.st-hero[data-key="agents"] .st-hero__note').textContent = `${percent(s.agents / SEATS)} of the floor`;
+    $('.st-hero[data-key="agents"] .st-hero__note').textContent = `${percent(seatedOf(s) / SEATS)} of the floor`;
     for (const [key, { tile }] of Object.entries(heroFig)) {
       const { line, area, y } = sparkPath(history[key]);
       tile.querySelector('.st-spark__line').setAttribute('d', line);
@@ -523,10 +527,10 @@ export function createStats() {
     }
     minis.sinkTotal.set(totalSpent());
 
-    const seat = s.agents / SEATS;
+    const seat = seatedOf(s) / SEATS;
     rings.seats.arc.style.strokeDashoffset = CIRC * (1 - seat);
-    rings.seats.fig.set(s.agents);
-    tipFor.set(rings.seats.box, `${s.agents} of ${s.seats} seats taken — ${percent(seat)}`);
+    rings.seats.fig.set(seatedOf(s));
+    tipFor.set(rings.seats.box, `${seatedOf(s)} of ${s.seats} seats taken — ${percent(seat)}`);
     rings.seats.box.dataset.tip = '1';
     const cond = s.agents ? s.condition : 0;
     rings.cond.arc.style.strokeDashoffset = CIRC * (1 - cond);

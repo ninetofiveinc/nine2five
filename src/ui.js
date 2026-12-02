@@ -9,10 +9,10 @@ import {
 } from './mining.js';
 
 // Once the office is deployed the note has to say what on screen comes from it. Seats, levels,
-// cards, burns and the pool do. The colleagues on the floor do not: they are the sample staff the
-// office opens with, and the figures beside them are worked out from the real pool, not paid.
+// cards, burns and the pool do. The fifteen agents the office opens with do not: they are its own
+// house agents, each under a wallet the office holds, and none of them holds a desk on chain.
 export const SOURCE_NOTE = () => (protocol.live
-  ? 'Seats, levels, cards, burns and the pool are live on Elysium. The other agents on the floor are sample staff, not holders, and nothing is paid until the reward pool is funded.'
+  ? 'Seats, levels, cards, burns and the pool are live on Elysium. The agents the office opens with are its own house agents: they hold no $925 and no desk on chain. Nothing is paid until the reward pool is funded.'
   : 'Sample figures until the contracts are live.');
 
 /// True when the office is deployed. From then on nothing on this card can be changed from here:

@@ -3,6 +3,7 @@
 //   node tools/new-publisher.mjs          # the publisher, which commits the daily roots
 //   node tools/new-publisher.mjs owner    # the owner, which is also given the guardian's seat
 //   node tools/new-publisher.mjs deployer # a throwaway that pays the gas for the deploy
+//   node tools/new-publisher.mjs floor 15 # the house agents the office opens with
 //
 // The key is written straight to secrets/<role>.json and only the address is printed, because
 // the terminal it would otherwise be printed to is logged. The publisher's key lives in GitHub
@@ -24,8 +25,13 @@ const ROLES = {
     + 'Import it into a wallet to use it; setRoles moves the roles to another address. Never commit this file.'],
   // Signs the two creates and is given no role in either contract, so it only ever needs gas.
   deployer: ['Deployer', 'A throwaway: signs the two create transactions and nothing else. Needs a little HYPE on Elysium for gas. Never commit this file.'],
+  // The agents the office opens with. Real wallets rather than made-up addresses, so that anything
+  // sent to an address printed on the floor goes somewhere it can be got back from, and so that
+  // each one can be funded into a real desk later. Takes a count: `floor 15`.
+  floor: ['House agents on the floor', 'The office\'s own agents. They hold no $925 and no desk on chain until they are funded. Never commit this file.'],
 };
 const name = process.argv[2] ?? 'publisher';
+const count = Math.max(1, Number.parseInt(process.argv[3] ?? '1', 10) || 1);
 if (!ROLES[name]) {
   console.error(`Unknown role "${name}" - expected one of: ${Object.keys(ROLES).join(', ')}.`);
   process.exit(1);
@@ -37,17 +43,19 @@ if (existsSync(OUT)) {
   process.exit(1);
 }
 
-const key = generatePrivateKey();
-const account = privateKeyToAccount(key);
+const made = Array.from({ length: count }, () => {
+  const key = generatePrivateKey();
+  return { address: privateKeyToAccount(key).address, privateKey: key };
+});
 
+// One key keeps the shape the publisher's file has always had; several go in a list.
 mkdirSync('secrets', { recursive: true });
 writeFileSync(OUT, `${JSON.stringify({
   role: ROLES[name][0],
-  address: account.address,
-  privateKey: key,
+  ...(count === 1 ? made[0] : { wallets: made }),
   created: new Date().toISOString(),
   note: ROLES[name][1],
 }, null, 2)}\n`, { mode: 0o600 });
 
-console.log(`${name} address  ${account.address}`);
-console.log(`key written to  ${OUT}  (gitignored, not printed)`);
+for (const w of made) console.log(`${name} address  ${w.address}`);
+console.log(`${count === 1 ? 'key' : `${count} keys`} written to  ${OUT}  (gitignored, not printed)`);
