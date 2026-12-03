@@ -4,7 +4,7 @@
 // It also owns connecting, and is the only place in the app that does. The office opens on the
 // floor rather than on a gate, so there is no step before this one to put a wallet button in.
 import {
-  power, pending, networkPower, hashrate, profitAt, protocol, epochSecondsIn, agentCount,
+  power, pending, networkPower, hashrate, profitAt, protocol, epochSecondsIn, agentCount, shareOf,
   BRAND, X_HANDLE, EPOCH_SECONDS, HOLD_TO_CREATE, SUPPLY, TOKEN, SEATS, token, money, usd, compact,
 } from './mining.js';
 import { ADDRESS } from './chain.js';
@@ -30,7 +30,7 @@ const ICON_WALLET = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"
 // One speaker, and the two arcs are what the toggle hides to read as muted.
 const ICON_SOUND = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z"/><path class="wave" d="M15.5 9.5a4 4 0 0 1 0 5M18.2 7a7.5 7.5 0 0 1 0 10"/><path class="mute" d="M16 10l4 4M20 10l-4 4"/></svg>';
 
-const lifetime = (p, ctx) => profitAt(p, power(p) / ctx.network, p.shifts + ctx.elapsed / EPOCH_SECONDS);
+const lifetime = (p, ctx) => profitAt(p, shareOf(p, ctx.network), p.shifts + ctx.elapsed / EPOCH_SECONDS);
 
 const SORTS = {
   power: { label: 'Top mining', of: (p) => power(p), show: (p) => hashrate(power(p)) },

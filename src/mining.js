@@ -136,6 +136,9 @@ export const protocol = {
   spent: { upgrade: 24_100_000, card: 15_400_000, refurbish: 43_141_200 },
   seatsTaken: 0,
   startTime: 0,             // unix seconds the office was deployed at; 0 until it is read off chain
+  // Read off chain once the office is live (see syncProtocol in main.js); unused on the sample floor.
+  pool: { usdc: 0, hype: 0, hypeUsd: 0, toppedUsd: 0 },   // StockDrop's two buckets, and HYPE's price
+  seatedPower: 0,           // rated power of every desk the office contract has seated
 };
 
 /// Seconds into the current epoch. Once the office is live the epoch is the chain's - a day counted
@@ -242,21 +245,38 @@ export const agentCount = (onFloor, holderOnFloor = false) => (protocol.live
 export const freshDesk = (seed, i) => ({
   name: profile(seed).name, wallet: HOUSE_WALLETS[i % HOUSE_WALLETS.length],
   level: 1, gpu: 0, condition: 1, held: 0, shifts: 0, claimed: 0, sinceClaim: 0,
+  house: true,              // drawn on the floor, no desk on chain: see shareOf
 });
 
 // --- earnings ---------------------------------------------------------------
+/// A desk's share of what the floor is paid.
+///
+/// On the sample floor that is its power over everyone's. Once the office is deployed the money
+/// follows the contract rather than the picture. Only a desk the office has seated is paid, so a
+/// house agent gets nothing however full the pool is; a real desk is weighed against the power the
+/// contract has seated, not against the house agents drawn around it; and HYPE is tier 2, so a
+/// level-1 desk's share leaves that bucket out.
+// ponytail: the publisher draws one asset per desk per epoch and splits inside each asset's group.
+// This is that draw's expected value on a floor of similar desks, not the draw itself. Read floor()
+// and model the groups when desks at different levels need their shares told apart exactly.
+export function shareOf(p, network) {
+  if (!protocol.live) return network > 0 ? power(p) / network : 0;
+  if (p.house) return 0;
+  const { usdc, hype, hypeUsd } = protocol.pool;
+  const open = protocol.stockPool > 0 ? (usdc + (p.level >= 2 ? hype * hypeUsd : 0)) / protocol.stockPool : 1;
+  return (power(p) / Math.max(protocol.seatedPower, ratedPower(p))) * open;
+}
+
 // Rewards accrue continuously inside an epoch, so what is owed is just the share times elapsed time.
 export function pending(p, network, elapsedSeconds) {
-  const share = network > 0 ? power(p) / network : 0;
-  return share * (dropUsd() / EPOCH_SECONDS) * (p.sinceClaim + elapsedSeconds);
+  return shareOf(p, network) * (dropUsd() / EPOCH_SECONDS) * (p.sinceClaim + elapsedSeconds);
 }
 
 // What a desk earns in a day at the share it holds right now: the closed form of the hourly draws
 // below, whose jitter averages out to exactly this. The tag over an agent's head reads this rather
 // than the realised 24h figure in the panel - it has to be cheap enough for every agent on the floor
 // and steady enough not to flicker while you watch it.
-export const dailyUsd = (p, network) =>
-  (network > 0 ? power(p) / network : 0) * dropUsd();
+export const dailyUsd = (p, network) => shareOf(p, network) * dropUsd();
 
 // Earnings are tracked by the hour, not the epoch, so a single day still has a shape to it: an agent
 // away from its desk earns less that hour. The mean works out to the epoch reward.
@@ -341,7 +361,11 @@ export function refurbishPayback(p, network) {
   const restored = ratedPower(p) - power(p);          // power the refurbishment buys back
   const after = network + restored;                   // and the floor it has to share with
   // The bill is in $925 and the reward is in dollars, so the cost crosses over at the token price.
-  const gain = dropUsd() * (ratedPower(p) / after - power(p) / network);
+  // On the deployed office the share is the contract's, and a refurbished desk is the same desk at
+  // full condition; on the sample floor it is the roster's, which the restored power also enlarges.
+  const gain = dropUsd() * (protocol.live
+    ? shareOf({ ...p, condition: 1 }, network) - shareOf(p, network)
+    : ratedPower(p) / after - power(p) / network);
   return gain > 0 ? (cost * TOKEN_USD) / gain : Infinity;
 }
 

@@ -3,7 +3,7 @@ import { portrait } from './portrait.js';
 import { present, dismiss, swap } from './motion.js';
 import { configured } from './chain.js';
 import {
-  profile, power, networkPower, pending, stocks, hashrate, upgradeCost, refurbishCost, profitAt,
+  profile, power, networkPower, pending, stocks, hashrate, upgradeCost, refurbishCost, profitAt, shareOf,
   spend, dropUsd, protocol, epochLog, epochSecondsIn, LEVEL_CAP, ratedPower, DESK_NAMES, TOKEN, EPOCH_SECONDS, CONDITION_FLOOR,
   money, token, usd, usdFine, percent,
 } from './mining.js';
@@ -12,7 +12,7 @@ import {
 // cards, burns and the pool do. The fifteen agents the office opens with do not: they are its own
 // house agents, each under a wallet the office holds, and none of them holds a desk on chain.
 export const SOURCE_NOTE = () => (protocol.live
-  ? 'Seats, levels, cards, burns and the pool are live on Elysium. The agents the office opens with are its own house agents: they hold no $925 and no desk on chain. Nothing is paid until the reward pool is funded.'
+  ? `Seats, levels, cards, burns and the pool are live on Elysium. The agents the office opens with are its own house agents: they hold no $925 and no desk on chain, so the pool pays them nothing. ${protocol.stockPool > 0 ? 'It pays only desks a holder has claimed.' : 'Nothing is paid until the reward pool is funded.'}`
   : 'Sample figures until the contracts are live.');
 
 /// True when the office is deployed. From then on nothing on this card can be changed from here:
@@ -170,7 +170,7 @@ export function createUI({ onShare } = {}) {
     parts.boost.textContent = hashrate(ratedPower(p));
     parts.pips.innerHTML = Array.from({ length: LEVEL_CAP }, (_, i) => `<i class="${i < p.level ? 'on' : ''}"></i>`).join('');
     parts.power.textContent = hashrate(power(p));
-    parts.share.textContent = percent(power(p) / network);
+    parts.share.textContent = percent(shareOf(p, network));
 
     // A card describes a desk. On mainnet it does not operate one: there is no upgrading, repairing
     // or claiming for somebody else, and the owner's own controls are in My agent, behind a wallet.
@@ -197,7 +197,7 @@ export function createUI({ onShare } = {}) {
     parts.statusText.textContent = state[0];
     card.dataset.status = state[1];
 
-    const share = power(p) / network;
+    const share = shareOf(p, network);
     // Paid in assets, not in $925: there is no emission, only this epoch's share of the pool.
     parts.epochreward.textContent = usd(share * dropUsd());
     parts.profit.textContent = usd(profitAt(p, share, p.shifts + elapsed / EPOCH_SECONDS));

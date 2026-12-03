@@ -4,7 +4,7 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { createTurntable } from './turntable.js';
 import { createChart } from './chart.js';
 import {
-  power, pending, networkPower, stocks, hashrate, upgradeCost, refurbishCost, profitAt, profitSeries,
+  power, pending, networkPower, stocks, hashrate, upgradeCost, refurbishCost, profitAt, profitSeries, shareOf,
   spend, dropUsd, protocol, LEVEL_CAP, tierAssets, DESK_NAMES, TOKEN, EPOCH_SECONDS, FRAMES,
   POOL_PER_WEEK, CONDITION_FLOOR, SEATS, CARDS, card, ratedPower, refurbishPayback, HOLD_AMOUNT,
   money, token, usd, usdFine, usdShort, compact, percent,
@@ -391,7 +391,7 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
     const p = me.profile;
     network = networkPower(roster.map((a) => a.profile));
     const mine = power(p);
-    const share = mine / network;
+    const share = shareOf(p, network);
     const rank = roster.filter((a) => power(a.profile) > mine).length + 1;
 
     parts.name.textContent = p.name;

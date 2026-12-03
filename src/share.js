@@ -5,7 +5,7 @@ import { portrait } from './portrait.js';
 import { present, dismiss, isOpen } from './motion.js';
 import { sfx } from './sfx.js';
 import {
-  power, networkPower, profitAt, profitSeries, dropUsd, hashrate, percent, usd, DESK_NAMES, EPOCH_SECONDS,
+  power, networkPower, profitAt, profitSeries, dropUsd, hashrate, percent, usd, DESK_NAMES, EPOCH_SECONDS, shareOf,
 } from './mining.js';
 
 const W = 1200, H = 675;   // 16:9, what X and Telegram show uncropped
@@ -42,7 +42,7 @@ const image = (src) => new Promise((ok, fail) => { const i = new Image(); i.onlo
 function figures(agent, roster, elapsed, name, wallet) {
   const p = agent.profile;
   const network = networkPower(roster.map((a) => a.profile)) || 1;
-  const share = power(p) / network;
+  const share = shareOf(p, network);
   const total = profitAt(p, share, p.shifts + elapsed / EPOCH_SECONDS);
   const series = profitSeries(p, share, '30D', elapsed);
   const week = profitSeries(p, share, '7D', elapsed);

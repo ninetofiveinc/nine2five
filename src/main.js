@@ -627,9 +627,11 @@ async function syncProtocol() {
     protocol.burned = tokens(p.burned);
     protocol.seatsTaken = Number(p.seatsTaken);
     protocol.startTime = Number(p.startTime);
-    // What the floor shares is what the pool actually holds. Until it is funded that is nothing,
-    // and every earnings figure on the page follows from this one.
-    protocol.stockPool = pool;
+    // What the floor shares is what the pool actually holds, both buckets, and it is shared by the
+    // desks the contract has seated. Every earnings figure on the page follows from these.
+    protocol.pool = pool;
+    protocol.stockPool = pool.usdc + pool.hype * pool.hypeUsd;
+    protocol.seatedPower = Number(p.totalPower);
     // The wallet is what pays for a lever, so what it holds is kept current rather than remembered.
     if (player?.address) player.profile.held = tokens(await held(player.address));
   } catch { /* an RPC hiccup should leave the last known figures on screen */ }

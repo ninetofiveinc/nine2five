@@ -23,6 +23,8 @@ export const elysium = defineChain({
   nativeCurrency: { name: 'Hyperliquid', symbol: 'HYPE', decimals: 18 },
   rpcUrls: { default: { http: ['https://rpc.elysium.kinetiq.xyz'] } },
   blockExplorers: { default: { name: 'Elysium Explorer', url: 'https://elysium.kinetiq.xyz/explorer' } },
+  // From Kinetiq's contract-addresses page; the code at this address was read on 4 December 2026.
+  contracts: { multicall3: { address: '0xcA11bde05977b3631167028862bE2a173976CA11' } },
 });
 
 const DEPLOYED = {
@@ -97,7 +99,10 @@ export const dropsAbi = parseAbi([
   'error NothingToClaim()',
 ]);
 
-export const publicClient = createPublicClient({ chain: elysium, transport: http() });
+// Reads made in the same tick travel as one Multicall3 request. The public RPC answers a burst of
+// separate requests with 429s - a page load was a dozen of them, and a refused one left the pool
+// reading zero - so the page asks once instead.
+export const publicClient = createPublicClient({ chain: elysium, transport: http(), batch: { multicall: true } });
 
 // --- nicknames --------------------------------------------------------------
 // The contract stores a nickname as one word of storage, so it round-trips through bytes32.
@@ -146,14 +151,34 @@ export async function readAgent(account) {
   return { ...r, nickname: fromNickname(r.nickname) };
 }
 
-/// USD in the reward pool that nobody has been promised yet, which is what the floor still shares.
-// ponytail: only the USDC bucket is counted. HYPE's is tier 2 and empty at launch, and valuing it
-// needs a price; add it here, priced, the day somebody funds it.
+/// What the reward pool holds, bucket by bucket: USDC (tier 1, every desk) and HYPE (tier 2).
+/// `usdc` and `hype` are what nobody has been promised yet, which is what the floor still shares.
+/// `toppedUsd` is everything ever paid in, in dollars: unallocated plus committed is balance plus
+/// claimed, so it only ever goes up.
+// ponytail: HYPE is priced off Uniswap v3's WHYPE/USDC pool on Elysium - one more read on the RPC
+// this page already uses, rather than a third party on every visit. That pool is thin (about $160
+// a side on 4 December 2026), so a single trade nudges the dollar figure. It only prices a display:
+// desks are paid in HYPE itself. Read the deeper v4 pool through StateView if it gets jumpy.
 const POOL_USDC = '0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65';
+const HYPE_USDC_POOL = '0xDa1D723b149736fD1D33373D5596612070c9eFBc';   // token0 USDC, token1 WHYPE
+const slot0Abi = parseAbi(['function slot0() view returns (uint160 sqrtPriceX96, int24 tick, uint16 observationIndex, uint16 observationCardinality, uint16 observationCardinalityNext, uint8 feeProtocol, bool unlocked)']);
 export async function readPool() {
-  if (ADDRESS.drops === zeroAddress) return 0;
-  const free = await publicClient.readContract({ address: ADDRESS.drops, abi: dropsAbi, functionName: 'unallocated', args: [POOL_USDC] });
-  return Number(formatUnits(free, 6));
+  if (ADDRESS.drops === zeroAddress) return { usdc: 0, hype: 0, hypeUsd: 0, toppedUsd: 0 };
+  const drops = (functionName, asset) => publicClient.readContract({ address: ADDRESS.drops, abi: dropsAbi, functionName, args: [asset] });
+  const [usdcFree, hypeFree, usdcOwed, hypeOwed, slot] = await Promise.all([
+    drops('unallocated', POOL_USDC), drops('unallocated', zeroAddress), drops('committed', POOL_USDC), drops('committed', zeroAddress),
+    // A price that cannot be read leaves HYPE uncounted rather than taking the dollar bucket down with it.
+    publicClient.readContract({ address: HYPE_USDC_POOL, abi: slot0Abi, functionName: 'slot0' }).catch(() => null),
+  ]);
+  // sqrtPriceX96 squared is raw WHYPE per raw USDC, and twelve decimals separate the two tokens.
+  const perUsdc = slot ? (Number(slot[0]) / 2 ** 96) ** 2 : 0;
+  const hypeUsd = perUsdc > 0 ? 1e12 / perUsdc : 0;
+  const usdc = Number(formatUnits(usdcFree, 6));
+  const hype = Number(formatUnits(hypeFree, 18));
+  return {
+    usdc, hype, hypeUsd,
+    toppedUsd: usdc + Number(formatUnits(usdcOwed, 6)) + (hype + Number(formatUnits(hypeOwed, 18))) * hypeUsd,
+  };
 }
 
 // --- the creator fee on Montra ------------------------------------------------

@@ -567,9 +567,16 @@ export function createStats() {
     tipFor.set(rings.pool.box, `${usd(protocol.stockPool)} in the pool — ${percent(full)} of the way to ${usd(POOL_STEADY_STATE)}`);
     rings.pool.box.dataset.tip = '1';
     if (protocol.live) {
-      // Where the pool's money is to come from, as it stands today. Neither figure is in the pool
-      // yet - the ring beside them is what the pool contract holds - so nothing is paid out of them.
-      minis.dev.set(0);
+      // Where the pool's money comes from. The dev's figure is what has actually been paid into the
+      // pool contract; the fees are what Montra holds and are not in the pool until they are sent.
+      // ponytail: every top-up so far is the dev's, so "paid in" and "the dev's" are one number. The
+      // buckets are keyed by asset, not by payer - once Montra's fees are sent in as well, tell the
+      // two apart by the funder address on StockDrop's Funded events.
+      const { usdc, hype, toppedUsd } = protocol.pool;
+      minis.dev.set(toppedUsd);
+      $('[data-note="dev"]').textContent = toppedUsd > 0
+        ? `${usdc.toFixed(2)} USDC and ${hype.toFixed(3)} HYPE in the pool now`
+        : 'nothing topped up yet';
       feesInUsd = Boolean(market?.hypeUsd);
       minis.fees.set((fees?.earned ?? 0) * (feesInUsd ? market.hypeUsd : 1));
     } else {
@@ -577,7 +584,7 @@ export function createStats() {
       minis.fees.set(protocol.stockPool * POOL_SOURCES.fees);
     }
     minis.settles.set(POOL_STEADY_STATE);
-    minis.topped.set(protocol.live ? 0 : POOL_PER_WEEK);
+    minis.topped.set(protocol.live ? protocol.pool.toppedUsd : POOL_PER_WEEK);
     minis.owed.set(s.unclaimed);
     minis.daily.set(dropUsd());
     $('.st-poolbar__track i').style.width = `${(full * 100).toFixed(2)}%`;
@@ -595,7 +602,11 @@ export function createStats() {
     $('.st-note').textContent = `The office emits nothing. It holds no reward and cannot mint: `
       + `agents are paid out of this pool, and every $${TOKEN} spent on a desk is burned. `
       + (protocol.live
-        ? `It holds ${usd(protocol.stockPool)} today. The dev pool is empty for now, and the fees pool is what `
+        ? `It holds ${usd(protocol.stockPool)} today. `
+          + (protocol.pool.toppedUsd > 0
+            ? `The dev pool is what the dev has paid in: USDC, which every desk can be paid, and HYPE, which opens at level 2. `
+            : `The dev pool is empty for now. `)
+          + `The fees pool is what `
           + `$${TOKEN} has earned in creator fees on Montra, read from Montra's own contracts; it reaches the `
           + `pool when it is sent there. At the planned ${usd(POOL_PER_WEEK)} a week the pool would settle around `
           + `${usd(POOL_STEADY_STATE)}.`

@@ -220,7 +220,35 @@ const BUDGET = { [ETH]: 1_000_000n, [SPY]: 1_000_000n, [NVDA]: 1_000_000n };
   }
 }
 
+// --- what the app says a desk is paid --------------------------------------------
+// The page's figure has to follow the contract, not the drawing: on the deployed office a house
+// agent has no desk on chain and must show nothing however full the pool is.
+{
+  const { protocol, shareOf, dailyUsd, freshDesk, dropUsd } = await import('../src/mining.js');
+  const before = { ...protocol };
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  const seated = (level, gpu = 0) => ({ level, gpu, condition: 1, sinceClaim: 0 });
+
+  ok(near(shareOf(seated(1), 4000), 0.25), 'on the sample floor a share is no longer power over the roster');
+
+  Object.assign(protocol, { live: true, stockPool: 100, pool: { usdc: 40, hype: 1, hypeUsd: 60, toppedUsd: 100 }, seatedPower: 1000 });
+  const house = freshDesk(928, 0);
+  ok(shareOf(house, 16000) === 0 && dailyUsd(house, 16000) === 0, 'a house agent is shown being paid out of a funded pool');
+  ok(near(shareOf(seated(1), 16000), 0.4), 'the only desk, at level 1, should share the USDC bucket and nothing else');
+  ok(near(shareOf(seated(2), 16000), 1), 'the only desk, at level 2, should share both buckets');
+  ok(near(dailyUsd(seated(2), 16000), dropUsd()), 'the only level-2 desk is not shown the whole day\'s drop');
+  protocol.seatedPower = 2000;
+  ok(near(shareOf(seated(2), 16000), 0.5), 'two equal desks on chain should each have half');
+  // A desk the contract has not counted yet (seated a block ago) is never shown more than everything.
+  protocol.seatedPower = 0;
+  ok(near(shareOf(seated(2), 16000), 1), 'a desk ahead of the chain read is shown more than the whole pool');
+  // An empty pool leaves the power share standing rather than dividing by nothing.
+  Object.assign(protocol, { stockPool: 0, pool: { usdc: 0, hype: 0, hypeUsd: 0, toppedUsd: 0 }, seatedPower: 1000 });
+  ok(near(shareOf(seated(1), 16000), 1) && dailyUsd(seated(1), 16000) === 0, 'an empty pool broke the share');
+  Object.assign(protocol, before);
+}
+
 console.log(JSON.stringify({
-  checks: 'tier gate, replay, split, wear, conversion plan, claimable rows, watch key', problems,
+  checks: 'tier gate, replay, split, wear, conversion plan, claimable rows, watch key, app share', problems,
 }, null, 1));
 process.exit(problems.length ? 1 : 0);
