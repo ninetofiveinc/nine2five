@@ -53,7 +53,10 @@ const STOCKS = (process.env.STOCKS ?? [
 
 const officeAbi = parseAbi([
   'function epoch() view returns (uint256)',
-  'function floor(uint256 offset, uint256 limit) view returns ((address account, uint8 level, uint8 card, uint8 character, uint8 skin, bytes32 nickname, uint256 condition, uint256 power, uint256 pending, uint256 claimed)[])',
+  // Eight fields, exactly the contract's Agent struct. It listed two more that were removed with the
+  // office's own reward accounting, which decodes an empty floor without complaint and fails on the
+  // first real desk.
+  'function floor(uint256 offset, uint256 limit) view returns ((address account, uint8 level, uint8 card, uint8 character, uint8 skin, bytes32 nickname, uint256 condition, uint256 power)[])',
   'function cardPower(uint8 card) pure returns (uint256)',
 ]);
 const dropsAbi = parseAbi([
@@ -173,7 +176,7 @@ async function main() {
   const tier = {};
   for (const asset of STOCKS) {
     const [balance, committed, claimed, assetTier] = await Promise.all([
-      asset === ETH
+      asset === HYPE
         ? client.getBalance({ address: DROPS })
         : client.readContract({ address: asset, abi: erc20Abi, functionName: 'balanceOf', args: [DROPS] }),
       client.readContract({ address: DROPS, abi: dropsAbi, functionName: 'committed', args: [asset] }),
