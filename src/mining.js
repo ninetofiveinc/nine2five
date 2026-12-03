@@ -183,7 +183,7 @@ const LAST = ['Marlow', 'Vance', 'Okafor', 'Reyes', 'Halvorsen', 'Nakamura', 'Bi
 // stablecoin.
 const STOCKS = [
   { symbol: 'USDC', name: 'USD Coin', price: 1, stable: true },
-  { symbol: 'HYPE', name: 'Hyperliquid', price: 35 },
+  { symbol: 'HYPE', name: 'Hyperliquid', price: 60 },
 ];
 
 function rng(seed) {
@@ -412,6 +412,8 @@ export function hashrate(mp) {
 }
 
 export const money = (n) => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+/// "1 shift", "12 shifts": a desk in its first epoch has worked exactly one.
+export const shiftsText = (n) => `${money(n)} ${Math.round(n) === 1 ? 'shift' : 'shifts'}`;
 export const token = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const usd = (n) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 /// What a desk is owed right now, which at these amounts moves in the fourth decimal. Rounding it

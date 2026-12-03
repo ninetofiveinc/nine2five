@@ -5,7 +5,7 @@ import { configured } from './chain.js';
 import {
   profile, power, networkPower, pending, stocks, hashrate, upgradeCost, refurbishCost, profitAt, shareOf,
   spend, dropUsd, protocol, epochLog, epochSecondsIn, LEVEL_CAP, ratedPower, DESK_NAMES, TOKEN, EPOCH_SECONDS, CONDITION_FLOOR,
-  money, token, usd, usdFine, percent,
+  money, token, usd, usdFine, percent, shiftsText,
 } from './mining.js';
 
 // Once the office is deployed the note has to say what on screen comes from it. Seats, levels,
@@ -209,7 +209,7 @@ export function createUI({ onShare } = {}) {
 
     const book = stocks(p, share);
     parts.portfolio.textContent = usd(book.reduce((s, h) => s + h.value, 0));
-    parts.mined.textContent = `${p.shifts} shifts worked, one stock dropped per epoch`;
+    parts.mined.textContent = `${shiftsText(p.shifts)} worked, one stock dropped per epoch`;
     parts.holdings.innerHTML = book.map((h) => `
       <li>
         <span class="tick">${h.symbol}</span>

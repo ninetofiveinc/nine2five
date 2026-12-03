@@ -5,7 +5,7 @@ import { portrait } from './portrait.js';
 import { present, dismiss, isOpen } from './motion.js';
 import { sfx } from './sfx.js';
 import {
-  power, networkPower, profitAt, profitSeries, dropUsd, hashrate, percent, usd, DESK_NAMES, EPOCH_SECONDS, shareOf,
+  power, networkPower, profitAt, profitSeries, dropUsd, hashrate, percent, usd, DESK_NAMES, EPOCH_SECONDS, shareOf, shiftsText,
 } from './mining.js';
 
 const W = 1200, H = 675;   // 16:9, what X and Telegram show uncropped
@@ -93,7 +93,7 @@ async function paint(agent, f) {
   g.fillStyle = f.total >= 0 ? UP : '#d7263d'; g.font = `700 104px ${DISPLAY}`;
   g.fillText(fit(g, signed(f.total), 600), 58, 428);
   g.fillStyle = PAPER; g.font = `600 24px ${DISPLAY}`;
-  g.fillText(`${signed(f.week)} in the last 7 days · ${f.shifts} shifts worked`, 64, 470);
+  g.fillText(`${signed(f.week)} in the last 7 days · ${shiftsText(f.shifts)} worked`, 64, 470);
 
   // Thirty days of it, as a line.
   spark(g, f.series, 700, 132, 436, 290);

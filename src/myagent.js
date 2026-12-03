@@ -7,7 +7,7 @@ import {
   power, pending, networkPower, stocks, hashrate, upgradeCost, refurbishCost, profitAt, profitSeries, shareOf,
   spend, dropUsd, protocol, LEVEL_CAP, tierAssets, DESK_NAMES, TOKEN, EPOCH_SECONDS, FRAMES,
   POOL_PER_WEEK, CONDITION_FLOOR, SEATS, CARDS, card, ratedPower, refurbishPayback, HOLD_AMOUNT,
-  money, token, usd, usdFine, usdShort, compact, percent,
+  money, token, usd, usdFine, usdShort, compact, percent, shiftsText,
 } from './mining.js';
 import { buildCard } from './gpu.js';
 import { sfx } from './sfx.js';
@@ -404,7 +404,7 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
     parts.total.textContent = usd(profitAt(p, share, worked));
     const series = profitSeries(p, share, frame, elapsed);
     const base = series[0].usd;
-    parts.window.textContent = `${usd(series.at(-1).usd - base)} earned in the last ${frame === 'ALL' ? `${p.shifts} shifts` : frame.toLowerCase()}`;
+    parts.window.textContent = `${usd(series.at(-1).usd - base)} earned in the last ${frame === 'ALL' ? shiftsText(p.shifts) : frame.toLowerCase()}`;
     // Redrawing the plot ten times a second is wasted work and fights the pointer, so it lags behind.
     if (redrawChart || elapsed - chartAt > 1) {
       chartAt = elapsed;
