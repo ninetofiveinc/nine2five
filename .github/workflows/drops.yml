@@ -51,11 +51,16 @@ jobs:
         run: node tools/publish-drops.mjs --publish
 
       # The script is a no-op if this epoch was already drawn, so nothing changing is a normal day.
+      # So is neither file existing: until the first epoch is drawn the script writes nothing, and
+      # `git add` on a path that is not there fails the job - which it did, every run, on an empty
+      # floor. Only what exists is added.
       - name: Commit the ledger and the proofs
         run: |
           git config user.name  "nine2five-publisher"
           git config user.email "publisher@users.noreply.github.com"
-          git add tools/.drops/ledger.json public/drops.json
+          for f in tools/.drops/ledger.json public/drops.json; do
+            if [ -f "$f" ]; then git add "$f"; fi
+          done
           git diff --cached --quiet && echo "nothing new this run" && exit 0
           git commit -m "drops: epoch $(node -e "console.log(JSON.parse(require('fs').readFileSync('tools/.drops/ledger.json')).epoch)")"
           git push
