@@ -11,7 +11,7 @@ Read step 0 once. After that each step is one command.
 | 1 Fill in four values | **done** 3 Dec 2026 — owner, guardian and deployer were generated into `secrets/` |
 | 2 Deploy the contracts | **done** 3 Dec 2026 — see the addresses below |
 | 3 Record the addresses | **done** — `src/chain.js` |
-| 4 GitHub | needs `gh` installed and your account |
+| 4 GitHub | **pushed** 3 Dec 2026 to `everynth/nine2five` (private); `OFFICE`, `DROPS` and `ELYSIUM_RPC` are set and the job runs green on an empty floor. **`PUBLISHER_KEY` is still to add, by hand** (below), and the publisher still needs its 0.05 HYPE |
 | 5 Fund the pool | ready; nothing is in it yet |
 | 6 First epoch | after 4 and 5 |
 | 7 Deploy the site | **done**, re-run after step 3 |
