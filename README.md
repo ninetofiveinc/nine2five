@@ -85,7 +85,7 @@ that is the whole of a desk's share of each day's drop. Power is zero-sum: when 
 faster card, everyone's share returns to where it started.
 
 **The level decides what it arrives as.** It never changes the amount. Level 1 is paid in USDC.
-Level 2 adds HYPE. Levels 3 to 5 are reserved for assets that are not registered yet.
+Level 2 adds HYPE. Levels 3, 4 and 5 each add a tokenised stock: `wNVDAx`, `wQQQx` and `wSPYx`.
 
 ## How it works
 
@@ -161,16 +161,16 @@ Parameters, all fixed in the office and public on it:
 
 ## Status
 
-As of 3 December 2026.
+As of 4 December 2026.
 
 | | |
 | --- | --- |
 | **Contracts** | Deployed on mainnet |
 | **App** | Live. Seats, levels, cards, burns and the pool are read from the chain |
-| **Reward&nbsp;pool** | Empty. Nothing has been paid yet, and every earnings figure in the app reads zero until it is funded |
+| **Reward&nbsp;pool** | Funded on 4 December 2026 with 47.74 USDC and 0.765 HYPE, and a first small purchase of each stock. Nothing has been paid out yet: no desk is claimed and the daily job is not running |
 | **Daily&nbsp;job** | Installed on GitHub Actions and green on an empty floor. It still needs the publisher's key and gas |
 | **The&nbsp;floor** | Opens with fifteen house agents under wallets the office holds. They hold no `$925` and no desk on chain. Other holders' desks are counted but not yet drawn |
-| **Levels&nbsp;3&nbsp;to&nbsp;5** | Reserved. No asset is registered for them, so today those steps buy nothing |
+| **Levels&nbsp;3&nbsp;to&nbsp;5** | Pay wrapped xStocks since 4 December 2026: `wNVDAx`, `wQQQx`, `wSPYx`. Each bucket was opened with about $1.20 of stock, far less than the USDC and HYPE buckets hold |
 
 ## Repository
 
@@ -202,11 +202,11 @@ read mainnet. Each prints a JSON summary ending in `"problems": []`.
 ```powershell
 npm run check          # 11 checks, app and economics
 npm run check:landing
-npm run contracts      # forge test, 46 tests
+npm run contracts      # forge test, 47 tests
 npm run build          # docs, vite, then arrange-dist
 ```
 
-The two fork tests are skipped unless forge is pointed at Elysium:
+The three fork tests are skipped unless forge is pointed at Elysium:
 
 ```powershell
 cd contracts
@@ -227,6 +227,7 @@ script here is node and viem.
 | Build or change the code | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) |
 | Deploy, fund and run the first epoch | [`LAUNCH.md`](LAUNCH.md) |
 | Run it day to day | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) |
+| Buy, register or top up a tokenised stock | [`docs/STOCKS.md`](docs/STOCKS.md) |
 | Know why Elysium, and what is still open | [`docs/MIGRATION-elysium.md`](docs/MIGRATION-elysium.md) |
 | Argue with the reward numbers | [`contracts/NOTES-reward-math.md`](contracts/NOTES-reward-math.md) |
 | Argue with the desk ladder | [`contracts/NOTES-desk-tiers.md`](contracts/NOTES-desk-tiers.md) |
@@ -238,7 +239,11 @@ script here is node and viem.
   whatever the creator fee on Montra has earned.
 - The publisher is one key computing off chain. The cap, the veto and the public tree bound what a
   bad run can do. They do not make the run trustless.
-- Levels 3 to 5 have nothing behind them yet. See `docs/MIGRATION-elysium.md` §3.1.
+- The stock buckets are thin. A desk draws one asset an epoch from those its level opens, and the
+  draw does not weigh the buckets, so until the stock buckets are topped up an epoch that lands on a
+  stock pays far less than one that lands on USDC or HYPE. See `docs/STOCKS.md`.
+- xStocks are issued by Backed, which states they are not offered to US persons or in restricted
+  jurisdictions. The pool pays any address; who may hold one is not something this code decides.
 - The creator fee is read from Montra's contracts, which Montra does not document. If Montra
   redeploys, the statistics panel says it cannot read them.
 - A desk whose owner falls under the hold can be taken by anyone. The app refuses a fee that would

@@ -1,11 +1,19 @@
 # Paying desks in tokenised stock
 
-**Status, 4 December 2026: ready to switch on. Nothing is registered, bought or funded yet.**
+**Status, 4 December 2026: live. All three stocks are registered, and each bucket was opened with a
+first purchase of 0.02 HYPE — about $1.20 of stock, far less than the USDC and HYPE buckets hold.
+Topping them up is the next step; see "How much to buy".**
 
-Levels 3, 4 and 5 were built to pay an asset each and have paid nothing since launch. This is the
-work that fills them, with wrapped xStocks. No contract changes and no redeploy: the owner registers
-each stock on the reward pool, the pool is funded with it, and the page and the daily draw both pick
-it up from the contract.
+| Stock | Registered | In the pool |
+| --- | --- | --- |
+| `wNVDAx`, tier 3 | [`0x6065…e94a`](https://elysium.kinetiq.xyz/explorer/tx/0x6065d074f4f37db1b79b50c95cc66df157f6d121d3db4950fb788756875ee94a) | 0.008451949508814497 |
+| `wQQQx`, tier 4 | [`0xb7e7…ceda`](https://elysium.kinetiq.xyz/explorer/tx/0xb7e7f1dc308b1c21a1a723489d6b30d89425aeb4c3c399828d7cb78ce860ceda) | 0.001853212000706247 |
+| `wSPYx`, tier 5 | [`0x1467…94e4`](https://elysium.kinetiq.xyz/explorer/tx/0x1467aac52c59879494f9f736e8588dce703faf0a002d178cf488cee15f0194e4) | 0.001667385685533593 |
+
+Levels 3, 4 and 5 were built to pay an asset each and paid nothing at launch. This is the work that
+filled them, with wrapped xStocks. No contract changed and nothing was redeployed: the owner
+registered each stock on the reward pool, the pool was funded with it, and the page and the daily
+draw both read it from the contract.
 
 ## The three stocks
 
@@ -46,6 +54,7 @@ same address on two other networks.
 
 ## Switching it on
 
+This was done on 4 December 2026 and is kept as the record, and as the recipe for the next asset.
 Every command is a dry run until `--send` is added.
 
 1. **Gas for the owner.** `setAsset` is the owner's alone and the owner wallet was generated empty.
@@ -79,6 +88,13 @@ Steps 2 and 3 can go in either order. A registered stock with an empty bucket pa
 stock that is not registered cannot be funded at all, because `fund` refuses an unlisted asset.
 
 ## How much to buy
+
+**Enough that a stock bucket is about the size of the USDC and HYPE ones.** A desk draws one asset
+an epoch from those its level opens, and the draw does not weigh the buckets. So a level-3 desk
+lands on `wNVDAx` one epoch in three, and is paid 4% of that bucket when it does. With the bucket at
+$1.20 beside two buckets near $48, that epoch pays a fortieth of the others, and upgrading from
+level 2 to level 3 lowers what the desk earns on average. Nobody is seated yet, so nobody has been
+short-paid; the buckets need topping up before somebody is.
 
 Each bucket releases 4% of itself a day, and only to desks whose level opens it. Stock bought today
 waits for a level-3 desk: with nobody seated it pays nobody, and it is not coming back out in a

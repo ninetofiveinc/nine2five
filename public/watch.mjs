@@ -38,9 +38,9 @@ const CARDS = [
 ];
 const DESKS = ['Hot desk', 'Single screen', 'Dual screen', 'Trading desk', 'Corner office'];
 // Laddered by funding source: tier 1 is the dev's weekly USDC, tier 2 the Montra creator fee, which
-// arrives as HYPE. Tiers 3 to 5 are held for sources that do not exist yet and pay nothing today -
-// see docs/MIGRATION-elysium.md.
-const TIERS = [['USDC'], ['HYPE'], ['-'], ['-'], ['new listings first']];
+// arrives as HYPE. Tiers 3 to 5 each pay a wrapped xStock, registered on 4 December 2026 - see
+// docs/STOCKS.md. The contract is what decides this; the list below is only the labels.
+const TIERS = [['USDC'], ['HYPE'], ['wNVDAx'], ['wQQQx'], ['wSPYx']];
 
 // --- the key -----------------------------------------------------------------
 

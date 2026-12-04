@@ -269,16 +269,20 @@ const BUDGET = { [ETH]: 1_000_000n, [SPY]: 1_000_000n, [NVDA]: 1_000_000n };
   ok(new Set(all).size === all.length && ASSETS.every((a) => /^0x[0-9a-fA-F]{40}$/.test(a.address)), 'the catalogue repeats an address or holds a malformed one');
   ok(assetBy('wnvdax') === assetBy(ASSETS[2].address.toUpperCase().replace('0X', '0x')) && assetBy('nope') === undefined, 'assetBy does not find by ticker and address alike');
 
-  // Before the chain has been read the ladder is the catalogue's own flags: two assets, and one
-  // placeholder line for each tier that pays nothing yet.
+  // Before the chain has been read the ladder is the catalogue's own flags, which since the stocks
+  // were registered (4 December 2026) list one asset at every tier.
   Object.assign(protocol, { live: false, listed: null, pool: { buckets: [], toppedUsd: 0 } });
   ok(sig2(tierAssets(2)) === 'USDC|HYPE', `a level-2 desk is paid ${tierAssets(2)}`);
-  // The three tiers above them name the stock that is waiting, marked soon - and a soon stock is
+  ok(sig2(tierAssets(5)) === 'USDC|HYPE|wNVDAx|wQQQx|wSPYx', `the ladder reads ${tierAssets(5)}`);
+  ok(sig2(stocks({ seed: 3, level: 1, shifts: 4, gpu: 0, condition: 1 }, 0.1).map((h) => h.symbol)) === 'USDC', 'a level-1 desk holds an asset its level does not open');
+
+  // A catalogue asset the contract does not list is named and marked soon - and a soon stock is
   // not an asset the desk is paid: it must never count as one.
-  ok(sig2(tierAssets(5)) === 'USDC|HYPE|wNVDAx (soon)|wQQQx (soon)|wSPYx (soon)', `the ladder reads ${tierAssets(5)}`);
+  protocol.listed = { USDC: 1, HYPE: 2 };
+  ok(sig2(tierAssets(5)) === 'USDC|HYPE|wNVDAx (soon)|wQQQx (soon)|wSPYx (soon)', `with the stocks unlisted the ladder reads ${tierAssets(5)}`);
   ok(tierAssets(5).filter(isAsset).length === 2, 'a stock that is only waiting counts as paid');
   ok(sig2(levelSlots(5).map((s) => s.state)) === 'live|live|soon|soon|soon', 'the waiting tiers are not marked soon');
-  ok(sig2(stocks({ seed: 3, level: 1, shifts: 4, gpu: 0, condition: 1 }, 0.1).map((h) => h.symbol)) === 'USDC', 'a level-1 desk holds an asset its level does not open');
+  ok(stocks({ seed: 3, level: 5, shifts: 4, gpu: 0, condition: 1 }, 0.1).length === 2, 'a desk holds a stock the contract does not list');
 
   // Once the contract lists the stocks, the same functions show them with no new build - and at
   // the tier the contract gives, not the one the catalogue guessed.

@@ -40,11 +40,11 @@ export const DESK_NAMES = ['Hot desk', 'Single screen', 'Dual screen', 'Trading 
 // and on the sample floor, it is the catalogue's own `listed` flags. So the three xStocks waiting
 // at tiers 3 to 5 appear here the moment the owner registers them, without a new build.
 //
-// ponytail: until the xStocks are registered, three of the four upgrade steps still buy nothing.
-// Those tiers name the stock that is waiting and mark it "soon" rather than passing it off as paid.
-// A tier with nothing waiting either falls back to placeholder copy - numbered rather than one
-// phrase repeated, because the panel prints the whole cumulative list and three identical strings
-// would read as a stutter instead of three separate empty slots.
+// A catalogue asset the contract does not list is named and marked "soon" rather than passed off
+// as paid, which is how the three xStocks read until the owner registered them on 4 December 2026.
+// A tier with nothing listed and nothing waiting falls back to placeholder copy - numbered rather
+// than one phrase repeated, because the panel prints the whole cumulative list and three identical
+// strings would read as a stutter instead of three separate empty slots.
 const EMPTY_TIER = ['', '', '3rd source (unlisted)', '4th source (unlisted)', 'new listings first'];
 const tierOfAsset = (a) => (protocol.listed ? protocol.listed[a.symbol] : a.listed ? a.tier : undefined);
 /// The assets live at this tier, as catalogue entries.

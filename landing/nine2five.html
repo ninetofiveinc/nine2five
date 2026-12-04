@@ -954,7 +954,7 @@
 
     <div class="features rv" style="--d:.3s">
       <div>Desk mining</div>
-      <div>Paid in USDC &amp; HYPE</div>
+      <div>Paid in USDC, HYPE &amp; stock</div>
       <div>No deposits</div>
       <div class="is-dim">And much more</div>
     </div>
@@ -1005,7 +1005,7 @@
           <span class="steps__n mono">03</span>
           <span class="loopicon" id="icoCollect" aria-hidden="true"></span>
           <b>Collect the shift</b>
-          <p>Every epoch pays a share of the pool &mdash; USDC at any desk, HYPE once you upgrade, never $925. Nothing expires, so claim on the hour or once a month.</p>
+          <p>Every epoch pays a share of the pool &mdash; USDC at any desk, HYPE and stock as you upgrade, never $925. Nothing expires, so claim on the hour or once a month.</p>
         </li>
       </ol>
     </div>
@@ -1122,7 +1122,7 @@
       <header class="sheet__head rv" style="--d:.1s">
         <p class="mono kicker">The pool</p>
         <h2>Paid In Assets The Office Never Made</h2>
-        <p class="sheet__lead">A shift does not pay $925. It pays USDC, and HYPE once the desk is upgraded, out of a
+        <p class="sheet__lead">A shift does not pay $925. It pays USDC, then HYPE and tokenised stock as the desk is upgraded, out of a
           pool that is funded by hand and drains at a fixed rate &mdash; which is why it settles at a level instead of
           running dry.</p>
       </header>
@@ -1190,8 +1190,7 @@
                 weekly top-up. Level 2 is also paid in <strong>HYPE</strong> &mdash; the gas token, and what the creator fee
                 arrives as. So a hot desk earns dollars and a single screen also earns something that can move. Two desks
                 on the same card earn the identical amount at level 1 and at level 5 &mdash; only what it arrives as
-                changes. Levels 3 to 5 are held for tokenised stock &mdash; NVIDIA, Nasdaq-100 and S&amp;P 500 &mdash; which
-                is coming soon and pays nothing today.</p>
+                changes. Levels 3, 4 and 5 each add a tokenised stock: NVIDIA, Nasdaq-100 and S&amp;P 500.</p>
             </div></div>
           </div>
         </div>
@@ -1236,8 +1235,8 @@
           </dl>
         </article>
 
-        <article class="asset asset--soon rv" style="--d:.29s">
-          <div class="asset__top"><b>Levels 3 to 5</b><span class="tag tag--soon">Soon</span></div>
+        <article class="asset rv" style="--d:.29s">
+          <div class="asset__top"><b>Levels 3 to 5</b><span class="tag tag--live">Live</span></div>
           <h3>Tokenised stock</h3>
           <p>Shares, on chain. Wrapped xStocks are tokens issued against a real share, and can be held, sent or sold
             like any other token. One arrives with each of the top three levels.</p>
@@ -1256,9 +1255,9 @@
       <div class="rungs rv" style="--d:.3s">
         <div><b>L1</b><strong>Hot desk</strong><p class="pays"><span>USDC</span></p><small>with the seat</small></div>
         <div><b>L2</b><strong>Single screen</strong><p class="pays"><span>USDC</span><span>HYPE</span></p><small>120 $925</small></div>
-        <div><b>L3</b><strong>Dual screen</strong><p class="pays"><span>USDC</span><span>HYPE</span><span class="is-soon">wNVDAx <i>soon</i></span></p><small>120 $925</small></div>
-        <div><b>L4</b><strong>Trading desk</strong><p class="pays"><span>USDC</span><span>HYPE</span><span class="is-soon">wNVDAx <i>soon</i></span><span class="is-soon">wQQQx <i>soon</i></span></p><small>120 $925</small></div>
-        <div><b>L5</b><strong>Corner office</strong><p class="pays"><span>USDC</span><span>HYPE</span><span class="is-soon">wNVDAx <i>soon</i></span><span class="is-soon">wQQQx <i>soon</i></span><span class="is-soon">wSPYx <i>soon</i></span></p><small>120 $925</small></div>
+        <div><b>L3</b><strong>Dual screen</strong><p class="pays"><span>USDC</span><span>HYPE</span><span>wNVDAx</span></p><small>120 $925</small></div>
+        <div><b>L4</b><strong>Trading desk</strong><p class="pays"><span>USDC</span><span>HYPE</span><span>wNVDAx</span><span>wQQQx</span></p><small>120 $925</small></div>
+        <div><b>L5</b><strong>Corner office</strong><p class="pays"><span>USDC</span><span>HYPE</span><span>wNVDAx</span><span>wQQQx</span><span>wSPYx</span></p><small>120 $925</small></div>
       </div>
 
       <div class="pool__row">
@@ -1281,8 +1280,8 @@
           <dl>
             <div><dt>USDC</dt><dd>live &mdash; in the pool, open to every desk</dd></div>
             <div><dt>HYPE</dt><dd>live &mdash; in the pool, open from level 2</dd></div>
-            <div><dt>wNVDAx, wQQQx, wSPYx</dt><dd>soon &mdash; tested against the pool, not yet registered</dd></div>
-            <div><dt>Until they are</dt><dd>levels 3 to 5 are paid what level 2 is paid</dd></div>
+            <div><dt>wNVDAx, wQQQx, wSPYx</dt><dd>live &mdash; in the pool, open from levels 3, 4 and 5</dd></div>
+            <div><dt>The stock buckets</dt><dd>new, and still small beside USDC and HYPE</dd></div>
             <div><dt>$925</dt><dd>never &mdash; a desk is not paid in its own token</dd></div>
           </dl>
           <p class="ledger__foot">What the pool holds today, asset by asset, is under Statistics in the app, read
@@ -1291,8 +1290,9 @@
       </div>
 
       <p class="assets__foot rv" style="--d:.45s">xStocks are issued by Backed and are not offered to US persons or in
-        restricted jurisdictions; see <a href="https://xstocks.fi/" target="_blank" rel="noopener">xstocks.fi</a>. Stock
-        rewards are not live. Nothing here is a promised return: a desk is paid its share of what the pool holds, and
+        restricted jurisdictions; see <a href="https://xstocks.fi/" target="_blank" rel="noopener">xstocks.fi</a>. A desk
+        draws one asset an epoch, so what a level is worth depends on how much its bucket holds. Nothing here is a
+        promised return: a desk is paid its share of what the pool holds, and
         the pool holds what has been put into it.</p>
     </div>
   </section>
@@ -1366,8 +1366,9 @@
             <span class="acc__n">03</span><span>What does a desk pay, and in what?</span><i class="acc__i" aria-hidden="true"></i>
           </button>
           <div class="acc__a" id="faq-3" inert><div>
-            <p>Every 24-hour epoch pays a share of the reward pool. USDC at any desk, and HYPE as well once the desk
-              reaches level 2. Never $925. Nothing expires, so you can claim on the hour or once a month.</p>
+            <p>Every 24-hour epoch pays a share of the reward pool. USDC at any desk, HYPE as well once the desk
+              reaches level 2, and a tokenised stock at each of levels 3, 4 and 5. Never $925. Nothing expires, so
+              you can claim on the hour or once a month.</p>
           </div></div>
         </div>
         <div class="acc">

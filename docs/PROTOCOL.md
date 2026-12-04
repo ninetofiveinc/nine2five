@@ -1,8 +1,8 @@
 # Nine2Five — how it works
 
 An office on Elysium. Hold $925, take one of 200 desks, and your agent works the shift
-whether or not you are watching. It is paid in real assets — USDC and HYPE — out of a
-pool that is topped up by hand.
+whether or not you are watching. It is paid in real assets — USDC, HYPE and, from level 3,
+tokenised stock — out of a pool that is topped up by hand.
 
 The protocol mints nothing. Every $925 that passes through it is destroyed.
 
@@ -66,13 +66,12 @@ the tier mechanism — which gates by asset — can express it without a single 
 | --- | --- | --- | --- | --- |
 | 1 | Hot desk | USDC | the dev's weekly top-up | 1 asset |
 | 2 | Single screen | **HYPE** | the creator fee on Montra | 2 |
-| 3 | Dual screen | one slot, unlisted | a source that does not exist yet | 2 at launch |
-| 4 | Trading desk | one slot, unlisted | — | 2 at launch |
-| 5 | Corner office | new listings, first | — | 2 at launch |
+| 3 | Dual screen | **wNVDAx**, NVIDIA | the dev, bought with HYPE | 3 |
+| 4 | Trading desk | **wQQQx**, Nasdaq-100 | the dev, bought with HYPE | 4 |
+| 5 | Corner office | **wSPYx**, S&P 500 | the dev, bought with HYPE | 5 |
 
 Each tier is cumulative, and every level above the first holds exactly one slot. An upgrade costs a
-flat 120 $925 and buys breadth rather than power, so a level that unlocks nothing is a purchase with
-no product.
+flat 120 $925 and buys breadth rather than power: one more asset the desk can be paid in.
 
 **What level 2 actually buys is the difference between being paid dollars and being paid an asset
 that can move.** A hot desk earns USDC. A single screen also earns HYPE — the gas token, and the
@@ -80,11 +79,17 @@ thing the creator fee arrives as. That is a real product without needing an equi
 
 <!-- fig: ui-desk -->
 
-**Levels 3 to 5 are still empty, and that is three of the four upgrade steps buying nothing.** Those
-slots were written for tokenised equities. Equities are reachable — xStocks are wrapped as ERC-20 on
-HyperEVM and Elysium's ERC-20 gateway accepts standard HyperEVM ERC-20s permissionlessly — but none
-is registered yet, so they fill through `setAsset` later with no redeploy. See
-`docs/MIGRATION-elysium.md` section 3.1.
+**Levels 3 to 5 pay tokenised stock.** Three wrapped xStocks were registered on the pool on
+4 December 2026 — `wNVDAx` at level 3, `wQQQx` at level 4, `wSPYx` at level 5 — through `setAsset`,
+with no redeploy. They are the wrapped form on purpose: a plain xStock's balance moves when a
+dividend lands, and a pool that counts what it owes in fixed amounts cannot hold that. Addresses,
+how each was verified, and how the buckets are bought and funded are in `docs/STOCKS.md`.
+
+**A level is only worth what its bucket holds.** A desk draws one asset an epoch from the ones its
+level opens, and is paid 4% of that asset's bucket, shared with the other desks that drew it. The
+draw does not weigh the buckets, so a stock bucket much thinner than the USDC and HYPE ones makes an
+epoch that lands on it a lean one. The stock buckets were opened with a small first purchase; what
+each holds is on the Statistics sheet in the app, read from the contract.
 
 **One honesty note.** The source-per-tier story is narrative, not mechanism. `StockDrop`'s buckets
 are keyed by asset, not by who funded them, so USDC from the creator fee and USDC from the dev land

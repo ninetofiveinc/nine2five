@@ -71,7 +71,7 @@ function twoLevers() {
 
   // A tier holding a real ticker gets a chip; a reserved one shows a dash and says so instead.
   // Kept to about fifteen characters: the column runs to the edge of the viewBox.
-  const NOTES = ['dev top-up', 'creator fee', 'no source yet', 'no source yet', 'new listings'];
+  const NOTES = ['dev top-up', 'creator fee', 'NVIDIA xStock', 'Nasdaq xStock', 'S&amp;P 500 xStock'];
   const chip = (i) => {
     // The figure has one slot a level, so a tier that pays two assets shows the first.
     const label = tierPays(i + 1)[0];
@@ -361,8 +361,8 @@ export const FIGURES = {
   },
   'ui-desk': {
     img: '/figures/ui-desk.png',
-    alt: 'The desk panel at level 4, listing USDC, HYPE and two unlisted sources.',
-    caption: 'A level-4 desk. Two of its four slots are real assets; the other two are reserved for sources that do not exist yet.',
+    alt: 'The desk panel at level 4, listing USDC, HYPE, wNVDAx and wQQQx.',
+    caption: 'A level-4 desk. Every level it has reached added one asset to what it can be paid in; the next adds the S&P 500.',
   },
   'ui-holdings': {
     img: '/figures/ui-holdings.png',
