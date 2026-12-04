@@ -514,6 +514,53 @@
   .levers > div > b { display: block; margin-bottom: 10px; font: 500 10px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--ember); }
   .levers strong { font-weight: 500; color: var(--ink); }
 
+  /* --- 6b: what a desk is paid in ------------------------------------------ */
+  /* The pool's own tone, so the two read as one room: that section is where the money sits, this
+     one is what it is. */
+  #assets { --paper-lit: #f2ebdd; --paper: #ece4d6; --paper-deep: #e0d5c0; }
+  .assets { display: grid; gap: clamp(14px, 1.6vw, 22px); align-items: stretch; }
+  @media (min-width: 900px) { .assets { grid-template-columns: repeat(3, 1fr); } }
+  .asset { display: flex; flex-direction: column; padding: 20px 22px 8px; border: 1px solid var(--line); background: var(--paper-lit); }
+  .asset__top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+  .asset__top b { font: 500 10px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--dim); }
+  .asset h3 { margin: 0 0 8px; font-size: clamp(24px, 2.1vw, 32px); font-weight: 400; letter-spacing: -.02em; }
+  .asset > p { margin: 0 0 18px; font-size: 13.5px; line-height: 1.62; color: rgba(20, 20, 20, .72); }
+  /* auto, so the three ledgers line up along the foot whatever the paragraphs above them run to. */
+  .asset dl { margin: auto 0 0; border-top: 1px solid var(--line); }
+  .asset dl > div { padding: 9px 0 10px; border-bottom: 1px solid var(--line); }
+  .asset dl > div:last-child { border-bottom: 0; }
+  .asset dt { font: 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .asset dd { margin: 3px 0 0; font-size: 14px; }
+  /* Not yet paid: drawn as an outline of a card rather than a card. */
+  .asset--soon { background: none; border: 1px dashed rgba(224, 83, 31, .42); }
+  .stocks { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 7px; }
+  .stocks li { display: grid; grid-template-columns: 62px 1fr auto; align-items: baseline; gap: 10px; font-size: 13.5px; }
+  .stocks code { font: 500 12px var(--mono); }
+  .stocks span { font: 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+
+  /* The green is worn only by what is live (see --signal). What is not live yet wears the ember,
+     dashed, here and on every chip below. */
+  .tag { flex: none; padding: 3px 9px 2px; border-radius: 99px; font: 500 9.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+  .tag--live { color: #17804e; background: rgba(47, 189, 119, .14); }
+  .tag--live::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--signal); vertical-align: 1px; }
+  .tag--soon { padding: 2px 9px 1px; color: var(--ember); border: 1px dashed rgba(224, 83, 31, .6); }
+
+  /* The ladder: one row a level, each carrying everything below it and one more. */
+  .rungs { margin: clamp(30px, 4vh, 52px) 0 0; border-top: 1px solid var(--line); }
+  .rungs > div { display: grid; grid-template-columns: 40px minmax(120px, .9fr) minmax(0, 2.6fr) auto; gap: 16px; align-items: center; padding: 12px 0 13px; border-bottom: 1px solid var(--line); }
+  .rungs b { font: 500 11px var(--mono); letter-spacing: .06em; color: var(--ember); }
+  .rungs strong { font-size: 15.5px; font-weight: 400; letter-spacing: -.01em; }
+  .rungs small { font: 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); text-align: right; }
+  .pays { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pays span { padding: 4px 9px 3px; border-radius: 6px; font: 500 11px var(--mono); letter-spacing: .03em; background: rgba(20, 20, 20, .06); }
+  .pays .is-soon { padding: 3px 8px 2px; background: none; color: var(--ember); border: 1px dashed rgba(224, 83, 31, .55); }
+  .pays .is-soon i { margin-left: 6px; font-style: normal; font-size: 8.5px; letter-spacing: .1em; text-transform: uppercase; opacity: .8; }
+  /* These ledgers hold sentences, not figures. Tabular figures also widen this face's commas and
+     colons to a digit's width, which opens a gap before each one in running text. */
+  #assets .ledger dd { font-variant-numeric: normal; }
+  .assets__foot { margin: 22px 0 0; max-width: 78ch; font-size: 12.5px; line-height: 1.62; color: var(--dim); }
+  .assets__foot a { color: var(--ink); border-bottom: 1px solid var(--faint); }
+
   /* --- 7: the cast --------------------------------------------------------- */
   /* One dark band in an otherwise paper page, so the colour on the cards is the loudest thing on
      the screen. Redefining the two tokens flips the whole section, guides and borders included. */
@@ -783,6 +830,10 @@
     .foot__bar { margin-left: var(--g); margin-right: var(--g); }
     .facts { grid-template-columns: repeat(2, 1fr); }
     .facts > div { padding: 14px 14px 16px; }
+    /* A rung's four columns do not fit a phone: level and desk share the first line with the cost,
+       and what it pays takes a line of its own underneath. */
+    .rungs > div { grid-template-columns: 34px 1fr auto; gap: 8px 12px; }
+    .rungs .pays { grid-column: 1 / -1; grid-row: 2; }
     .acc__a p { padding-left: 0; }
     /* The loop figure's labels hang off its edges by design on a wide screen; on a narrow one that
        is exactly what pushed the page wider than the phone. */
@@ -1139,13 +1190,110 @@
                 weekly top-up. Level 2 is also paid in <strong>HYPE</strong> &mdash; the gas token, and what the creator fee
                 arrives as. So a hot desk earns dollars and a single screen also earns something that can move. Two desks
                 on the same card earn the identical amount at level 1 and at level 5 &mdash; only what it arrives as
-                changes. Levels 3 to 5 are held for revenue sources that do not exist yet and pay nothing today.</p>
+                changes. Levels 3 to 5 are held for tokenised stock &mdash; NVIDIA, Nasdaq-100 and S&amp;P 500 &mdash; which
+                is coming soon and pays nothing today.</p>
             </div></div>
           </div>
         </div>
       </div>
 
       <p class="formula rv" style="--d:.5s">share = cardPower &times; condition &divide; &Sigma; cardPower of the floor</p>
+    </div>
+  </section>
+
+  <section id="assets" class="sheet sheetbg">
+    <div class="sheet__in">
+      <header class="sheet__head rv" style="--d:.1s">
+        <p class="mono kicker">The rewards</p>
+        <h2>Dollars First, Then HYPE, Then Stock</h2>
+        <p class="sheet__lead">A desk is paid in the asset itself, sent from the pool to your own wallet when you
+          claim. Which assets depends on the desk&rsquo;s level: every level keeps what the one below it is paid, and
+          adds one more.</p>
+      </header>
+
+      <div class="assets">
+        <article class="asset rv" style="--d:.15s">
+          <div class="asset__top"><b>Level 1 &middot; every desk</b><span class="tag tag--live">Live</span></div>
+          <h3>USDC</h3>
+          <p>Dollars. The steady part of a shift: a stablecoin that is worth the same on the day it is earned and on
+            the day it is claimed.</p>
+          <dl>
+            <div><dt>Comes from</dt><dd>the dev&rsquo;s top-up</dd></div>
+            <div><dt>Paid to</dt><dd>every desk on the floor</dd></div>
+            <div><dt>Costs</dt><dd>nothing beyond the seat</dd></div>
+          </dl>
+        </article>
+
+        <article class="asset rv" style="--d:.22s">
+          <div class="asset__top"><b>Level 2 and up</b><span class="tag tag--live">Live</span></div>
+          <h3>HYPE</h3>
+          <p>The coin Elysium runs on. It is also what $925 earns in creator fees every time it is traded, so this is
+            the part of a shift that follows the token&rsquo;s own volume.</p>
+          <dl>
+            <div><dt>Comes from</dt><dd>the creator fee on Montra, and the dev</dd></div>
+            <div><dt>Paid to</dt><dd>desks at level 2 and above</dd></div>
+            <div><dt>Costs</dt><dd>one upgrade, 120 $925, burned</dd></div>
+          </dl>
+        </article>
+
+        <article class="asset asset--soon rv" style="--d:.29s">
+          <div class="asset__top"><b>Levels 3 to 5</b><span class="tag tag--soon">Soon</span></div>
+          <h3>Tokenised stock</h3>
+          <p>Shares, on chain. Wrapped xStocks are tokens issued against a real share, and can be held, sent or sold
+            like any other token. One arrives with each of the top three levels.</p>
+          <ul class="stocks">
+            <li><code>wNVDAx</code>NVIDIA<span>Level 3</span></li>
+            <li><code>wQQQx</code>Nasdaq-100<span>Level 4</span></li>
+            <li><code>wSPYx</code>S&amp;P 500<span>Level 5</span></li>
+          </ul>
+          <dl>
+            <div><dt>Paid to</dt><dd>desks at that stock&rsquo;s level and above</dd></div>
+            <div><dt>Costs</dt><dd>one upgrade a level, 120 $925 each, burned</dd></div>
+          </dl>
+        </article>
+      </div>
+
+      <div class="rungs rv" style="--d:.3s">
+        <div><b>L1</b><strong>Hot desk</strong><p class="pays"><span>USDC</span></p><small>with the seat</small></div>
+        <div><b>L2</b><strong>Single screen</strong><p class="pays"><span>USDC</span><span>HYPE</span></p><small>120 $925</small></div>
+        <div><b>L3</b><strong>Dual screen</strong><p class="pays"><span>USDC</span><span>HYPE</span><span class="is-soon">wNVDAx <i>soon</i></span></p><small>120 $925</small></div>
+        <div><b>L4</b><strong>Trading desk</strong><p class="pays"><span>USDC</span><span>HYPE</span><span class="is-soon">wNVDAx <i>soon</i></span><span class="is-soon">wQQQx <i>soon</i></span></p><small>120 $925</small></div>
+        <div><b>L5</b><strong>Corner office</strong><p class="pays"><span>USDC</span><span>HYPE</span><span class="is-soon">wNVDAx <i>soon</i></span><span class="is-soon">wQQQx <i>soon</i></span><span class="is-soon">wSPYx <i>soon</i></span></p><small>120 $925</small></div>
+      </div>
+
+      <div class="pool__row">
+        <aside class="ledger rv" style="--d:.35s">
+          <p class="mono kicker">How a payout reaches you</p>
+          <dl>
+            <div><dt>One epoch</dt><dd>one day</dd></div>
+            <div><dt>Released each epoch</dt><dd>4% of each asset&rsquo;s balance in the pool</dd></div>
+            <div><dt>What a desk draws</dt><dd>one asset an epoch, from those its level opens</dd></div>
+            <div><dt>How much of it</dt><dd>its share of the floor: card power &times; condition</dd></div>
+            <div><dt>Claiming</dt><dd>whenever you like; nothing expires</dd></div>
+            <div><dt>Where it lands</dt><dd>your own wallet, as the asset itself</dd></div>
+          </dl>
+          <p class="ledger__foot">A level never changes how much a desk earns. It changes what the earnings can
+            arrive as, so a corner office on a slow card is paid less than a hot desk on a fast one.</p>
+        </aside>
+
+        <aside class="ledger rv" style="--d:.4s">
+          <p class="mono kicker">Where each one stands</p>
+          <dl>
+            <div><dt>USDC</dt><dd>live &mdash; in the pool, open to every desk</dd></div>
+            <div><dt>HYPE</dt><dd>live &mdash; in the pool, open from level 2</dd></div>
+            <div><dt>wNVDAx, wQQQx, wSPYx</dt><dd>soon &mdash; tested against the pool, not yet registered</dd></div>
+            <div><dt>Until they are</dt><dd>levels 3 to 5 are paid what level 2 is paid</dd></div>
+            <div><dt>$925</dt><dd>never &mdash; a desk is not paid in its own token</dd></div>
+          </dl>
+          <p class="ledger__foot">What the pool holds today, asset by asset, is under Statistics in the app, read
+            from the contract.</p>
+        </aside>
+      </div>
+
+      <p class="assets__foot rv" style="--d:.45s">xStocks are issued by Backed and are not offered to US persons or in
+        restricted jurisdictions; see <a href="https://xstocks.fi/" target="_blank" rel="noopener">xstocks.fi</a>. Stock
+        rewards are not live. Nothing here is a promised return: a desk is paid its share of what the pool holds, and
+        the pool holds what has been put into it.</p>
     </div>
   </section>
 
@@ -1287,6 +1435,7 @@
           <li><a href="#product">Desks</a></li>
           <li><a href="#loop">Economics</a></li>
           <li><a href="#pool">The reward pool</a></li>
+          <li><a href="#assets">USDC, HYPE and stock</a></li>
           <li><a href="#floor">The floor plan</a></li>
           <li><a href="#cast">The cast</a></li>
           <li><a href="#faq">Questions</a></li>
