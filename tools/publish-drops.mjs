@@ -11,13 +11,15 @@
 //   node tools/publish-drops.mjs                 # dry run, writes the tree and the proofs
 //   PUBLISHER_KEY=0x.. node tools/publish-drops.mjs --publish
 //
-// env: OFFICE, DROPS, ELYSIUM_RPC (optional), STOCKS (optional, comma separated), PUBLISHER_KEY
+// env: OFFICE, DROPS, PUBLISHER_KEY; optional ELYSIUM_RPC, and STOCKS (comma separated) to narrow
+// the draw to fewer assets than the catalogue in src/assets.js
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createPublicClient, createWalletClient, defineChain, encodePacked, erc20Abi, http, keccak256, parseAbi } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { StandardMerkleTree } from '@openzeppelin/merkle-tree';
+import { ASSETS, HYPE } from '../src/assets.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LEDGER = join(root, 'tools', '.drops', 'ledger.json');
@@ -39,17 +41,19 @@ const elysium = defineChain({
 const OFFICE = process.env.OFFICE;
 const DROPS = process.env.DROPS;
 
-// Native HYPE is in the list so the lowest desk on the floor has something it can be paid in; the
-// contract's tierOf decides which of these each agent is actually eligible for.
-//
-// Tier 1 only, matching the catalogue Deploy.s.sol registers - the tokenised equities that used to
-// fill tiers 2 to 4 have no ERC-20 on Elysium yet. STOCKS overrides this, so an equity registered
-// later through setAsset is added by setting that secret, with no code change and no redeploy.
-const HYPE = '0x0000000000000000000000000000000000000000';
-const STOCKS = (process.env.STOCKS ?? [
-  HYPE,
-  '0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65', // USDC, what the pool is topped up in
-].join(',')).split(',').map((s) => s.trim().toLowerCase());
+/// Which assets a draw considers: the whole catalogue in src/assets.js, or the STOCKS secret if it
+/// names any. Either way the contract has the last word - main() drops whatever it does not list,
+/// and reads each one's tier off it - so a stock registered through setAsset joins the next draw
+/// with no code change, no secret and no redeploy.
+///
+/// An unset secret reaches a GitHub Actions job as an empty string, not as nothing. Split on
+/// commas that is a list of one empty address, and the first draw with a desk on the floor died
+/// looking it up; hence the filter.
+export const stocksFrom = (value) => {
+  const named = String(value ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return named.length ? named : ASSETS.map((a) => a.address.toLowerCase());
+};
+const KNOWN = stocksFrom(process.env.STOCKS);
 
 const officeAbi = parseAbi([
   'function epoch() view returns (uint256)',
@@ -60,13 +64,16 @@ const officeAbi = parseAbi([
   'function cardPower(uint8 card) pure returns (uint256)',
 ]);
 const dropsAbi = parseAbi([
+  'function allowed(address asset) view returns (bool)',
   'function tierOf(address asset) view returns (uint8)',
   'function committed(address asset) view returns (uint256)',
   'function claimed(address asset) view returns (uint256)',
   'function publish(bytes32 newRoot, address[] assets, uint256[] newCommitted)',
 ]);
 
-const client = createPublicClient({ chain: elysium, transport: http() });
+// The public RPC refuses part of a burst with 429, and a draw over five assets is a burst. A
+// refused read is retried patiently rather than failing the day's drop.
+const client = createPublicClient({ chain: elysium, transport: http(undefined, { retryCount: 6, retryDelay: 400 }) });
 
 // --- the two steps worth testing on their own --------------------------------
 
@@ -174,7 +181,11 @@ async function main() {
   // something anyone can check this tree against.
   const budget = {};
   const tier = {};
-  for (const asset of STOCKS) {
+  const STOCKS = [];
+  for (const asset of KNOWN) {
+    // Only what the owner has registered is drawn. The catalogue lists stocks that are waiting.
+    if (!await client.readContract({ address: DROPS, abi: dropsAbi, functionName: 'allowed', args: [asset] })) continue;
+    STOCKS.push(asset);
     const [balance, committed, claimed, assetTier] = await Promise.all([
       asset === HYPE
         ? client.getBalance({ address: DROPS })

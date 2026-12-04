@@ -8,6 +8,7 @@
 //
 // Every figure is sample data so the interface can be judged before anything is on chain. When the
 // contracts land this file is the only one that changes.
+import { ASSETS } from './assets.js';
 
 export const BRAND = 'Nine2Five';
 export const X_HANDLE = 'Nine2Five_Inc';
@@ -33,19 +34,29 @@ export const DESK_NAMES = ['Hot desk', 'Single screen', 'Dual screen', 'Trading 
 // which arrives as HYPE. So level 1 is paid dollars and level 2 is also paid an asset that can
 // move - that is the real thing 120 $925 buys, with no equity needed to make it true.
 //
-// ponytail: tiers 3 to 5 are placeholder copy. They are held for revenue sources that do not exist
-// yet, so three of the four upgrade steps still buy nothing. Numbered rather than repeating one
-// phrase, because the panel prints the whole cumulative list and three identical strings would read
-// as a stutter instead of three separate empty slots. See docs/MIGRATION-elysium.md section 3.1.
-export const TIER_ASSETS = [
-  ['USDC'],
-  ['HYPE'],
-  ['3rd source (unlisted)'],
-  ['4th source (unlisted)'],
-  ['new listings first'],
-];
+//
+// Which assets exist is src/assets.js; which of them a tier really pays is the contract's call.
+// `protocol.listed` is the contract's answer once it has been read (ticker -> tier); before that,
+// and on the sample floor, it is the catalogue's own `listed` flags. So the three xStocks waiting
+// at tiers 3 to 5 appear here the moment the owner registers them, without a new build.
+//
+// ponytail: a tier nothing is registered in shows placeholder copy, so until the xStocks are live
+// three of the four upgrade steps still buy nothing. The lines are numbered rather than one phrase
+// repeated, because the panel prints the whole cumulative list and three identical strings would
+// read as a stutter instead of three separate empty slots.
+const EMPTY_TIER = ['', '', '3rd source (unlisted)', '4th source (unlisted)', 'new listings first'];
+const tierOfAsset = (a) => (protocol.listed ? protocol.listed[a.symbol] : a.listed ? a.tier : undefined);
+/// The assets live at this tier, as catalogue entries.
+const listedAt = (tier) => ASSETS.filter((a) => tierOfAsset(a) === tier);
+/// What one tier pays: the tickers live at it, or a single placeholder line if nothing is yet.
+export const tierPays = (tier) => {
+  const live = listedAt(tier).map((a) => a.symbol);
+  return live.length ? live : [EMPTY_TIER[tier - 1]];
+};
 /// Everything a desk at this level can be paid in, tiers below it included.
-export const tierAssets = (level) => TIER_ASSETS.slice(0, level).flat();
+export const tierAssets = (level) => Array.from({ length: level }, (_, i) => tierPays(i + 1)).flat();
+/// Whether a line from tierAssets is an asset rather than a placeholder.
+export const isAsset = (label) => ASSETS.some((a) => a.symbol === label);
 const UPGRADE_COST = [120, 120, 120, 120];   // flat: every step buys one more row of assets
 
 // A desk wears out, which is what keeps the sink alive after everyone reaches the cap: output falls
@@ -137,7 +148,9 @@ export const protocol = {
   seatsTaken: 0,
   startTime: 0,             // unix seconds the office was deployed at; 0 until it is read off chain
   // Read off chain once the office is live (see syncProtocol in main.js); unused on the sample floor.
-  pool: { usdc: 0, hype: 0, hypeUsd: 0, toppedUsd: 0 },   // StockDrop's two buckets, and HYPE's price
+  // StockDrop's buckets as { symbol, tier, amount, price, usd }, one per asset the contract lists.
+  pool: { buckets: [], toppedUsd: 0 },
+  listed: null,             // ticker -> tier, as the contract has it; null until it has been read
   seatedPower: 0,           // rated power of every desk the office contract has seated
 };
 
@@ -174,17 +187,16 @@ const FIRST = ['Ava', 'Noah', 'Mia', 'Liam', 'Zoe', 'Kai', 'Iris', 'Enzo', 'Nora
 const LAST = ['Marlow', 'Vance', 'Okafor', 'Reyes', 'Halvorsen', 'Nakamura', 'Bianchi', 'Duarte',
   'Kessler', 'Amari', 'Novak', 'Strand', 'Petrov', 'Ibarra', 'Lindqvist', 'Adeyemi'];
 
-// The deployed catalogue, which on Elysium is two assets and not a shelf of equities. This is what
-// the holdings panel draws, so it has to match what StockDrop can actually send - a sample portfolio
-// of tokenised Nvidia is a picture of something the pool cannot pay.
+// What the holdings panel draws for a desk: the assets its level opens, which is what StockDrop can
+// actually send it. A level-1 desk is paid one asset and shows one; a sample portfolio of a stock
+// nobody has registered would be a picture of something the pool cannot pay.
 //
-// Prices are sample data like TOKEN_USD above. USDC is a dollar by construction; HYPE's is a round
-// placeholder, not a quote. `stable` exists so the panel does not print a daily move on a
-// stablecoin.
-const STOCKS = [
-  { symbol: 'USDC', name: 'USD Coin', price: 1, stable: true },
-  { symbol: 'HYPE', name: 'Hyperliquid', price: 60 },
-];
+// Priced from the pool when the chain has been read, and from the catalogue's round sample figure
+// otherwise. `stable` exists so the panel does not print a daily move on a stablecoin.
+const payable = (p) => ASSETS.filter((a) => tierOfAsset(a) <= p.level).map((a) => ({
+  symbol: a.symbol, name: a.name, stable: a.stable,
+  price: protocol.pool.buckets.find((b) => b.symbol === a.symbol)?.price || a.samplePrice,
+}));
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -262,8 +274,8 @@ export const freshDesk = (seed, i) => ({
 export function shareOf(p, network) {
   if (!protocol.live) return network > 0 ? power(p) / network : 0;
   if (p.house) return 0;
-  const { usdc, hype, hypeUsd } = protocol.pool;
-  const open = protocol.stockPool > 0 ? (usdc + (p.level >= 2 ? hype * hypeUsd : 0)) / protocol.stockPool : 1;
+  const opened = protocol.pool.buckets.reduce((sum, b) => sum + (b.tier <= p.level ? b.usd : 0), 0);
+  const open = protocol.stockPool > 0 ? opened / protocol.stockPool : 1;
   return (power(p) / Math.max(protocol.seatedPower, ratedPower(p))) * open;
 }
 
@@ -329,9 +341,10 @@ export function stocks(p, share) {
   // Everything an agent is paid is an asset now, so the whole career is the portfolio.
   const usd = profitAt(p, share, p.shifts);
   const r = rng(p.seed * 40503 + 7);
-  const weights = STOCKS.map(() => 0.4 + r());
+  const open = payable(p);
+  const weights = open.map(() => 0.4 + r());
   const total = weights.reduce((a, b) => a + b, 0);
-  return STOCKS.map((s, i) => {
+  return open.map((s, i) => {
     const value = usd * (weights[i] / total);
     return { ...s, value, shares: value / s.price, change: s.stable ? 0 : (r() * 2 - 1) * 4.5 };
   }).sort((a, b) => b.value - a.value);
@@ -340,10 +353,12 @@ export function stocks(p, share) {
 // The last few settled epochs, newest first: what each paid and which asset it dropped. Same draws
 // as the profit curve, so the rows add up to the same career the chart shows.
 export function epochLog(p, share, count = 7) {
+  const open = payable(p);
+  if (!open.length) return [];
   return Array.from({ length: Math.min(count, p.shifts) }, (_, k) => {
     const e = p.shifts - 1 - k;
     const usd = profitAt(p, share, e + 1) - profitAt(p, share, e);
-    const asset = STOCKS[Math.floor(draw(p.seed, 5000 + e) * STOCKS.length)];
+    const asset = open[Math.floor(draw(p.seed, 5000 + e) * open.length)];
     return { ago: k, usd, symbol: asset.symbol, amount: usd / asset.price };
   });
 }

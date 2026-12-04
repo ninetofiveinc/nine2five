@@ -9,6 +9,7 @@ const problems = [];
 const ok = (cond, msg) => { if (!cond) problems.push(msg); };
 // The assignments carry BigInt powers, which JSON refuses outright.
 const sig = (drawn) => drawn.map((d) => `${d.account}:${d.asset}:${d.power}`).join('|');
+const sig2 = (list) => list.join('|');
 
 const ETH = '0x0000000000000000000000000000000000000000';
 const SPY = '0x1111111111111111111111111111111111111111';
@@ -231,7 +232,8 @@ const BUDGET = { [ETH]: 1_000_000n, [SPY]: 1_000_000n, [NVDA]: 1_000_000n };
 
   ok(near(shareOf(seated(1), 4000), 0.25), 'on the sample floor a share is no longer power over the roster');
 
-  Object.assign(protocol, { live: true, stockPool: 100, pool: { usdc: 40, hype: 1, hypeUsd: 60, toppedUsd: 100 }, seatedPower: 1000 });
+  const buckets = [{ symbol: 'USDC', tier: 1, usd: 40 }, { symbol: 'HYPE', tier: 2, usd: 60 }];
+  Object.assign(protocol, { live: true, stockPool: 100, pool: { buckets, toppedUsd: 100 }, seatedPower: 1000 });
   const house = freshDesk(928, 0);
   ok(shareOf(house, 16000) === 0 && dailyUsd(house, 16000) === 0, 'a house agent is shown being paid out of a funded pool');
   ok(near(shareOf(seated(1), 16000), 0.4), 'the only desk, at level 1, should share the USDC bucket and nothing else');
@@ -242,13 +244,51 @@ const BUDGET = { [ETH]: 1_000_000n, [SPY]: 1_000_000n, [NVDA]: 1_000_000n };
   // A desk the contract has not counted yet (seated a block ago) is never shown more than everything.
   protocol.seatedPower = 0;
   ok(near(shareOf(seated(2), 16000), 1), 'a desk ahead of the chain read is shown more than the whole pool');
+  // A stock bucket at tier 3 is one more thing a level-3 desk opens, and nothing to the desks below.
+  Object.assign(protocol, { stockPool: 200, pool: { buckets: [...buckets, { symbol: 'wNVDAx', tier: 3, usd: 100 }], toppedUsd: 200 }, seatedPower: 1000 });
+  ok(near(shareOf(seated(2), 16000), 0.5), 'a level-2 desk is shown sharing a tier-3 stock');
+  ok(near(shareOf(seated(3), 16000), 1), 'a level-3 desk does not open the tier-3 stock');
   // An empty pool leaves the power share standing rather than dividing by nothing.
-  Object.assign(protocol, { stockPool: 0, pool: { usdc: 0, hype: 0, hypeUsd: 0, toppedUsd: 0 }, seatedPower: 1000 });
+  Object.assign(protocol, { stockPool: 0, pool: { buckets: [], toppedUsd: 0 }, seatedPower: 1000 });
   ok(near(shareOf(seated(1), 16000), 1) && dailyUsd(seated(1), 16000) === 0, 'an empty pool broke the share');
   Object.assign(protocol, before);
 }
 
+// --- the catalogue, and who decides what is live -----------------------------------
+{
+  const { protocol, tierAssets, isAsset, stocks } = await import('../src/mining.js');
+  const { ASSETS, assetBy } = await import('../src/assets.js');
+  const { stocksFrom } = await import('./publish-drops.mjs');
+  const before = { ...protocol };
+
+  // The publisher's list. An unset GitHub secret arrives as an empty string, which must mean
+  // "the whole catalogue" and not "one asset with no address".
+  const all = ASSETS.map((a) => a.address.toLowerCase());
+  for (const unset of [undefined, '', ' ', ',']) ok(sig2(stocksFrom(unset)) === sig2(all), `STOCKS=${JSON.stringify(unset)} did not fall back to the catalogue`);
+  ok(sig2(stocksFrom(' 0xAbC , 0xdef,')) === sig2(['0xabc', '0xdef']), 'a STOCKS secret was not trimmed and lowercased');
+  ok(new Set(all).size === all.length && ASSETS.every((a) => /^0x[0-9a-fA-F]{40}$/.test(a.address)), 'the catalogue repeats an address or holds a malformed one');
+  ok(assetBy('wnvdax') === assetBy(ASSETS[2].address.toUpperCase().replace('0X', '0x')) && assetBy('nope') === undefined, 'assetBy does not find by ticker and address alike');
+
+  // Before the chain has been read the ladder is the catalogue's own flags: two assets, and one
+  // placeholder line for each tier that pays nothing yet.
+  Object.assign(protocol, { live: false, listed: null, pool: { buckets: [], toppedUsd: 0 } });
+  ok(sig2(tierAssets(2)) === 'USDC|HYPE', `a level-2 desk is paid ${tierAssets(2)}`);
+  ok(tierAssets(5).length === 5 && tierAssets(5).filter(isAsset).length === 2, 'the unlisted tiers are not three separate placeholders');
+  ok(sig2(stocks({ seed: 3, level: 1, shifts: 4, gpu: 0, condition: 1 }, 0.1).map((h) => h.symbol)) === 'USDC', 'a level-1 desk holds an asset its level does not open');
+
+  // Once the contract lists the stocks, the same functions show them with no new build - and at
+  // the tier the contract gives, not the one the catalogue guessed.
+  protocol.listed = { USDC: 1, HYPE: 2, wNVDAx: 3, wQQQx: 4, wSPYx: 3 };
+  ok(sig2(tierAssets(3)) === 'USDC|HYPE|wNVDAx|wSPYx', `a level-3 desk is paid ${tierAssets(3)} once two stocks sit at tier 3`);
+  ok(tierAssets(5).filter(isAsset).length === 5 && tierAssets(5).length === 6, 'tier 5 should be the one placeholder left once wSPYx is registered at tier 3');
+  ok(stocks({ seed: 3, level: 3, shifts: 4, gpu: 0, condition: 1 }, 0.1).length === 4, 'a level-3 desk does not hold the stocks its level opens');
+  // And an asset the contract has dropped is gone again.
+  protocol.listed = { USDC: 1 };
+  ok(sig2(tierAssets(2).filter(isAsset)) === 'USDC', 'an asset the contract no longer lists is still on the ladder');
+  Object.assign(protocol, before);
+}
+
 console.log(JSON.stringify({
-  checks: 'tier gate, replay, split, wear, conversion plan, claimable rows, watch key, app share', problems,
+  checks: 'tier gate, replay, split, wear, conversion plan, claimable rows, watch key, app share, catalogue', problems,
 }, null, 1));
 process.exit(problems.length ? 1 : 0);

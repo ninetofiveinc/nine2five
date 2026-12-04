@@ -8,6 +8,7 @@ import {
   createPublicClient, createWalletClient, custom, defineChain, erc20Abi, http,
   parseAbi, hexToString, stringToHex, zeroAddress, formatUnits,
 } from 'viem';
+import { ASSETS, HYPE } from './assets.js';
 
 // Kinetiq's L2 on Hyperliquid: an Arbitrum Orbit chain settling to HyperEVM, gas paid in HYPE.
 //
@@ -151,34 +152,54 @@ export async function readAgent(account) {
   return { ...r, nickname: fromNickname(r.nickname) };
 }
 
-/// What the reward pool holds, bucket by bucket: USDC (tier 1, every desk) and HYPE (tier 2).
-/// `usdc` and `hype` are what nobody has been promised yet, which is what the floor still shares.
+/// What the reward pool holds, one bucket per asset the contract lists: the amount nobody has been
+/// promised yet (which is what the floor still shares), its price, and the tier the contract
+/// reserves it for. `listed` is the same answer as ticker -> tier, for the ladder to draw from.
 /// `toppedUsd` is everything ever paid in, in dollars: unallocated plus committed is balance plus
 /// claimed, so it only ever goes up.
-// ponytail: HYPE is priced off Uniswap v3's WHYPE/USDC pool on Elysium - one more read on the RPC
-// this page already uses, rather than a third party on every visit. That pool is thin (about $160
-// a side on 4 December 2026), so a single trade nudges the dollar figure. It only prices a display:
-// desks are paid in HYPE itself. Read the deeper v4 pool through StateView if it gets jumpy.
-const POOL_USDC = '0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65';
-const HYPE_USDC_POOL = '0xDa1D723b149736fD1D33373D5596612070c9eFBc';   // token0 USDC, token1 WHYPE
-const slot0Abi = parseAbi(['function slot0() view returns (uint160 sqrtPriceX96, int24 tick, uint16 observationIndex, uint16 observationCardinality, uint16 observationCardinalityNext, uint8 feeProtocol, bool unlocked)']);
+///
+/// The whole catalogue in src/assets.js is asked about every time, so a stock the owner registers
+/// with setAsset shows up on the next read with no new build.
+// ponytail: prices are read off Uniswap on Elysium, on the RPC this page already uses, rather than
+// from a third party on every visit. HYPE comes from v3's WHYPE/USDC pool, which is thin (about
+// $160 a side on 4 December 2026); each xStock from its v4 pool against HYPE ($10-20k a side)
+// through StateView. One trade nudges these dollar figures. They only price a display - a desk is
+// paid in the asset itself. Read deeper pools if a figure gets jumpy.
+const HYPE_USDC_POOL = '0xDa1D723b149736fD1D33373D5596612070c9eFBc';   // v3; token0 USDC, token1 WHYPE
+const STATE_VIEW = '0x27eD73aE0652fdCf71d6793412A7525f32bE9dfE';       // v4, from Uniswap's registry for chain 99901
+const priceAbi = parseAbi([
+  'function slot0() view returns (uint160 sqrtPriceX96, int24 tick, uint16 observationIndex, uint16 observationCardinality, uint16 observationCardinalityNext, uint8 feeProtocol, bool unlocked)',
+  'function getSlot0(bytes32 poolId) view returns (uint160 sqrtPriceX96, int24 tick, uint24 protocolFee, uint24 lpFee)',
+]);
+/// A pool's price as token1 per token0, in raw units, out of the square root it is stored as.
+const priceRatio = (slot) => (slot ? (Number(slot[0]) / 2 ** 96) ** 2 : 0);
 export async function readPool() {
-  if (ADDRESS.drops === zeroAddress) return { usdc: 0, hype: 0, hypeUsd: 0, toppedUsd: 0 };
+  if (ADDRESS.drops === zeroAddress) return { buckets: [], toppedUsd: 0, listed: null };
   const drops = (functionName, asset) => publicClient.readContract({ address: ADDRESS.drops, abi: dropsAbi, functionName, args: [asset] });
-  const [usdcFree, hypeFree, usdcOwed, hypeOwed, slot] = await Promise.all([
-    drops('unallocated', POOL_USDC), drops('unallocated', zeroAddress), drops('committed', POOL_USDC), drops('committed', zeroAddress),
-    // A price that cannot be read leaves HYPE uncounted rather than taking the dollar bucket down with it.
-    publicClient.readContract({ address: HYPE_USDC_POOL, abi: slot0Abi, functionName: 'slot0' }).catch(() => null),
+  // A price that cannot be read leaves that one bucket uncounted rather than taking the rest down.
+  const quiet = (p) => p.catch(() => null);
+  const [hypeSlot, ...rows] = await Promise.all([
+    quiet(publicClient.readContract({ address: HYPE_USDC_POOL, abi: priceAbi, functionName: 'slot0' })),
+    ...ASSETS.map((a) => Promise.all([
+      drops('allowed', a.address), drops('tierOf', a.address), drops('unallocated', a.address), drops('committed', a.address),
+      a.pool ? quiet(publicClient.readContract({ address: STATE_VIEW, abi: priceAbi, functionName: 'getSlot0', args: [a.pool] })) : null,
+    ])),
   ]);
-  // sqrtPriceX96 squared is raw WHYPE per raw USDC, and twelve decimals separate the two tokens.
-  const perUsdc = slot ? (Number(slot[0]) / 2 ** 96) ** 2 : 0;
-  const hypeUsd = perUsdc > 0 ? 1e12 / perUsdc : 0;
-  const usdc = Number(formatUnits(usdcFree, 6));
-  const hype = Number(formatUnits(hypeFree, 18));
-  return {
-    usdc, hype, hypeUsd,
-    toppedUsd: usdc + Number(formatUnits(usdcOwed, 6)) + (hype + Number(formatUnits(hypeOwed, 18))) * hypeUsd,
-  };
+  // v3: raw WHYPE per raw USDC, and twelve decimals separate the two tokens.
+  const hypeUsd = priceRatio(hypeSlot) > 0 ? 1e12 / priceRatio(hypeSlot) : 0;
+  const buckets = [];
+  let toppedUsd = 0;
+  ASSETS.forEach((a, i) => {
+    const [allowed, tier, free, owed, slot] = rows[i];
+    if (!allowed) return;
+    // v4: each stock's pool is HYPE (currency0) against the stock (currency1), both 18 decimals,
+    // so its ratio is shares per HYPE.
+    const price = a.stable ? 1 : a.address === HYPE ? hypeUsd : priceRatio(slot) > 0 ? hypeUsd / priceRatio(slot) : 0;
+    const amount = Number(formatUnits(free, a.decimals));
+    buckets.push({ symbol: a.symbol, tier, amount, price, usd: amount * price });
+    toppedUsd += (amount + Number(formatUnits(owed, a.decimals))) * price;
+  });
+  return { buckets, toppedUsd, listed: Object.fromEntries(buckets.map((b) => [b.symbol, b.tier])) };
 }
 
 // --- the creator fee on Montra ------------------------------------------------
@@ -243,19 +264,12 @@ export const watchCommand = (address) =>
 // it, asks the contract what each asset has already paid this address, and the difference is what
 // is still owed. See tools/publish-drops.mjs.
 
-/// The tickers the drops can arrive in. Addresses are the catalogue in Deploy.s.sol; anything not
-/// listed still claims, it just shows as its own address.
-///
-/// Only tier 1 is listed. Tokenised equities exist in the Hyperliquid ecosystem but live on
-/// HyperCore, the order book - not as ERC-20s on Elysium - and StockDrop transfers ERC-20s. Tiers
-/// 2 to 5 are registered through setAsset once an ERC-20 representation exists, and this table
-/// grows with them. Until then an upgrade buys a bigger share of the same two assets, which is why
-/// `assetName` falls back on the address rather than throwing.
-export const ASSET_NAMES = {
-  '0x0000000000000000000000000000000000000000': { symbol: 'HYPE', name: 'Hyperliquid', decimals: 18 },
-  // Verified on chain, not from a block explorer search: Kinetiq warns look-alikes exist.
-  '0xb47c4c8f73f009cc0c0d3f92b388d13e293f0b65': { symbol: 'USDC', name: 'USDC', decimals: 6 },
-};
+/// The tickers the drops can arrive in: the catalogue in src/assets.js, by address. An asset the
+/// owner registers that is not in the catalogue still claims - it just shows as its own address,
+/// which is why `assetName` falls back rather than throwing.
+export const ASSET_NAMES = Object.fromEntries(
+  ASSETS.map((a) => [a.address.toLowerCase(), { symbol: a.symbol, name: a.name, decimals: a.decimals }]),
+);
 export const assetName = (address) =>
   ASSET_NAMES[String(address).toLowerCase()]
   ?? { symbol: `${String(address).slice(0, 6)}…`, name: 'Unlisted asset', decimals: 18 };

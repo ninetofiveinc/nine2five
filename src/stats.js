@@ -19,7 +19,8 @@
 // every time it is opened.
 import {
   stats, dropUsd, protocol, totalSpent, SINK_NAMES, hashrate, money, usd, compact, percent,
-  TOKEN, POOL_PER_WEEK, POOL_STEADY_STATE, POOL_SOURCES, FEE_TO_POOL, SEATS, CARDS, TIER_ASSETS, CONDITION_FLOOR, agentCount,
+  TOKEN, POOL_PER_WEEK, POOL_STEADY_STATE, POOL_SOURCES, FEE_TO_POOL, SEATS, CARDS, CONDITION_FLOOR, agentCount,
+  tierAssets, isAsset, LEVEL_CAP,
 } from './mining.js';
 import { ADDRESS, readCreatorFees } from './chain.js';
 import { SOURCE_NOTE } from './ui.js';
@@ -57,6 +58,14 @@ const cardTint = (c) => pigment(c.led ?? 0x8b96a8);
 // Tier accents run cool to warm as the ladder climbs, so the tier chart reads as a progression
 // rather than five arbitrary colours.
 const TIER_TINT = ['#4ef0a0', '#7ad6ff', '#a78bfa', '#ff9ad6', '#ffc96b'].map((c) => pigment(c));
+/// One chip for each line of a level's ladder: the ticker in a colour of its own, or a dash for a
+/// tier that pays nothing yet.
+const chipsFor = (level) => tierAssets(level).map((a, i) => {
+  const real = isAsset(a);
+  return `<span class="st-chip${real ? ' is-real' : ''}" style="${real ? `--c:${TIER_TINT[i % TIER_TINT.length]}` : ''};--i:${i}">${real ? a : '&mdash;'}</span>`;
+}).join('');
+/// Changes exactly when what the tiers pay does, which on the deployed office is the contract's call.
+const ladderKey = () => tierAssets(LEVEL_CAP).join('|');
 const SINK_TINT = {
   refurbish: pigment('#ff6b35'), upgrade: pigment('#a78bfa'), card: pigment('#7ad6ff'),
 };
@@ -282,6 +291,7 @@ export function createStats() {
   // --- the parts that move -------------------------------------------------------------------
   const heroFig = {};
   const rowsOf = { cards: [], tiers: [] };
+  let laddered = ladderKey();   // the ladder the tier chips were last drawn for
   const cols = [];
   const rings = {};
   const minis = {};
@@ -321,14 +331,10 @@ export function createStats() {
     // unlocks nothing yet is visible as an empty slot.
     const tierList = $('.st-tiers');
     s.byTier.forEach((t, k) => {
-      const chips = TIER_ASSETS.slice(0, t.level).flat().map((a, i) => {
-        const real = a.length <= 5;
-        return `<span class="st-chip${real ? ' is-real' : ''}" style="${real ? `--c:${TIER_TINT[i]}` : ''};--i:${i}">${real ? a : '&mdash;'}</span>`;
-      }).join('');
       const tint = TIER_TINT[t.level - 1];
       const row = el(`
         <div class="st-bar st-anim" style="--tint:${tint}">
-          <div class="st-bar__chips">${chips}</div>
+          <div class="st-bar__chips">${chipsFor(t.level)}</div>
           <div class="st-bar__text"><span>L${t.level} &middot; ${t.name}</span><b>0 desks</b></div>
           <div class="st-bar__track"><i style="width:0%;background:${tint}"></i></div>
           <div class="st-bar__pct" style="color:${tint}">0%</div>
@@ -533,10 +539,14 @@ export function createStats() {
       r.val.set(t.count);
       r.pct.set(share);
       r.bar.style.width = `${(share * 100).toFixed(2)}%`;
-      const pays = TIER_ASSETS.slice(0, t.level).flat().filter((a) => a.length <= 5);
-      tipFor.set(r.row, `Level ${t.level}, ${t.name}: ${t.count} of ${s.agents} desks — paid in ${pays.join(' and ')}`);
+      // The chips are drawn when the sheet is built, which on the deployed office is before the
+      // chain has said what each tier pays - so they are redrawn whenever that answer changes.
+      if (laddered !== ladderKey()) r.row.querySelector('.st-bar__chips').innerHTML = chipsFor(t.level);
+      const pays = tierAssets(t.level).filter(isAsset);
+      tipFor.set(r.row, `Level ${t.level}, ${t.name}: ${t.count} of ${s.agents} desks — paid in ${pays.join(', ')}`);
       r.row.dataset.tip = '1';
     });
+    laddered = ladderKey();
 
     const top = Math.max(...cols.map((c) => protocol.spent[c.kind] ?? 0), 1);
     for (const c of cols) {
@@ -572,11 +582,10 @@ export function createStats() {
       // ponytail: every top-up so far is the dev's, so "paid in" and "the dev's" are one number. The
       // buckets are keyed by asset, not by payer - once Montra's fees are sent in as well, tell the
       // two apart by the funder address on StockDrop's Funded events.
-      const { usdc, hype, toppedUsd } = protocol.pool;
+      const { buckets, toppedUsd } = protocol.pool;
+      const held = buckets.filter((b) => b.amount > 0).map((b) => `${b.amount.toFixed(b.price === 1 ? 2 : 3)} ${b.symbol}`);
       minis.dev.set(toppedUsd);
-      $('[data-note="dev"]').textContent = toppedUsd > 0
-        ? `${usdc.toFixed(2)} USDC and ${hype.toFixed(3)} HYPE in the pool now`
-        : 'nothing topped up yet';
+      $('[data-note="dev"]').textContent = held.length ? `${held.join(', ')} in the pool now` : 'nothing topped up yet';
       feesInUsd = Boolean(market?.hypeUsd);
       minis.fees.set((fees?.earned ?? 0) * (feesInUsd ? market.hypeUsd : 1));
     } else {
@@ -604,7 +613,8 @@ export function createStats() {
       + (protocol.live
         ? `It holds ${usd(protocol.stockPool)} today. `
           + (protocol.pool.toppedUsd > 0
-            ? `The dev pool is what the dev has paid in: USDC, which every desk can be paid, and HYPE, which opens at level 2. `
+            ? `The dev pool is what the dev has paid in: ${protocol.pool.buckets.filter((b) => b.amount > 0)
+              .map((b) => `${b.symbol} (${b.tier <= 1 ? 'every desk' : `level ${b.tier} and up`})`).join(', ')}. `
             : `The dev pool is empty for now. `)
           + `The fees pool is what `
           + `$${TOKEN} has earned in creator fees on Montra, read from Montra's own contracts; it reaches the `

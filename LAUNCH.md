@@ -12,7 +12,8 @@ Read step 0 once. After that each step is one command.
 | 2 Deploy the contracts | **done** 3 Dec 2026 — see the addresses below |
 | 3 Record the addresses | **done** — `src/chain.js` |
 | 4 GitHub | **pushed** 3 Dec 2026 to `everynth/nine2five` (private); `OFFICE`, `DROPS` and `ELYSIUM_RPC` are set and the job runs green on an empty floor. **`PUBLISHER_KEY` is still to add, by hand** (below), and the publisher still needs its 0.05 HYPE |
-| 5 Fund the pool | ready; nothing is in it yet |
+| 5 Fund the pool | **funded** 4 Dec 2026 with 47.74 USDC and 0.765 HYPE (see `tools/swap-hype-usdc.mjs`); nothing is paid out until step 4 is finished |
+| 9 Tokenised stock at levels 3 to 5 | **ready, not switched on** — [docs/STOCKS.md](docs/STOCKS.md) |
 | 6 First epoch | after 4 and 5 |
 | 7 Deploy the site | **done**, re-run after step 3 |
 | 8 Revoke the Vercel token | waiting on you |

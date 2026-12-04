@@ -137,8 +137,10 @@ Two constants there are easy to get wrong because the contract has a different n
 
 - `RELEASE_PER_DAY = 0.04`. `StockDrop.RELEASE_BPS_PER_DAY = 500` is a **cap**; the publisher commits
   `DROP_BPS = 400`. What a holder receives is 4%, so 4% is what the app models.
-- `TIER_ASSETS` must mirror what `contracts/script/Deploy.s.sol` registers. If they disagree, the
-  panel promises a ticker the pool cannot pay.
+- Every asset the pool can pay is one entry in `src/assets.js`, and nothing else carries an address.
+  What a tier actually pays is the contract's call (`StockDrop.allowed` and `tierOf`): the page and
+  the publisher both ask it, so the panel cannot promise a ticker the pool does not list. The
+  `listed` flags in that file are only what the sample floor draws. See `docs/STOCKS.md`.
 
 ## Conventions
 

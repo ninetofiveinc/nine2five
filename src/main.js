@@ -630,7 +630,8 @@ async function syncProtocol() {
     // What the floor shares is what the pool actually holds, both buckets, and it is shared by the
     // desks the contract has seated. Every earnings figure on the page follows from these.
     protocol.pool = pool;
-    protocol.stockPool = pool.usdc + pool.hype * pool.hypeUsd;
+    protocol.listed = pool.listed;
+    protocol.stockPool = pool.buckets.reduce((sum, b) => sum + b.usd, 0);
     protocol.seatedPower = Number(p.totalPower);
     // The wallet is what pays for a lever, so what it holds is kept current rather than remembered.
     if (player?.address) player.profile.held = tokens(await held(player.address));

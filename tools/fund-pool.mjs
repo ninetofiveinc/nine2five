@@ -2,7 +2,8 @@
 //
 //   node tools/fund-pool.mjs usdc 200     # 200 USDC
 //   node tools/fund-pool.mjs hype 0.05    # 0.05 HYPE, the native currency
-//   node tools/fund-pool.mjs 0xabc.. 12   # any asset already in the catalogue
+//   node tools/fund-pool.mjs wNVDAx 0.17  # a stock from src/assets.js, once it is registered
+//   node tools/fund-pool.mjs 0xabc.. 12   # or anything else the owner has registered, by address
 //
 // StockDrop creates nothing - it divides what is inside it, and the publisher hands out only what is
 // actually there. This is the weekly top-up.
@@ -18,8 +19,8 @@ import { readFileSync } from 'node:fs';
 import { createPublicClient, createWalletClient, erc20Abi, formatUnits, getAddress, http, isAddress, parseAbi, parseEther, parseUnits, zeroAddress } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { elysium, ADDRESS, explore } from '../src/chain.js';
+import { ASSETS, assetBy } from '../src/assets.js';
 
-const USDC = '0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65';
 const fundAbi = parseAbi([
   'function fund(address asset, uint256 amount) payable',
   'function allowed(address asset) view returns (bool)',
@@ -48,10 +49,9 @@ if (ADDRESS.drops === zeroAddress) {
   die('src/chain.js has no drops address - deploy, then run node tools/record-deploy.mjs.');
 }
 
-const asset = which.toLowerCase() === 'hype' ? zeroAddress
-  : which.toLowerCase() === 'usdc' ? USDC
-  : isAddress(which) ? getAddress(which)
-  : die(`Not an asset: ${which}`);
+// A ticker from the catalogue (usdc, hype, wNVDAx...), or the address of anything else registered.
+const asset = assetBy(which)?.address
+  ?? (isAddress(which) ? getAddress(which) : die(`Not an asset: ${which}. Known: ${ASSETS.map((a) => a.symbol).join(', ')}, or an address.`));
 
 // --- clients ------------------------------------------------------------------------------------
 const transport = http(env.ELYSIUM_RPC || undefined);

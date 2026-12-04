@@ -21,7 +21,7 @@
 // read it as happily as the browser can.
 
 import {
-  CARDS, CONDITION_FLOOR, POOL_PER_EPOCH, POOL_STEADY_STATE, RELEASE_PER_DAY, TIER_ASSETS,
+  CARDS, CONDITION_FLOOR, POOL_PER_EPOCH, POOL_STEADY_STATE, RELEASE_PER_DAY, LEVEL_CAP, tierPays, isAsset,
 } from '../src/mining.js';
 
 // The worked floor from section 6, which is what makes the per-day figures mean anything. Spelled
@@ -73,8 +73,9 @@ function twoLevers() {
   // Kept to about fifteen characters: the column runs to the edge of the viewBox.
   const NOTES = ['dev top-up', 'creator fee', 'no source yet', 'no source yet', 'new listings'];
   const chip = (i) => {
-    const label = TIER_ASSETS[i][0];
-    const real = label.length <= 5;
+    // The figure has one slot a level, so a tier that pays two assets shows the first.
+    const label = tierPays(i + 1)[0];
+    const real = isAsset(label);
     return `
     <g class="f2l-chip f2l-chip${i}">
       <rect x="500" y="${64 + i * 30}" width="54" height="22" rx="4" fill="rgba(20,20,20,.07)" />
@@ -107,7 +108,7 @@ function twoLevers() {
   ${[0, 1, 2, 3, 4].map(pip).join('')}
   <text class="f2l-note" x="375" y="274">one slot a level, 120 $925 a step</text>
 
-  ${TIER_ASSETS.map((_, i) => chip(i)).join('')}
+  ${Array.from({ length: LEVEL_CAP }, (_, i) => chip(i)).join('')}
 </svg>`;
 
   // 10s, two seconds a level. Resting state is level 2: what the floor actually looks like at

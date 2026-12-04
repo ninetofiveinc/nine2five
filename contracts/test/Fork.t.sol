@@ -21,13 +21,27 @@ contract ForkTest is Test {
     Nine2Five constant OFFICE = Nine2Five(0x18549BA5E65190d4254CE9184E24b78F54ad9333);
     IERC20 constant TOKEN = IERC20(0x1928E398cfEEC8479CAC7cAa901cBf6bf25ab2b1);
     address constant DEAD = 0x000000000000000000000000000000000000dEaD;
-    /// An ordinary wallet that held 37.8M on 3 December 2026. If it has sold, pick another.
+    /// An ordinary wallet. It held 37.8M on 3 December 2026 and had sold by the 4th, so the test no
+    /// longer depends on what it holds: see _stock below.
     address constant HOLDER = 0xFF6FA10814ad06168c4127F0BD3067F8c830baf4;
+    /// Uniswap v4 keeps every pool's reserves in this one contract, so it always holds real $925
+    /// (and real xStocks) to move on a fork.
+    address constant POOL_MANAGER = 0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1;
+
+    /// Gives HOLDER the real token out of the real pool, and checks it arrived whole on the way -
+    /// a transfer tax would show here before it showed anywhere else.
+    function _stock(uint256 need) internal {
+        uint256 has = TOKEN.balanceOf(HOLDER);
+        if (has >= need) return;
+        vm.prank(POOL_MANAGER);
+        TOKEN.transfer(HOLDER, need - has);
+        assertEq(TOKEN.balanceOf(HOLDER), need, "a transfer of $925 did not arrive whole");
+    }
 
     function test_a_real_holder_takes_a_desk_and_pays_every_fee() public {
         if (block.chainid != 99901) return;
         uint256 hold = OFFICE.holdAmount();
-        require(TOKEN.balanceOf(HOLDER) >= hold + 1_000e18, "HOLDER no longer holds enough - pick another");
+        _stock(hold + 1_000e18);
 
         uint256 deadBefore = TOKEN.balanceOf(DEAD);
         uint256 burnedBefore = OFFICE.burned();
@@ -99,5 +113,62 @@ contract ForkTest is Test {
         vm.prank(HOLDER);
         vm.expectRevert();
         DROPS.claim(HYPE, share, new bytes32[](0));
+    }
+
+    /// The wrapped xStocks as they exist on Elysium: the canonical bridge's copies of the ERC-4626
+    /// wrappers Backed deploys on HyperEVM (wNVDAx 0xa8dd..50D5, wQQQx 0x4C1A..01f7, wSPYx
+    /// 0xE7E5..B540), each read back through the gateway from both ends on 4 December 2026.
+    address constant WNVDAX = 0x11265018bF2d5a99fb71EFaE73aD670203C1dF44;
+    address constant WQQQX = 0x9039Ebd84eE2a0e198EB265E692390762995872C;
+    address constant WSPYX = 0x437c847644ff22Cbcf0eA56896aA25504Aad93b4;
+
+    /// Tiers 3 to 5, filled. Nothing about a tokenised stock is taken on trust here: the owner
+    /// registers it, real shares are moved out of a real holder, funded, published and claimed, and
+    /// every hop has to deliver exactly what was sent. A stock that taxed transfers, or screened the
+    /// pool or the holder, would fail one of these lines - which is the question to settle before
+    /// any money buys one.
+    function test_the_three_xstocks_can_be_registered_funded_and_claimed() public {
+        if (block.chainid != 99901) return;
+        _stockReachesADesk(WNVDAX, 3);
+        _stockReachesADesk(WQQQX, 4);
+        _stockReachesADesk(WSPYX, 5);
+    }
+
+    function _stockReachesADesk(address stock, uint8 tier) internal {
+        IERC20 token = IERC20(stock);
+        uint256 amount = 0.5 ether;                    // half a share; all three have 18 decimals
+        require(token.balanceOf(POOL_MANAGER) >= amount, "the v4 pools no longer hold half a share - move it from elsewhere");
+
+        vm.prank(DROPS.owner());
+        DROPS.setAsset(stock, true, tier);
+        assertTrue(DROPS.allowed(stock), "the stock was not registered");
+        assertEq(DROPS.tierOf(stock), tier, "the stock was registered at the wrong tier");
+
+        vm.prank(POOL_MANAGER);
+        token.transfer(address(this), amount);
+        assertEq(token.balanceOf(address(this)), amount, "a transfer of the stock did not arrive whole");
+
+        token.approve(address(DROPS), amount);
+        uint256 freeBefore = DROPS.unallocated(stock);
+        DROPS.fund(stock, amount);
+        assertEq(DROPS.unallocated(stock) - freeBefore, amount, "the pool does not count what was funded");
+
+        // A day on, the publisher commits the 4% it commits of any bucket, as a tree of one leaf.
+        vm.warp(block.timestamp + 1 days);
+        uint256 share = amount * 400 / 10_000;
+        bytes32 leaf = keccak256(bytes.concat(keccak256(abi.encode(HOLDER, stock, share))));
+        address[] memory assets = new address[](1);
+        uint256[] memory totals = new uint256[](1);
+        assets[0] = stock;
+        totals[0] = DROPS.committed(stock) + share;
+        vm.prank(PUBLISHER);
+        DROPS.publish(leaf, assets, totals);
+        vm.warp(block.timestamp + 31 minutes);
+
+        uint256 before = token.balanceOf(HOLDER);
+        vm.prank(HOLDER);
+        DROPS.claim(stock, share, new bytes32[](0));
+        assertEq(token.balanceOf(HOLDER) - before, share, "the holder was not paid the committed shares");
+        assertEq(DROPS.unallocated(stock), freeBefore + amount - share, "the bucket's arithmetic is off");
     }
 }
