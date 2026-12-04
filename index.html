@@ -815,6 +815,18 @@
     }
     .st-chip.is-real { background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); }
     .st-bar:hover .st-chip.is-real { transform: translateY(-2px); background: color-mix(in srgb, var(--c) 22%, transparent); }
+    /* A stock that is waiting to be registered: named, but outlined rather than filled, and marked. */
+    .st-chip.is-soon {
+      padding: 2px 6px; background: none; color: color-mix(in srgb, var(--c) 82%, #141414);
+      border: 1px dashed color-mix(in srgb, var(--c) 60%, transparent);
+    }
+    .st-chip.is-soon i { margin-left: 1px; font-style: normal; font-size: 7.5px; letter-spacing: .1em; text-transform: uppercase; opacity: .72; }
+    /* The same mark where the ladder is written out as a sentence. */
+    .soon {
+      display: inline-block; margin-left: 1px; padding: 1px 5px; border-radius: 4px; vertical-align: 1px;
+      font: 600 8.5px/1.4 var(--font-mono); letter-spacing: .1em; text-transform: uppercase;
+      color: var(--accent-deep); border: 1px dashed color-mix(in srgb, var(--accent-deep) 60%, transparent);
+    }
 
     /* --- rings --- */
     .st-rings { display: flex; flex-wrap: wrap; gap: 18px 28px; }

@@ -20,7 +20,7 @@
 import {
   stats, dropUsd, protocol, totalSpent, SINK_NAMES, hashrate, money, usd, compact, percent,
   TOKEN, POOL_PER_WEEK, POOL_STEADY_STATE, POOL_SOURCES, FEE_TO_POOL, SEATS, CARDS, CONDITION_FLOOR, agentCount,
-  tierAssets, isAsset, LEVEL_CAP,
+  levelSlots, LEVEL_CAP,
 } from './mining.js';
 import { ADDRESS, readCreatorFees } from './chain.js';
 import { SOURCE_NOTE } from './ui.js';
@@ -58,14 +58,16 @@ const cardTint = (c) => pigment(c.led ?? 0x8b96a8);
 // Tier accents run cool to warm as the ladder climbs, so the tier chart reads as a progression
 // rather than five arbitrary colours.
 const TIER_TINT = ['#4ef0a0', '#7ad6ff', '#a78bfa', '#ff9ad6', '#ffc96b'].map((c) => pigment(c));
-/// One chip for each line of a level's ladder: the ticker in a colour of its own, or a dash for a
-/// tier that pays nothing yet.
-const chipsFor = (level) => tierAssets(level).map((a, i) => {
-  const real = isAsset(a);
-  return `<span class="st-chip${real ? ' is-real' : ''}" style="${real ? `--c:${TIER_TINT[i % TIER_TINT.length]}` : ''};--i:${i}">${real ? a : '&mdash;'}</span>`;
+/// One chip for each line of a level's ladder: a ticker the pool pays in a colour of its own, a
+/// ticker that is waiting to be registered outlined and marked "soon", or a dash for an empty tier.
+const chipsFor = (level) => levelSlots(level).map((s, i) => {
+  const tint = `--c:${TIER_TINT[i % TIER_TINT.length]};--i:${i}`;
+  if (s.state === 'live') return `<span class="st-chip is-real" style="${tint}">${s.label}</span>`;
+  if (s.state === 'soon') return `<span class="st-chip is-soon" style="${tint}">${s.label} <i>soon</i></span>`;
+  return `<span class="st-chip" style="--i:${i}">&mdash;</span>`;
 }).join('');
 /// Changes exactly when what the tiers pay does, which on the deployed office is the contract's call.
-const ladderKey = () => tierAssets(LEVEL_CAP).join('|');
+const ladderKey = () => levelSlots(LEVEL_CAP).map((s) => `${s.state}:${s.label}`).join('|');
 const SINK_TINT = {
   refurbish: pigment('#ff6b35'), upgrade: pigment('#a78bfa'), card: pigment('#7ad6ff'),
 };
@@ -542,8 +544,11 @@ export function createStats() {
       // The chips are drawn when the sheet is built, which on the deployed office is before the
       // chain has said what each tier pays - so they are redrawn whenever that answer changes.
       if (laddered !== ladderKey()) r.row.querySelector('.st-bar__chips').innerHTML = chipsFor(t.level);
-      const pays = tierAssets(t.level).filter(isAsset);
-      tipFor.set(r.row, `Level ${t.level}, ${t.name}: ${t.count} of ${s.agents} desks — paid in ${pays.join(', ')}`);
+      const slots = levelSlots(t.level);
+      const pays = slots.filter((x) => x.state === 'live').map((x) => x.label);
+      const soon = slots.filter((x) => x.state === 'soon').map((x) => x.label);
+      tipFor.set(r.row, `Level ${t.level}, ${t.name}: ${t.count} of ${s.agents} desks — paid in ${pays.join(', ')}`
+        + (soon.length ? `; ${soon.join(', ')} coming soon` : ''));
       r.row.dataset.tip = '1';
     });
     laddered = ladderKey();

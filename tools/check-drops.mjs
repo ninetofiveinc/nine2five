@@ -256,7 +256,7 @@ const BUDGET = { [ETH]: 1_000_000n, [SPY]: 1_000_000n, [NVDA]: 1_000_000n };
 
 // --- the catalogue, and who decides what is live -----------------------------------
 {
-  const { protocol, tierAssets, isAsset, stocks } = await import('../src/mining.js');
+  const { protocol, tierAssets, levelSlots, isAsset, stocks } = await import('../src/mining.js');
   const { ASSETS, assetBy } = await import('../src/assets.js');
   const { stocksFrom } = await import('./publish-drops.mjs');
   const before = { ...protocol };
@@ -273,7 +273,11 @@ const BUDGET = { [ETH]: 1_000_000n, [SPY]: 1_000_000n, [NVDA]: 1_000_000n };
   // placeholder line for each tier that pays nothing yet.
   Object.assign(protocol, { live: false, listed: null, pool: { buckets: [], toppedUsd: 0 } });
   ok(sig2(tierAssets(2)) === 'USDC|HYPE', `a level-2 desk is paid ${tierAssets(2)}`);
-  ok(tierAssets(5).length === 5 && tierAssets(5).filter(isAsset).length === 2, 'the unlisted tiers are not three separate placeholders');
+  // The three tiers above them name the stock that is waiting, marked soon - and a soon stock is
+  // not an asset the desk is paid: it must never count as one.
+  ok(sig2(tierAssets(5)) === 'USDC|HYPE|wNVDAx (soon)|wQQQx (soon)|wSPYx (soon)', `the ladder reads ${tierAssets(5)}`);
+  ok(tierAssets(5).filter(isAsset).length === 2, 'a stock that is only waiting counts as paid');
+  ok(sig2(levelSlots(5).map((s) => s.state)) === 'live|live|soon|soon|soon', 'the waiting tiers are not marked soon');
   ok(sig2(stocks({ seed: 3, level: 1, shifts: 4, gpu: 0, condition: 1 }, 0.1).map((h) => h.symbol)) === 'USDC', 'a level-1 desk holds an asset its level does not open');
 
   // Once the contract lists the stocks, the same functions show them with no new build - and at
@@ -281,6 +285,7 @@ const BUDGET = { [ETH]: 1_000_000n, [SPY]: 1_000_000n, [NVDA]: 1_000_000n };
   protocol.listed = { USDC: 1, HYPE: 2, wNVDAx: 3, wQQQx: 4, wSPYx: 3 };
   ok(sig2(tierAssets(3)) === 'USDC|HYPE|wNVDAx|wSPYx', `a level-3 desk is paid ${tierAssets(3)} once two stocks sit at tier 3`);
   ok(tierAssets(5).filter(isAsset).length === 5 && tierAssets(5).length === 6, 'tier 5 should be the one placeholder left once wSPYx is registered at tier 3');
+  ok(levelSlots(5).every((s) => s.state !== 'soon') && levelSlots(5).at(-1).state === 'empty', 'a registered stock is still marked soon');
   ok(stocks({ seed: 3, level: 3, shifts: 4, gpu: 0, condition: 1 }, 0.1).length === 4, 'a level-3 desk does not hold the stocks its level opens');
   // And an asset the contract has dropped is gone again.
   protocol.listed = { USDC: 1 };

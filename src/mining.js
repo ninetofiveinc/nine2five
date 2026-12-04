@@ -40,21 +40,31 @@ export const DESK_NAMES = ['Hot desk', 'Single screen', 'Dual screen', 'Trading 
 // and on the sample floor, it is the catalogue's own `listed` flags. So the three xStocks waiting
 // at tiers 3 to 5 appear here the moment the owner registers them, without a new build.
 //
-// ponytail: a tier nothing is registered in shows placeholder copy, so until the xStocks are live
-// three of the four upgrade steps still buy nothing. The lines are numbered rather than one phrase
-// repeated, because the panel prints the whole cumulative list and three identical strings would
-// read as a stutter instead of three separate empty slots.
+// ponytail: until the xStocks are registered, three of the four upgrade steps still buy nothing.
+// Those tiers name the stock that is waiting and mark it "soon" rather than passing it off as paid.
+// A tier with nothing waiting either falls back to placeholder copy - numbered rather than one
+// phrase repeated, because the panel prints the whole cumulative list and three identical strings
+// would read as a stutter instead of three separate empty slots.
 const EMPTY_TIER = ['', '', '3rd source (unlisted)', '4th source (unlisted)', 'new listings first'];
 const tierOfAsset = (a) => (protocol.listed ? protocol.listed[a.symbol] : a.listed ? a.tier : undefined);
 /// The assets live at this tier, as catalogue entries.
 const listedAt = (tier) => ASSETS.filter((a) => tierOfAsset(a) === tier);
-/// What one tier pays: the tickers live at it, or a single placeholder line if nothing is yet.
-export const tierPays = (tier) => {
-  const live = listedAt(tier).map((a) => a.symbol);
-  return live.length ? live : [EMPTY_TIER[tier - 1]];
+/// One tier's lines, each `{ label, state }`. 'live' is an asset the pool lists at this tier and
+/// pays. 'soon' is a catalogue asset waiting to be registered here: it is named so a holder can
+/// see what the level is for, and marked so nobody reads it as something the desk is paid today.
+/// 'empty' is a tier with neither, and gets one placeholder line.
+export const tierSlots = (tier) => {
+  const live = listedAt(tier).map((a) => ({ label: a.symbol, state: 'live' }));
+  if (live.length) return live;
+  const soon = ASSETS.filter((a) => a.tier === tier && tierOfAsset(a) === undefined).map((a) => ({ label: a.symbol, state: 'soon' }));
+  return soon.length ? soon : [{ label: EMPTY_TIER[tier - 1], state: 'empty' }];
 };
-/// Everything a desk at this level can be paid in, tiers below it included.
-export const tierAssets = (level) => Array.from({ length: level }, (_, i) => tierPays(i + 1)).flat();
+/// Every line a desk at this level shows, tiers below it included.
+export const levelSlots = (level) => Array.from({ length: level }, (_, i) => tierSlots(i + 1)).flat();
+const slotText = (s) => (s.state === 'soon' ? `${s.label} (soon)` : s.label);
+/// The same, as plain text: what one tier pays, and everything a level can be paid in.
+export const tierPays = (tier) => tierSlots(tier).map(slotText);
+export const tierAssets = (level) => levelSlots(level).map(slotText);
 /// Whether a line from tierAssets is an asset rather than a placeholder.
 export const isAsset = (label) => ASSETS.some((a) => a.symbol === label);
 const UPGRADE_COST = [120, 120, 120, 120];   // flat: every step buys one more row of assets

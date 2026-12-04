@@ -5,7 +5,7 @@ import { createTurntable } from './turntable.js';
 import { createChart } from './chart.js';
 import {
   power, pending, networkPower, stocks, hashrate, upgradeCost, refurbishCost, profitAt, profitSeries, shareOf,
-  spend, dropUsd, protocol, LEVEL_CAP, tierAssets, DESK_NAMES, TOKEN, EPOCH_SECONDS, FRAMES,
+  spend, dropUsd, protocol, LEVEL_CAP, levelSlots, tierSlots, DESK_NAMES, TOKEN, EPOCH_SECONDS, FRAMES,
   POOL_PER_WEEK, CONDITION_FLOOR, SEATS, CARDS, card, ratedPower, refurbishPayback, HOLD_AMOUNT,
   money, token, usd, usdFine, usdShort, compact, percent, shiftsText,
 } from './mining.js';
@@ -384,6 +384,10 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
   wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });   // click the backdrop
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wrap.hidden) close(); });
 
+  // draw() runs several times a second. Markup is written only when it changes, so a badge is not
+  // torn down and rebuilt under the pointer.
+  const setMarkup = (node, html) => { if (node.dataset.markup !== html) { node.innerHTML = html; node.dataset.markup = html; } };
+
   let chartAt = -99;
   function draw(redrawChart = false) {
     if (!me) return;
@@ -416,10 +420,11 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
     const cost = upgradeCost(p.level);
     const fitted = card(p);
     // A level is a licence, not a speed, so what it buys is a list of tickers rather than a figure.
-    parts.paidIn.textContent = tierAssets(p.level).join(', ');
-    parts.next.textContent = cost === null
-      ? 'At the cap'
-      : `${DESK_NAMES[p.level]}, adds ${tierAssets(p.level + 1).slice(tierAssets(p.level).length).join(', ')}`;
+    // A stock that is waiting to be registered is named and badged, never passed off as paid today.
+    // The labels are the catalogue's own constants, so they are safe to set as markup.
+    const line = (s) => (s.state === 'soon' ? `${s.label} <span class="soon">Soon</span>` : s.label);
+    setMarkup(parts.paidIn, levelSlots(p.level).map(line).join(', '));
+    setMarkup(parts.next, cost === null ? 'At the cap' : `${DESK_NAMES[p.level]}, adds ${tierSlots(p.level + 1).map(line).join(', ')}`);
     setLever(parts.upgrade, cost === null ? 'Max level reached' : blocked(cost) || `Upgrade for ${money(cost)} $${TOKEN}`,
       cost === null || Boolean(blocked(cost)));
 
