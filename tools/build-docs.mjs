@@ -7,6 +7,7 @@
 // visible rather than silently wrong.
 //
 //   node tools/build-docs.mjs
+import { statSync } from 'node:fs';
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,18 +62,28 @@ function render(md) {
       const name = fig[1];
       const f = FIGURES[name];
       if (!f) throw new Error(`${SRC}:${i + 1}  unknown figure "${name}". Known: ${Object.keys(FIGURES).join(', ')}`);
+      // The first use of a figure can be linked to: /docs/#fig-<name>.
+      const anchor = figs.includes(name) ? '' : ` id="fig-${name}"`;
       figs.push(name);
       // A drawing goes in the same scrolling box the wide tables use. Left to shrink to a phone's
       // width its 10px labels land around 5px, which is not small so much as absent; it would
       // rather be scrolled than squinted at. Photographs reflow fine and are left alone.
+      // A film waits for its play button before it fetches anything (preload="none"), so the page
+      // costs a reader the poster and no more.
       const art = f.draw
         ? `<div class="scroll">${f.draw().svg}</div>`
-        : `<img src="${f.img}" alt="${esc(f.alt)}" loading="lazy" decoding="async" />`;
+        : f.video
+          ? `<video controls playsinline preload="none" poster="${f.poster}" aria-label="${esc(f.alt)}"><source src="${f.video}" type="video/mp4" /></video>`
+          : `<img src="${f.img}" alt="${esc(f.alt)}" loading="lazy" decoding="async" />`;
       // On a narrow screen a drawing is cut off by its scrolling box, which reads as broken rather
       // than as scrollable the way a cut-off table does. The hint only renders below 760px.
       const hint = f.draw ? '<span class="hint">drag sideways for the rest</span>' : '';
-      html.push(`<figure class="fig${f.wide ? ' is-wide' : ''}">${art}`
-        + `<figcaption>${inline(f.caption)}${hint}</figcaption></figure>`);
+      // The size is read off the file, so the link cannot promise a download it is not.
+      const save = f.video
+        ? `<a class="save" href="${f.video}" download>Download the video &middot; MP4, ${(statSync(join(root, 'public', f.video)).size / 1e6).toFixed(1)} MB</a>`
+        : '';
+      html.push(`<figure${anchor} class="fig${f.wide ? ' is-wide' : ''}">${art}`
+        + `<figcaption>${inline(f.caption)}${hint}${save}</figcaption></figure>`);
       i++;
       continue;
     }
@@ -130,10 +141,11 @@ const { body, toc, figs } = render(md);
 // thing that survives a glance at the page. Fail here instead.
 for (const name of new Set(figs)) {
   const f = FIGURES[name];
-  if (!f.img) continue;
-  await access(join(root, 'public', f.img)).catch(() => {
-    throw new Error(`figure "${name}" wants public${f.img}, which does not exist`);
-  });
+  for (const file of [f.img, f.video, f.poster].filter(Boolean)) {
+    await access(join(root, 'public', file)).catch(() => {
+      throw new Error(`figure "${name}" wants public${file}, which does not exist`);
+    });
+  }
 }
 
 // Only the drawings that are actually used, so an unreferenced one costs nothing.
@@ -223,10 +235,19 @@ const page = `<!doctype html>
   li.task.is-done::before { content: '\\2713'; display: grid; place-items: center; font-size: 10px; border-color: var(--signal); color: var(--signal); }
 
   .fig {
+    scroll-margin-top: 76px;   /* a linked figure stops below the sticky bar, not under it */
     margin: 26px 0 28px; padding: 16px 16px 0; border: 1px solid var(--line); border-radius: 7px;
     background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,0));
   }
-  .fig img, .fig svg { display: block; width: 100%; height: auto; border-radius: 4px; }
+  .fig img, .fig svg, .fig video { display: block; width: 100%; height: auto; border-radius: 4px; }
+  /* The ratio holds the box open before the poster arrives, so the text under it does not jump. */
+  .fig video { aspect-ratio: 16 / 9; background: #f5efe3; }
+  .fig .save {
+    display: block; width: fit-content; margin-top: 11px; padding: 10px 14px;
+    border: 1px solid rgba(20,20,20,.3); border-radius: 4px; color: var(--ink);
+    font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+  }
+  .fig .save:hover { border-color: var(--ember); }
   .fig img { max-width: 560px; margin: 0 auto; }
   .fig.is-wide img { max-width: 100%; }
   .fig .scroll { margin: 0; }

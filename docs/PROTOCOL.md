@@ -85,6 +85,8 @@ with no redeploy. They are the wrapped form on purpose: a plain xStock's balance
 dividend lands, and a pool that counts what it owes in fixed amounts cannot hold that. Addresses,
 how each was verified, and how the buckets are bought and funded are in `docs/STOCKS.md`.
 
+<!-- fig: stock-intro -->
+
 **A level is only worth what its bucket holds.** A desk draws one asset an epoch from the ones its
 level opens, and is paid 4% of that asset's bucket, shared with the other desks that drew it. The
 draw does not weigh the buckets, so a stock bucket much thinner than the USDC and HYPE ones makes an

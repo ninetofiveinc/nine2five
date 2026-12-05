@@ -364,6 +364,14 @@ export const FIGURES = {
     alt: 'The desk panel at level 4, listing USDC, HYPE, wNVDAx and wQQQx.',
     caption: 'A level-4 desk. Every level it has reached added one asset to what it can be paid in; the next adds the S&P 500.',
   },
+  // A film rather than a still: build-docs.mjs gives it a player and a link that saves the file.
+  'stock-intro': {
+    video: '/media/nine2five-stock-rewards-intro.mp4',
+    poster: '/media/nine2five-stock-rewards-intro.jpg',
+    alt: 'A 27-second animation: the five levels as a staircase, then one epoch drawing one asset for a level-5 desk.',
+    caption: 'The stock update in 27 seconds: the ladder, then one epoch drawing one asset for a corner office.',
+    wide: true,
+  },
   'ui-holdings': {
     img: '/figures/ui-holdings.png',
     alt: 'Assets mined: 43.264 USDC and 1.216 HYPE.',

@@ -79,10 +79,19 @@
   li.task.is-done::before { content: '\2713'; display: grid; place-items: center; font-size: 10px; border-color: var(--signal); color: var(--signal); }
 
   .fig {
+    scroll-margin-top: 76px;   /* a linked figure stops below the sticky bar, not under it */
     margin: 26px 0 28px; padding: 16px 16px 0; border: 1px solid var(--line); border-radius: 7px;
     background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,0));
   }
-  .fig img, .fig svg { display: block; width: 100%; height: auto; border-radius: 4px; }
+  .fig img, .fig svg, .fig video { display: block; width: 100%; height: auto; border-radius: 4px; }
+  /* The ratio holds the box open before the poster arrives, so the text under it does not jump. */
+  .fig video { aspect-ratio: 16 / 9; background: #f5efe3; }
+  .fig .save {
+    display: block; width: fit-content; margin-top: 11px; padding: 10px 14px;
+    border: 1px solid rgba(20,20,20,.3); border-radius: 4px; color: var(--ink);
+    font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+  }
+  .fig .save:hover { border-color: var(--ember); }
   .fig img { max-width: 560px; margin: 0 auto; }
   .fig.is-wide img { max-width: 100%; }
   .fig .scroll { margin: 0; }
@@ -238,7 +247,7 @@
 <h1 id="nine2five-how-it-works">Nine2Five — how it works</h1>
 <p>An office on Elysium. Hold $925, take one of 200 desks, and your agent works the shift whether or not you are watching. It is paid in real assets — USDC, HYPE and, from level 3, tokenised stock — out of a pool that is topped up by hand.</p>
 <p>The protocol mints nothing. Every $925 that passes through it is destroyed.</p>
-<figure class="fig is-wide"><img src="/office-plan.png" alt="The Nine2Five floor seen from directly above: desks, meeting rooms and walkways." loading="lazy" decoding="async" /><figcaption>The floor, from above. Two hundred desks, and an agent at each one that is taken.</figcaption></figure>
+<figure id="fig-office-plan" class="fig is-wide"><img src="/office-plan.png" alt="The Nine2Five floor seen from directly above: desks, meeting rooms and walkways." loading="lazy" decoding="async" /><figcaption>The floor, from above. Two hundred desks, and an agent at each one that is taken.</figcaption></figure>
 <hr />
 <h2 id="1-the-one-paragraph-version">1. The one-paragraph version</h2>
 <p>Holding 1,000,000 $925 qualifies an address for a desk. A desk has a <strong>graphics card</strong>, which decides how fast it mines, and a <strong>level</strong>, which decides which assets it may be paid in. Each epoch — one day — the whole floor shares a pool of real assets, split by mining power. Desks wear out and have to be refurbished. Upgrading, fitting a card and refurbishing all cost $925, and all of it is burned.</p>
@@ -251,7 +260,7 @@
 <p><strong>Breadth is not zero-sum.</strong> A level-4 desk being paid in its own ticker takes nothing from the desk beside</p>
 <p>it. Levelling up buys a *different* reward, not a bigger slice of the same one.</p>
 <p>So a level-1 desk with the top card out-earns a level-5 desk with the stock card. That is not a bug; it is the whole point. <code>test_level_buys_breadth_not_power</code> pins it.</p>
-<figure class="fig is-wide"><div class="scroll"><svg viewBox="0 0 660 290" role="img" aria-labelledby="f2l-t">
+<figure id="fig-two-levers" class="fig is-wide"><div class="scroll"><svg viewBox="0 0 660 290" role="img" aria-labelledby="f2l-t">
   <title id="f2l-t">Two levers: the card changes how much a desk is paid, the level changes only which assets it arrives as.</title>
 
   <text class="f2l-h" x="0" y="16">LEVER 1 &#183; THE CARD</text>
@@ -320,7 +329,7 @@
 <h3 id="cards">Cards</h3>
 <div class="scroll"><table><thead><tr><th>Card</th><th>Power</th><th>Wear / epoch</th><th>Cost</th><th>Upkeep</th></tr></thead><tbody><tr><td>Ledger 4</td><td>1,000</td><td>2.0%</td><td>issued with the desk</td><td>117 $925 every 33 days (~$9.95)</td></tr><tr><td>Quant 8X</td><td>1,450</td><td>2.4%</td><td>240 $925 (~$20)</td><td>170 $925 every 27 days (~$14.42)</td></tr><tr><td>Arbiter 16 Pro</td><td>2,100</td><td>3.94%</td><td>240 $925 (~$20)</td><td>246 $925 every 16 days (~$20.88)</td></tr></tbody></table></div>
 <p>Both paid cards cost the same deliberately: what separates them is upkeep, not price. The Arbiter's wear is set so that its *net* lands on the Quant's — see section 7.</p>
-<figure class="fig"><img src="/figures/ui-card.png" alt="The graphics card panel, with the Arbiter 16 Pro selected." loading="lazy" decoding="async" /><figcaption>Fitting a card. The three numbers that matter are rated speed, desk wear and what it costs to feed.</figcaption></figure>
+<figure id="fig-ui-card" class="fig"><img src="/figures/ui-card.png" alt="The graphics card panel, with the Arbiter 16 Pro selected." loading="lazy" decoding="async" /><figcaption>Fitting a card. The three numbers that matter are rated speed, desk wear and what it costs to feed.</figcaption></figure>
 <h3 id="levels">Levels</h3>
 <p><strong>The ladder is laddered by funding source.</strong> Each source happens to arrive as a different asset, so</p>
 <p>the tier mechanism — which gates by asset — can express it without a single contract change.</p>
@@ -328,9 +337,10 @@
 <p>Each tier is cumulative, and every level above the first holds exactly one slot. An upgrade costs a flat 120 $925 and buys breadth rather than power: one more asset the desk can be paid in.</p>
 <p>**What level 2 actually buys is the difference between being paid dollars and being paid an asset</p>
 <p>that can move.** A hot desk earns USDC. A single screen also earns HYPE — the gas token, and the thing the creator fee arrives as. That is a real product without needing an equity to exist.</p>
-<figure class="fig"><img src="/figures/ui-desk.png" alt="The desk panel at level 4, listing USDC, HYPE, wNVDAx and wQQQx." loading="lazy" decoding="async" /><figcaption>A level-4 desk. Every level it has reached added one asset to what it can be paid in; the next adds the S&amp;P 500.</figcaption></figure>
+<figure id="fig-ui-desk" class="fig"><img src="/figures/ui-desk.png" alt="The desk panel at level 4, listing USDC, HYPE, wNVDAx and wQQQx." loading="lazy" decoding="async" /><figcaption>A level-4 desk. Every level it has reached added one asset to what it can be paid in; the next adds the S&amp;P 500.</figcaption></figure>
 <p><strong>Levels 3 to 5 pay tokenised stock.</strong> Three wrapped xStocks were registered on the pool on</p>
 <p>4 December 2026 — <code>wNVDAx</code> at level 3, <code>wQQQx</code> at level 4, <code>wSPYx</code> at level 5 — through <code>setAsset</code>, with no redeploy. They are the wrapped form on purpose: a plain xStock's balance moves when a dividend lands, and a pool that counts what it owes in fixed amounts cannot hold that. Addresses, how each was verified, and how the buckets are bought and funded are in <code>docs/STOCKS.md</code>.</p>
+<figure id="fig-stock-intro" class="fig is-wide"><video controls playsinline preload="none" poster="/media/nine2five-stock-rewards-intro.jpg" aria-label="A 27-second animation: the five levels as a staircase, then one epoch drawing one asset for a level-5 desk."><source src="/media/nine2five-stock-rewards-intro.mp4" type="video/mp4" /></video><figcaption>The stock update in 27 seconds: the ladder, then one epoch drawing one asset for a corner office.<a class="save" href="/media/nine2five-stock-rewards-intro.mp4" download>Download the video &middot; MP4, 3.7 MB</a></figcaption></figure>
 <p><strong>A level is only worth what its bucket holds.</strong> A desk draws one asset an epoch from the ones its</p>
 <p>level opens, and is paid 4% of that asset's bucket, shared with the other desks that drew it. The draw does not weigh the buckets, so a stock bucket much thinner than the USDC and HYPE ones makes an epoch that lands on it a lean one. The stock buckets were opened with a small first purchase; what each holds is on the Statistics sheet in the app, read from the contract.</p>
 <p><strong>One honesty note.</strong> The source-per-tier story is narrative, not mechanism. <code>StockDrop</code>'s buckets</p>
@@ -349,7 +359,7 @@ REFURB_RATE       0.18 $925 per point of power restored</code></pre>
 <pre><code>condition(t) = max(0.35, 1 − wear_card × (t − refurbishedAt) / EPOCH)
 power        = cardPower(card) × condition</code></pre>
 <p>Condition falls continuously from the moment a desk is refurbished, and stops at 35%. A desk left at the floor still mines — at just over a third of what it could.</p>
-<figure class="fig is-wide"><div class="scroll"><svg viewBox="0 0 660 272" role="img" aria-labelledby="fwc-t">
+<figure id="fig-wear-curve" class="fig is-wide"><div class="scroll"><svg viewBox="0 0 660 272" role="img" aria-labelledby="fwc-t">
   <title id="fwc-t">Desk condition falling from 100 per cent to the 35 per cent floor: the Ledger takes 33 epochs, the Quant 27, the Arbiter 16.</title>
 
   <line class="fwc-grid" x1="60" y1="30.0" x2="610" y2="30.0" />
@@ -390,7 +400,7 @@ power        = cardPower(card) × condition</code></pre>
 <p>A tidy consequence: the recurring upkeep of a desk per day is</p>
 <pre><code>cardPower × REFURB_RATE × wear</code></pre>
 <p>The <code>(1 − condition)</code> and the cycle length cancel out. That is where the upkeep column above comes from.</p>
-<figure class="fig"><img src="/figures/ui-wear.png" alt="A desk at 59 per cent condition, with the cost to refurbish it." loading="lazy" decoding="async" /><figcaption>A desk at 59%. The panel prices the refurbishment against the floor, so it can say whether it is worth doing.</figcaption></figure>
+<figure id="fig-ui-wear" class="fig"><img src="/figures/ui-wear.png" alt="A desk at 59 per cent condition, with the cost to refurbish it." loading="lazy" decoding="async" /><figcaption>A desk at 59%. The panel prices the refurbishment against the floor, so it can say whether it is worth doing.</figcaption></figure>
 <h3 id="your-share-of-a-drop">Your share of a drop</h3>
 <pre><code>share_i  = cardPower_i × condition_i / Σ cardPower_j
 payout_i = pot × share_i</code></pre>
@@ -418,7 +428,7 @@ payout_i = pot × share_i</code></pre>
 <p>pays <strong>$28.57/day forever</strong>.</p>
 <div class="scroll"><table><thead><tr><th>Week</th><th>Pool</th><th>Paid that week</th></tr></thead><tbody><tr><td>1</td><td>$177.54</td><td>$29.56 (15%)</td></tr><tr><td>2</td><td>$310.95</td><td>$71.93 (36%)</td></tr><tr><td>4</td><td>$486.53</td><td>$127.68 (64%)</td></tr><tr><td>8</td><td>$641.66</td><td>$176.94 (88%)</td></tr></tbody></table></div>
 <p>Two months to within 12% of the ceiling. Week one pays a sixth of what a steady week pays, and that is the mechanism working, not a shortfall. Seed the pool with $714 up front if you want it full on day one.</p>
-<figure class="fig is-wide"><div class="scroll"><svg viewBox="0 0 660 258" role="img" aria-labelledby="fpr-t">
+<figure id="fig-pool-ramp" class="fig is-wide"><div class="scroll"><svg viewBox="0 0 660 258" role="img" aria-labelledby="fpr-t">
   <title id="fpr-t">The pool climbing toward its $714 ceiling: two months reaches within twelve per cent of it.</title>
 
   <line class="fpr-ceil" x1="60" y1="41.3" x2="640" y2="41.3" />
@@ -447,7 +457,7 @@ payout_i = pot × share_i</code></pre>
 </svg></div><figcaption>Funded at $28.57 a day and drawn at 4% of its balance, a bucket settles at 25 days of its own income. Seeding it to $714 skips the ramp.<span class="hint">drag sideways for the rest</span></figcaption></figure>
 <p><strong>That $714 is two buckets, but not two equal buckets.</strong> USDC and HYPE are separate, each releasing</p>
 <p>4% of its own balance. Because HYPE is tier 2, a level-1 desk never opens it — so <strong>on day one the whole $714 goes into USDC and no HYPE is bought at all.</strong></p>
-<figure class="fig"><img src="/figures/ui-holdings.png" alt="Assets mined: 43.264 USDC and 1.216 HYPE." loading="lazy" decoding="async" /><figcaption>The two buckets as a holder sees them. USDC does not move; HYPE does, which is the whole of what level 2 buys.</figcaption></figure>
+<figure id="fig-ui-holdings" class="fig"><img src="/figures/ui-holdings.png" alt="Assets mined: 43.264 USDC and 1.216 HYPE." loading="lazy" decoding="async" /><figcaption>The two buckets as a holder sees them. USDC does not move; HYPE does, which is the whole of what level 2 buys.</figcaption></figure>
 <p>The HYPE share grows as desks upgrade, toward a ceiling of 50% that it reaches only if every desk on the floor is level 2 or higher:</p>
 <pre><code>HYPE share = (rated power at level 2+ ÷ 2) ÷ (total rated power)</code></pre>
 <p><code>conversionPlan()</code> in <code>tools/publish-drops.mjs</code> is that formula, and a dry run prints the split every</p>
@@ -460,7 +470,7 @@ payout_i = pot × share_i</code></pre>
 <p>7 × L1 Ledger, 3 × L1 Quant, 4 × L2 Ledger, 2 × L3 Quant, 2 × L4 Quant, 1 × L4 Arbiter, 1 × L5 Arbiter. Total rated power <strong>25,350</strong>. Pool at steady state, paying $28.57/day.</p>
 <div class="scroll"><table><thead><tr><th>Desk</th><th>Share</th><th>Per day</th><th>Per month</th></tr></thead><tbody><tr><td>Ledger 4</td><td>3.945%</td><td>$1.13</td><td>$33.81</td></tr><tr><td>Quant 8X</td><td>5.720%</td><td>$1.63</td><td>$49.03</td></tr><tr><td>Arbiter 16 Pro</td><td>8.284%</td><td>$2.37</td><td>$71.01</td></tr></tbody></table></div>
 <p>Note that <strong>level does not appear</strong>. The L1 Quant and the L4 Quant earn exactly the same amount — they differ only in which tickers that amount can arrive as.</p>
-<figure class="fig"><img src="/figures/ui-profit.png" alt="Total profit of $85.83, with the last twenty-four hours charted." loading="lazy" decoding="async" /><figcaption>What a desk has been paid, in dollars at the time each drop landed.</figcaption></figure>
+<figure id="fig-ui-profit" class="fig"><img src="/figures/ui-profit.png" alt="Total profit of $85.83, with the last twenty-four hours charted." loading="lazy" decoding="async" /><figcaption>What a desk has been paid, in dollars at the time each drop landed.</figcaption></figure>
 <h3 id="net-of-upkeep">Net of upkeep</h3>
 <div class="scroll"><table><thead><tr><th>Card</th><th>Income</th><th>Upkeep</th><th>Net</th></tr></thead><tbody><tr><td>Ledger 4</td><td>$1.13</td><td>$0.31</td><td><strong>$0.82</strong></td></tr><tr><td>Quant 8X</td><td>$1.63</td><td>$0.53</td><td><strong>$1.10</strong></td></tr><tr><td>Arbiter 16 Pro</td><td>$2.37</td><td>$1.26</td><td><strong>$1.11</strong></td></tr></tbody></table></div>
 <h3 id="payback-on-a-card">Payback on a card</h3>
@@ -509,7 +519,7 @@ OFFICE=0x… DROPS=0x… PUBLISHER_KEY=0x… node tools/publish-drops.mjs --publ
 <p>less than the last one did, <code>publish()</code> refuses the lower total, and anyone mid-claim is stranded.</p>
 <p><code>.github/workflows/drops.yml</code> runs this daily and commits the ledger back for exactly that reason —</p>
 <p>do not swap it for a cache that can be evicted.</p>
-<figure class="fig is-wide"><div class="scroll"><svg viewBox="0 0 660 200" role="img" aria-labelledby="fel-t">
+<figure id="fig-epoch-loop" class="fig is-wide"><div class="scroll"><svg viewBox="0 0 660 200" role="img" aria-labelledby="fel-t">
   <title id="fel-t">One epoch: read the floor, draw an asset per desk, split each bucket, commit the root, then a thirty minute window before it goes live.</title>
 
   <line class="fel-rail" x1="60" y1="70" x2="465" y2="70" />
