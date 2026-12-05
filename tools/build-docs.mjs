@@ -124,10 +124,11 @@ function render(md) {
       continue;
     }
 
-    // Anything else is a paragraph, which runs until a blank line.
-    const buf = [];
-    while (i < lines.length && lines[i].trim() && !/^[|#`\-*<]/.test(lines[i])) buf.push(lines[i++]);
-    if (!buf.length) { html.push(`<p>${inline(lines[i++])}</p>`); continue; }
+    // Anything else is a paragraph, which runs until a blank line or the start of another block.
+    // What ends it has to be a whole block opener, not its first character: a line that begins
+    // with **bold** or `code` is still prose, and stopping there cut such paragraphs in two.
+    const buf = [lines[i++]];
+    while (i < lines.length && lines[i].trim() && !/^(\||#{1,4}\s|```|[-*]\s|-{3,}\s*$|<!--)/.test(lines[i])) buf.push(lines[i++]);
     html.push(`<p>${inline(buf.join(' '))}</p>`);
   }
 

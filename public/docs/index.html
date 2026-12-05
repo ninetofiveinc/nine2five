@@ -255,10 +255,8 @@
 <h2 id="2-the-two-levers-and-why-they-are-separate">2. The two levers, and why they are separate</h2>
 <div class="scroll"><table><thead><tr><th>Lever</th><th>Decides</th><th>Costs</th></tr></thead><tbody><tr><td><strong>Card</strong></td><td>how much you are paid</td><td>240 $925 (~$20)</td></tr><tr><td><strong>Level</strong></td><td>what you are paid *in*</td><td>120 $925 (~$10) per step</td></tr></tbody></table></div>
 <p>This split is the core design decision and it is worth stating why.</p>
-<p><strong>Mining power is zero-sum.</strong> Your share is your power divided by the floor's power. When everybody</p>
-<p>upgrades, every share returns to where it started — so a lever that only sells power is a treadmill that extracts tokens and gives nothing back.</p>
-<p><strong>Breadth is not zero-sum.</strong> A level-4 desk being paid in its own ticker takes nothing from the desk beside</p>
-<p>it. Levelling up buys a *different* reward, not a bigger slice of the same one.</p>
+<p><strong>Mining power is zero-sum.</strong> Your share is your power divided by the floor's power. When everybody upgrades, every share returns to where it started — so a lever that only sells power is a treadmill that extracts tokens and gives nothing back.</p>
+<p><strong>Breadth is not zero-sum.</strong> A level-4 desk being paid in its own ticker takes nothing from the desk beside it. Levelling up buys a *different* reward, not a bigger slice of the same one.</p>
 <p>So a level-1 desk with the top card out-earns a level-5 desk with the stock card. That is not a bug; it is the whole point. <code>test_level_buys_breadth_not_power</code> pins it.</p>
 <figure id="fig-two-levers" class="fig is-wide"><div class="scroll"><svg viewBox="0 0 660 290" role="img" aria-labelledby="f2l-t">
   <title id="f2l-t">Two levers: the card changes how much a desk is paid, the level changes only which assets it arrives as.</title>
@@ -331,22 +329,16 @@
 <p>Both paid cards cost the same deliberately: what separates them is upkeep, not price. The Arbiter's wear is set so that its *net* lands on the Quant's — see section 7.</p>
 <figure id="fig-ui-card" class="fig"><img src="/figures/ui-card.png" alt="The graphics card panel, with the Arbiter 16 Pro selected." loading="lazy" decoding="async" /><figcaption>Fitting a card. The three numbers that matter are rated speed, desk wear and what it costs to feed.</figcaption></figure>
 <h3 id="levels">Levels</h3>
-<p><strong>The ladder is laddered by funding source.</strong> Each source happens to arrive as a different asset, so</p>
-<p>the tier mechanism — which gates by asset — can express it without a single contract change.</p>
+<p><strong>The ladder is laddered by funding source.</strong> Each source happens to arrive as a different asset, so the tier mechanism — which gates by asset — can express it without a single contract change.</p>
 <div class="scroll"><table><thead><tr><th>Level</th><th>Desk</th><th>Unlocks</th><th>Paid from</th><th>Cumulative menu</th></tr></thead><tbody><tr><td>1</td><td>Hot desk</td><td>USDC</td><td>the dev's weekly top-up</td><td>1 asset</td></tr><tr><td>2</td><td>Single screen</td><td><strong>HYPE</strong></td><td>the creator fee on Montra</td><td>2</td></tr><tr><td>3</td><td>Dual screen</td><td><strong>wNVDAx</strong>, NVIDIA</td><td>the dev, bought with HYPE</td><td>3</td></tr><tr><td>4</td><td>Trading desk</td><td><strong>wQQQx</strong>, Nasdaq-100</td><td>the dev, bought with HYPE</td><td>4</td></tr><tr><td>5</td><td>Corner office</td><td><strong>wSPYx</strong>, S&amp;P 500</td><td>the dev, bought with HYPE</td><td>5</td></tr></tbody></table></div>
 <p>Each tier is cumulative, and every level above the first holds exactly one slot. An upgrade costs a flat 120 $925 and buys breadth rather than power: one more asset the desk can be paid in.</p>
-<p>**What level 2 actually buys is the difference between being paid dollars and being paid an asset</p>
-<p>that can move.** A hot desk earns USDC. A single screen also earns HYPE — the gas token, and the thing the creator fee arrives as. That is a real product without needing an equity to exist.</p>
+<p><strong>What level 2 actually buys is the difference between being paid dollars and being paid an asset that can move.</strong> A hot desk earns USDC. A single screen also earns HYPE — the gas token, and the thing the creator fee arrives as. That is a real product without needing an equity to exist.</p>
 <figure id="fig-ui-desk" class="fig"><img src="/figures/ui-desk.png" alt="The desk panel at level 4, listing USDC, HYPE, wNVDAx and wQQQx." loading="lazy" decoding="async" /><figcaption>A level-4 desk. Every level it has reached added one asset to what it can be paid in; the next adds the S&amp;P 500.</figcaption></figure>
-<p><strong>Levels 3 to 5 pay tokenised stock.</strong> Three wrapped xStocks were registered on the pool on</p>
-<p>4 December 2026 — <code>wNVDAx</code> at level 3, <code>wQQQx</code> at level 4, <code>wSPYx</code> at level 5 — through <code>setAsset</code>, with no redeploy. They are the wrapped form on purpose: a plain xStock's balance moves when a dividend lands, and a pool that counts what it owes in fixed amounts cannot hold that. Addresses, how each was verified, and how the buckets are bought and funded are in <code>docs/STOCKS.md</code>.</p>
+<p><strong>Levels 3 to 5 pay tokenised stock.</strong> Three wrapped xStocks were registered on the pool on 4 December 2026 — <code>wNVDAx</code> at level 3, <code>wQQQx</code> at level 4, <code>wSPYx</code> at level 5 — through <code>setAsset</code>, with no redeploy. They are the wrapped form on purpose: a plain xStock's balance moves when a dividend lands, and a pool that counts what it owes in fixed amounts cannot hold that. Addresses, how each was verified, and how the buckets are bought and funded are in <code>docs/STOCKS.md</code>.</p>
 <figure id="fig-stock-intro" class="fig is-wide"><video controls playsinline preload="none" poster="/media/nine2five-stock-rewards-intro.jpg" aria-label="A 27-second animation: the five levels as a staircase, then one epoch drawing one asset for a level-5 desk."><source src="/media/nine2five-stock-rewards-intro.mp4" type="video/mp4" /></video><figcaption>The stock update in 27 seconds: the ladder, then one epoch drawing one asset for a corner office.<a class="save" href="/media/nine2five-stock-rewards-intro.mp4" download>Download the video &middot; MP4, 3.7 MB</a></figcaption></figure>
-<p><strong>A level is only worth what its bucket holds.</strong> A desk draws one asset an epoch from the ones its</p>
-<p>level opens, and is paid 4% of that asset's bucket, shared with the other desks that drew it. The draw does not weigh the buckets, so a stock bucket much thinner than the USDC and HYPE ones makes an epoch that lands on it a lean one. The stock buckets were opened with a small first purchase; what each holds is on the Statistics sheet in the app, read from the contract.</p>
-<p><strong>One honesty note.</strong> The source-per-tier story is narrative, not mechanism. <code>StockDrop</code>'s buckets</p>
-<p>are keyed by asset, not by who funded them, so USDC from the creator fee and USDC from the dev land in the same bucket and nothing on chain enforces the split. More practically: the creator fee is the smaller leg, so once enough desks reach level 2 the HYPE bucket will need topping up from the dev's pocket too. Treat the table as what each level is *paid in*, which is enforced, rather than where the money came from, which is not.</p>
-<p>Tier 5 holds nothing at launch, deliberately. It is where assets added after launch are registered, so the corner office is the first desk that can be paid in a new listing. Which ticker sits in which tier is set on <code>StockDrop</code> and can be changed later through <code>setAsset</code> — unlike everything in</p>
-<p><code>Nine2Five</code>, which has no admin key at all.</p>
+<p><strong>A level is only worth what its bucket holds.</strong> A desk draws one asset an epoch from the ones its level opens, and is paid 4% of that asset's bucket, shared with the other desks that drew it. The draw does not weigh the buckets, so a stock bucket much thinner than the USDC and HYPE ones makes an epoch that lands on it a lean one. The stock buckets were opened with a small first purchase; what each holds is on the Statistics sheet in the app, read from the contract.</p>
+<p><strong>One honesty note.</strong> The source-per-tier story is narrative, not mechanism. <code>StockDrop</code>'s buckets are keyed by asset, not by who funded them, so USDC from the creator fee and USDC from the dev land in the same bucket and nothing on chain enforces the split. More practically: the creator fee is the smaller leg, so once enough desks reach level 2 the HYPE bucket will need topping up from the dev's pocket too. Treat the table as what each level is *paid in*, which is enforced, rather than where the money came from, which is not.</p>
+<p>Tier 5 holds nothing at launch, deliberately. It is where assets added after launch are registered, so the corner office is the first desk that can be paid in a new listing. Which ticker sits in which tier is set on <code>StockDrop</code> and can be changed later through <code>setAsset</code> — unlike everything in <code>Nine2Five</code>, which has no admin key at all.</p>
 <h3 id="constants">Constants</h3>
 <pre><code>EPOCH             1 day
 SEATS             200
@@ -404,28 +396,23 @@ power        = cardPower(card) × condition</code></pre>
 <h3 id="your-share-of-a-drop">Your share of a drop</h3>
 <pre><code>share_i  = cardPower_i × condition_i / Σ cardPower_j
 payout_i = pot × share_i</code></pre>
-<p><strong>Note the denominator: rated power, with no condition in it.</strong> This is not a typo and it is not the</p>
-<p>obvious formula.</p>
+<p><strong>Note the denominator: rated power, with no condition in it.</strong> This is not a typo and it is not the obvious formula.</p>
 <p>The obvious formula — dividing by condition-weighted power so shares always sum to 100% — turns wear into a <strong>transfer</strong> from worn desks to fresh ones. Here, wear is a cost the desk pays and nobody else collects: when desks are worn, the shares sum to *less* than the pot and the remainder is simply not committed. It stays in the pool and lengthens the runway.</p>
-<p><code>tools/check-drops.mjs</code> pins this: a fresh desk is paid exactly the same whether its neighbour is</p>
-<p>worn or not.</p>
+<p><code>tools/check-drops.mjs</code> pins this: a fresh desk is paid exactly the same whether its neighbour is worn or not.</p>
 <hr />
 <h2 id="5-the-reward-pool">5. The reward pool</h2>
 <p>The protocol pays in assets it does not create. The pool lives in <code>StockDrop</code>, is funded in USDC by hand, and is drawn down by the publisher once per epoch.</p>
 <h3 id="funding">Funding</h3>
-<p><strong>$200 a week, from two sources.</strong> The dev, and the creator fee that $925 earns on Montra. Neither is</p>
-<p>enforced on chain; both are manual transfers.</p>
+<p><strong>$200 a week, from two sources.</strong> The dev, and the creator fee that $925 earns on Montra. Neither is enforced on chain; both are manual transfers.</p>
 <div class="scroll"><table><thead><tr><th>Leg</th><th>Per week</th><th>Arrives as</th><th>Funds</th></tr></thead><tbody><tr><td>Dev, out of pocket</td><td>$160</td><td>USDC</td><td>tier 1</td></tr><tr><td>Creator fee on Montra</td><td>$40</td><td>HYPE</td><td>tier 2</td></tr></tbody></table></div>
 <p>The Montra fee accrues in <strong>HYPE</strong>, which is tier 2 — so unlike the Pons plan, which had to be sold into a stablecoin first, that leg goes into the pool as it arrives with nothing to convert. It is also why the ladder works at all: the two sources happen to arrive as the two assets the two tiers pay in.</p>
 <p>The $40 figure assumes the whole creator fee is routed to the pool, which needs roughly <strong>$952 a day of trading volume</strong> at Montra's default 1% tier. Below that the dev leg has to cover more than $160. See <code>contracts/NOTES-reward-math.md</code> §4.</p>
 <p>Player fees do <strong>not</strong> fund the pool. Every $925 spent on a desk is burned outright, so the money that leaves a player's wallet leaves the supply — it does not come back as a reward.</p>
 <h3 id="why-it-does-not-run-out">Why it does not run out</h3>
-<p><code>StockDrop</code> allows at most <strong>5% of a bucket's free balance per day</strong>, but that is a cap. The</p>
-<p>publisher commits <strong>4%</strong> (<code>DROP_BPS = 400</code>), kept under the cap so a late run cannot bump into it. 4% is the rate that decides what a holder receives, so it is the rate to model.</p>
+<p><code>StockDrop</code> allows at most <strong>5% of a bucket's free balance per day</strong>, but that is a cap. The publisher commits <strong>4%</strong> (<code>DROP_BPS = 400</code>), kept under the cap so a late run cannot bump into it. 4% is the rate that decides what a holder receives, so it is the rate to model.</p>
 <p>Funded once, a bucket decays; topped up at a steady rate <code>X</code>, it settles where inflow equals outflow:</p>
 <pre><code>0.04 × P = X   →   P = 25X</code></pre>
-<p><strong>A pool holds twenty-five days of its own income.</strong> At $28.57/day in, it settles around <strong>$714</strong> and</p>
-<p>pays <strong>$28.57/day forever</strong>.</p>
+<p><strong>A pool holds twenty-five days of its own income.</strong> At $28.57/day in, it settles around <strong>$714</strong> and pays <strong>$28.57/day forever</strong>.</p>
 <div class="scroll"><table><thead><tr><th>Week</th><th>Pool</th><th>Paid that week</th></tr></thead><tbody><tr><td>1</td><td>$177.54</td><td>$29.56 (15%)</td></tr><tr><td>2</td><td>$310.95</td><td>$71.93 (36%)</td></tr><tr><td>4</td><td>$486.53</td><td>$127.68 (64%)</td></tr><tr><td>8</td><td>$641.66</td><td>$176.94 (88%)</td></tr></tbody></table></div>
 <p>Two months to within 12% of the ceiling. Week one pays a sixth of what a steady week pays, and that is the mechanism working, not a shortfall. Seed the pool with $714 up front if you want it full on day one.</p>
 <figure id="fig-pool-ramp" class="fig is-wide"><div class="scroll"><svg viewBox="0 0 660 258" role="img" aria-labelledby="fpr-t">
@@ -455,13 +442,11 @@ payout_i = pot × share_i</code></pre>
   <text class="fpr-ax" x="610.0" y="232" text-anchor="middle">90</text>
   <text class="fpr-ax" x="60" y="250">$28.57 a day in &#183; 4% of the balance out &#183; settles where they meet</text>
 </svg></div><figcaption>Funded at $28.57 a day and drawn at 4% of its balance, a bucket settles at 25 days of its own income. Seeding it to $714 skips the ramp.<span class="hint">drag sideways for the rest</span></figcaption></figure>
-<p><strong>That $714 is two buckets, but not two equal buckets.</strong> USDC and HYPE are separate, each releasing</p>
-<p>4% of its own balance. Because HYPE is tier 2, a level-1 desk never opens it — so <strong>on day one the whole $714 goes into USDC and no HYPE is bought at all.</strong></p>
+<p><strong>That $714 is two buckets, but not two equal buckets.</strong> USDC and HYPE are separate, each releasing 4% of its own balance. Because HYPE is tier 2, a level-1 desk never opens it — so <strong>on day one the whole $714 goes into USDC and no HYPE is bought at all.</strong></p>
 <figure id="fig-ui-holdings" class="fig"><img src="/figures/ui-holdings.png" alt="Assets mined: 43.264 USDC and 1.216 HYPE." loading="lazy" decoding="async" /><figcaption>The two buckets as a holder sees them. USDC does not move; HYPE does, which is the whole of what level 2 buys.</figcaption></figure>
 <p>The HYPE share grows as desks upgrade, toward a ceiling of 50% that it reaches only if every desk on the floor is level 2 or higher:</p>
 <pre><code>HYPE share = (rated power at level 2+ ÷ 2) ÷ (total rated power)</code></pre>
-<p><code>conversionPlan()</code> in <code>tools/publish-drops.mjs</code> is that formula, and a dry run prints the split every</p>
-<p>time. Follow it rather than a fixed ratio: fund a bucket nobody can draw from and the money sits there, and underfund one that desks are drawing from and those desks are paid in lumps instead of daily. See <code>contracts/NOTES-reward-math.md</code> §2b.</p>
+<p><code>conversionPlan()</code> in <code>tools/publish-drops.mjs</code> is that formula, and a dry run prints the split every time. Follow it rather than a fixed ratio: fund a bucket nobody can draw from and the money sits there, and underfund one that desks are drawing from and those desks are paid in lumps instead of daily. See <code>contracts/NOTES-reward-math.md</code> §2b.</p>
 <h3 id="what-to-convert-the-usdc-into">What to convert the USDC into</h3>
 <p>Not everything, and not on arrival. <code>conversionPlan()</code> in <code>tools/publish-drops.mjs</code> reads the levels actually sitting at the desks and prints the split every run. A desk contributes its rated power evenly across every asset its level opens, which is the *expected* demand rather than one epoch's draw — stable enough to buy against.</p>
 <p>A floor of level-1 desks asks for nothing but tier 1. Higher tiers only start drawing budget once somebody has levelled into them, so no money is parked in a token nobody can receive.</p>
@@ -502,8 +487,7 @@ payout_i = pot × share_i</code></pre>
 <h3 id="stockdrop-sol"><code>StockDrop.sol</code></h3>
 <p>Holds the pool and pays it out against cumulative merkle roots.</p>
 <p>Has roles: an owner (manages the catalogue and can withdraw unallocated balance after 48 hours), a publisher (commits roots), and a guardian (can veto a root within 30 minutes).</p>
-<p><code>tierOf</code> records which desk level each asset is reserved for. <strong>Nothing in <code>claim</code> reads it</strong> — and</p>
-<p>that is deliberate. A drop is earned across an epoch at the level the desk held *then*, so a check at claim time would get both ends wrong: an address that levels up afterwards would collect an asset it never earned, and one that leaves its seat falls to level 0 and would lose a drop it did earn. The rule belongs in the publisher, and <code>tierOf</code> is what lets anyone audit a published tree against it. <code>test_claim_does_not_read_the_tier</code> exists to stop someone "fixing" this.</p>
+<p><code>tierOf</code> records which desk level each asset is reserved for. <strong>Nothing in <code>claim</code> reads it</strong> — and that is deliberate. A drop is earned across an epoch at the level the desk held *then*, so a check at claim time would get both ends wrong: an address that levels up afterwards would collect an asset it never earned, and one that leaves its seat falls to level 0 and would lose a drop it did earn. The rule belongs in the publisher, and <code>tierOf</code> is what lets anyone audit a published tree against it. <code>test_claim_does_not_read_the_tier</code> exists to stop someone "fixing" this.</p>
 <hr />
 <h2 id="10-running-it">10. Running it</h2>
 <h3 id="deploy">Deploy</h3>
@@ -515,10 +499,7 @@ forge script script/Deploy.s.sol --rpc-url elysium --broadcast</code></pre>
 <pre><code>OFFICE=0x… DROPS=0x… node tools/publish-drops.mjs              # dry run
 OFFICE=0x… DROPS=0x… PUBLISHER_KEY=0x… node tools/publish-drops.mjs --publish</code></pre>
 <p>Writes <code>public/drops.json</code> (the proofs the page fetches) and <code>tools/.drops/ledger.json</code>.</p>
-<p><strong>The ledger must survive between runs.</strong> Roots are cumulative; if it is lost, the next tree promises</p>
-<p>less than the last one did, <code>publish()</code> refuses the lower total, and anyone mid-claim is stranded.</p>
-<p><code>.github/workflows/drops.yml</code> runs this daily and commits the ledger back for exactly that reason —</p>
-<p>do not swap it for a cache that can be evicted.</p>
+<p><strong>The ledger must survive between runs.</strong> Roots are cumulative; if it is lost, the next tree promises less than the last one did, <code>publish()</code> refuses the lower total, and anyone mid-claim is stranded. <code>.github/workflows/drops.yml</code> runs this daily and commits the ledger back for exactly that reason — do not swap it for a cache that can be evicted.</p>
 <figure id="fig-epoch-loop" class="fig is-wide"><div class="scroll"><svg viewBox="0 0 660 200" role="img" aria-labelledby="fel-t">
   <title id="fel-t">One epoch: read the floor, draw an asset per desk, split each bucket, commit the root, then a thirty minute window before it goes live.</title>
 
@@ -558,11 +539,9 @@ OFFICE=0x… DROPS=0x… PUBLISHER_KEY=0x… node tools/publish-drops.mjs --publ
 <p>A holder does not have to open the app to see their agent. The panel gives them one line to paste:</p>
 <pre><code>curl -fsSL https://nine2five.studio/watch.mjs -o watch.mjs &amp;&amp; node watch.mjs n25_&lt;key&gt;</code></pre>
 <p>It prints the desk, its energy, mining power, share of the floor, what it earns a day, what is waiting to be pulled, and the state of the floor — refreshing on a timer until stopped.</p>
-<p><strong>The key is the holder's public address</strong>, base64url'd so it is short enough to paste. It is not a</p>
-<p>secret and it cannot sign: <code>watch.mjs</code> makes <code>eth_call</code> reads and nothing else, has no wallet code in it at all, and never prompts for anything. Nothing in Nine2Five will ever ask a holder to paste a private key, and the script says so in its own header.</p>
+<p><strong>The key is the holder's public address</strong>, base64url'd so it is short enough to paste. It is not a secret and it cannot sign: <code>watch.mjs</code> makes <code>eth_call</code> reads and nothing else, has no wallet code in it at all, and never prompts for anything. Nothing in Nine2Five will ever ask a holder to paste a private key, and the script says so in its own header.</p>
 <p>The script has <strong>no dependencies</strong>. It speaks JSON-RPC over <code>fetch</code> and decodes the handful of return values by hand, so it runs on a bare Node install with nothing to audit but the one file. Function selectors are hard-coded because that is cheaper than shipping a keccak implementation to compute four constants.</p>
-<p><code>tools/check-drops.mjs</code> checks the key against both implementations — the encoder in the page and</p>
-<p>the decoder in the script never import each other, which is exactly where a format quietly drifts.</p>
+<p><code>tools/check-drops.mjs</code> checks the key against both implementations — the encoder in the page and the decoder in the script never import each other, which is exactly where a format quietly drifts.</p>
 <h3 id="checks">Checks</h3>
 <pre><code>npm run check        # 11 browser and logic checks
 npm run check:drops  # the publisher's money maths, no browser
