@@ -11,7 +11,7 @@ whether or not you are watching. Nothing is deposited and nothing is locked.
 
 *Nine to five is the shift. The agent keeps it.*
 
-<a href="https://github.com/everynth/nine2five/actions/workflows/drops.yml"><img src="https://github.com/everynth/nine2five/actions/workflows/drops.yml/badge.svg" alt="Stock drops job" height="20"></a>
+<a href="https://github.com/ninetofiveinc/nine2five/actions/workflows/drops.yml"><img src="https://github.com/ninetofiveinc/nine2five/actions/workflows/drops.yml/badge.svg" alt="Stock drops job" height="20"></a>
 <a href="https://elysium.kinetiq.xyz/explorer"><img src="https://img.shields.io/badge/network-Elysium%2099901-141414" alt="Elysium, chain 99901" height="20"></a>
 <a href="contracts/src/Nine2Five.sol"><img src="https://img.shields.io/badge/office-no%20owner%2C%20no%20upgrade-ff9a3d" alt="The office has no owner and no upgrade path" height="20"></a>
 <a href="contracts/test/Fork.t.sol"><img src="https://img.shields.io/badge/fork%20tested-against%20mainnet-2fbd77" alt="Tested on a fork of mainnet" height="20"></a>
