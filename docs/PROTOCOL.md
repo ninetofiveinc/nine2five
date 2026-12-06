@@ -404,7 +404,8 @@ OFFICE=0x… DROPS=0x… node tools/publish-drops.mjs              # dry run
 OFFICE=0x… DROPS=0x… PUBLISHER_KEY=0x… node tools/publish-drops.mjs --publish
 ```
 
-Writes `public/drops.json` (the proofs the page fetches) and `tools/.drops/ledger.json`.
+Writes `public/drops.json` (the proofs the page fetches) and `tools/.drops/ledger.json`. The page
+reads the repo's own copy of the proofs, so a day's drop reaches holders without a deploy.
 
 **The ledger must survive between runs.** Roots are cumulative; if it is lost, the next tree promises
 less than the last one did, `publish()` refuses the lower total, and anyone mid-claim is stranded.

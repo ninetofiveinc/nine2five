@@ -498,7 +498,7 @@ forge script script/Deploy.s.sol --rpc-url elysium --broadcast</code></pre>
 <h3 id="publish-a-drop">Publish a drop</h3>
 <pre><code>OFFICE=0x… DROPS=0x… node tools/publish-drops.mjs              # dry run
 OFFICE=0x… DROPS=0x… PUBLISHER_KEY=0x… node tools/publish-drops.mjs --publish</code></pre>
-<p>Writes <code>public/drops.json</code> (the proofs the page fetches) and <code>tools/.drops/ledger.json</code>.</p>
+<p>Writes <code>public/drops.json</code> (the proofs the page fetches) and <code>tools/.drops/ledger.json</code>. The page reads the repo's own copy of the proofs, so a day's drop reaches holders without a deploy.</p>
 <p><strong>The ledger must survive between runs.</strong> Roots are cumulative; if it is lost, the next tree promises less than the last one did, <code>publish()</code> refuses the lower total, and anyone mid-claim is stranded. <code>.github/workflows/drops.yml</code> runs this daily and commits the ledger back for exactly that reason — do not swap it for a cache that can be evicted.</p>
 <figure id="fig-epoch-loop" class="fig is-wide"><div class="scroll"><svg viewBox="0 0 660 200" role="img" aria-labelledby="fel-t">
   <title id="fel-t">One epoch: read the floor, draw an asset per desk, split each bucket, commit the root, then a thirty minute window before it goes live.</title>

@@ -5,8 +5,9 @@
 # refuses the lower total, and anyone mid-claim is stranded. So this job commits it back, and that
 # commit is the backup. Do not switch it to a cache that can be evicted.
 #
-# public/drops.json carries the proofs the page fetches, so it is committed for the same reason and
-# ships with the next deploy.
+# public/drops.json carries the proofs the page fetches. The page reads this repo's copy of it
+# (src/chain.js, DROP_FILES), so the commit below is what puts a day's drop in front of a holder:
+# no deploy is needed. That only works while the repo is public and keeps this name.
 #
 # Secrets: OFFICE, DROPS, PUBLISHER_KEY. Optional: ELYSIUM_RPC, STOCKS.
 

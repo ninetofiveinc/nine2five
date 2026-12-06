@@ -274,13 +274,20 @@ export const assetName = (address) =>
   ASSET_NAMES[String(address).toLowerCase()]
   ?? { symbol: `${String(address).slice(0, 6)}…`, name: 'Unlisted asset', decimals: 18 };
 
+// The publisher's job commits the proofs to the repo once a day, and the site is deployed by hand,
+// so the copy that shipped with the last deploy can be days behind the root. The repo's own copy
+// is read first; the deployed one is what is left if GitHub cannot be reached. A stale or wrong
+// file costs nothing but a refused claim: the contract checks every proof against its own root.
+const DROP_FILES = ['https://raw.githubusercontent.com/ninetofiveinc/nine2five/main/public/drops.json', '/drops.json'];
 let dropFile = null;
 const loadDrops = async () => {
-  if (!dropFile) {
-    dropFile = fetch('/drops.json')
-      .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null);   // no file yet simply means no epoch has been published
-  }
+  dropFile ??= (async () => {
+    for (const url of DROP_FILES) {
+      const file = await fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (file?.proofs) return file;
+    }
+    return null;            // no file yet simply means no epoch has been published
+  })();
   return dropFile;
 };
 
