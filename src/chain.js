@@ -281,6 +281,9 @@ export const assetName = (address) =>
 // file costs nothing but a refused claim: the contract checks every proof against its own root.
 const DROP_FILES = ['https://raw.githubusercontent.com/ninetofiveinc/nine2five/main/public/drops.json', '/drops.json'];
 let dropFile = null;
+/// Read the file again on the next ask. The floor does this every couple of minutes, so a page left
+/// open sees the next root's drops without a reload.
+export const forgetDrops = () => { dropFile = null; };
 const loadDrops = async () => {
   dropFile ??= (async () => {
     for (const url of DROP_FILES) {

@@ -4,9 +4,10 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { initAgents, CHAR_SETS } from './agents.js';
 import { createCreator, loadCharacter } from './create.js';
-import { remembered } from './wallet.js';
-import { advance, protocol, freshDesk, houseNames, HOUSE_ROSTER, HOUSE_WALLETS } from './mining.js';
-import { configured, held, readAgent, readPool, readProtocol, tokens } from './chain.js';
+import { remembered, short } from './wallet.js';
+import { advance, protocol, freshDesk, houseNames, paidFrom, HOUSE_ROSTER, HOUSE_WALLETS } from './mining.js';
+import { configured, forgetDrops, held, readAgent, readDrops, readFloor, readPool, readProtocol, tokens } from './chain.js';
+import { SKIN_TONES } from './skin.js';
 import { createUI } from './ui.js';
 import { createShare } from './share.js';
 import { createHUD } from './hud.js';
@@ -409,6 +410,7 @@ async function seat(session, character) {
   byRoot.clear();
   agents.list.forEach((a) => byRoot.set(a.root, a));
   refreshPanels();
+  syncHolders();     // a desk taken a moment ago is not in the last read of the floor
 }
 /// A wallet's desk as the contract has it, in the shape a profile takes - or null if it holds none,
 /// which is also the answer when the chain cannot be reached: nobody is seated on a guess.
@@ -425,6 +427,38 @@ async function deskOf(address) {
 let agents = null;
 let player = null;
 const tags = createTags();
+
+// --- the desks holders have taken -----------------------------------------------
+// Read off the office contract, with what the pool has paid each one. refreshPanels() seats them.
+let holders = [];
+// ponytail: one floor() call, then a handful of reads per desk, every two minutes. Fine for the
+// tens of desks there are; at a full floor of 200 this wants one multicall built by hand, or an
+// indexer, rather than a loop of readDrops.
+async function syncHolders() {
+  if (!configured()) return;
+  try {
+    const floor = (await readFloor()).filter((d) => d.level > 0);
+    forgetDrops();
+    holders = await Promise.all(floor.map(async (d) => {
+      const [rows, balance] = await Promise.all([
+        readDrops(d.account, { settled: true }).catch(() => []),
+        held(d.account).catch(() => 0n),
+      ]);
+      return { ...d, held: tokens(balance), paid: paidFrom(rows) };
+    }));
+    if (agents) refreshPanels();
+  } catch { /* an RPC hiccup leaves the floor as it was last drawn */ }
+}
+
+/// Put a holder's agent in the body and skin tone they chose, which the contract stores as indexes
+/// into the cast and the tones. Done once per chair: the model is a download.
+async function dress(agent, holder) {
+  if (agent.holder === holder.account) return;
+  agent.holder = holder.account;
+  const cast = CHAR_SETS[castName] ?? CHAR_SETS.chibi;
+  const tone = SKIN_TONES.filter((t) => t.hex !== null)[holder.skin];
+  try { agent.useModel(await agents.load(cast.names[holder.character] ?? cast.names[0]), tone?.hex); } catch { /* keeps the body it had */ }
+}
 
 // A character is chosen from the header once a wallet is connected, and remembered for next time.
 const castName = params.get('chars') ?? 'chibi';
@@ -443,10 +477,29 @@ function refreshPanels() {
   // a fresh desk under its own wallet - including the chair a holder has just left, which goes back
   // to being the office's. Nothing has been earned until the pool pays it, so no career is shown
   // for anybody.
+  // Every desk a holder has taken is drawn too, in the chairs after the first, as the contract
+  // describes it and with what the pool has paid it. The first chair is the visitor's own once they
+  // connect; a holder who is the visitor is drawn there and not twice.
   if (configured()) {
     const names = houseNames(agents.list.map((a) => a.seed));
+    const mine = player?.address?.toLowerCase();
+    const others = holders.filter((h) => h.account.toLowerCase() !== mine);
+    const paidOf = (h) => ({ paid: h?.paid ?? null, claimed: h?.paid ? h.paid.earned - h.paid.owed : 0 });
     agents.list.forEach((a, i) => {
-      if (a === player) { Object.assign(a.profile, { shifts: 0, claimed: 0, sinceClaim: 0 }); return; }
+      if (a === player) {
+        Object.assign(a.profile, { shifts: 0, sinceClaim: 0 }, paidOf(holders.find((h) => h.account.toLowerCase() === mine)));
+        return;
+      }
+      const h = others[i - 1];
+      if (h) {
+        a.nickname = h.nickname || short(h.account);
+        Object.assign(a.profile, {
+          name: a.nickname, wallet: h.account, level: h.level, gpu: h.card, condition: Number(h.condition) / 1e18,
+          held: h.held, shifts: 0, sinceClaim: 0, house: false,
+        }, paidOf(h));
+        dress(a, h);
+        return;
+      }
       a.nickname = null;
       Object.assign(a.profile, freshDesk(names[i], i));
     });
@@ -640,8 +693,10 @@ async function syncProtocol() {
     if (player?.address) player.profile.held = tokens(await held(player.address));
   } catch { /* an RPC hiccup should leave the last known figures on screen */ }
 }
-syncProtocol();
+// The holders are priced with the pool's own figures, so they are read after it.
+syncProtocol().then(syncHolders);
 setInterval(syncProtocol, 30_000);
+setInterval(syncHolders, 120_000);
 
 const clock = new THREE.Clock();
 let elapsed = 0;

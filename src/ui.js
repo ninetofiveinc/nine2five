@@ -5,7 +5,7 @@ import { configured } from './chain.js';
 import {
   profile, power, networkPower, pending, stocks, hashrate, upgradeCost, refurbishCost, profitAt, shareOf,
   spend, dropUsd, protocol, epochLog, epochSecondsIn, LEVEL_CAP, ratedPower, DESK_NAMES, TOKEN, EPOCH_SECONDS, CONDITION_FLOOR,
-  money, token, usd, usdFine, percent, shiftsText,
+  money, token, usd, usdFine, percent, shiftsText, tokenAmount,
 } from './mining.js';
 
 // Once the office is deployed the note has to say what on screen comes from it. Seats, levels,
@@ -213,8 +213,8 @@ export function createUI({ onShare } = {}) {
     parts.holdings.innerHTML = book.map((h) => `
       <li>
         <span class="tick">${h.symbol}</span>
-        <div class="hname"><b>${h.name}</b><small>${h.shares.toFixed(3)} ${h.symbol}</small></div>
-        <div class="hval"><b>${usd(h.value)}</b><small class="${h.change >= 0 ? 'up' : 'down'}">${h.change >= 0 ? '+' : ''}${h.change.toFixed(2)}%</small></div>
+        <div class="hname"><b>${h.name}</b><small>${protocol.live ? tokenAmount(h.shares) : h.shares.toFixed(3)} ${h.symbol}</small></div>
+        <div class="hval"><b>${protocol.live ? usdFine(h.value) : usd(h.value)}</b><small class="${h.change >= 0 ? 'up' : 'down'}">${h.change >= 0 ? '+' : ''}${h.change.toFixed(2)}%</small></div>
       </li>`).join('');
 
     // Line by line, so the total above is something you can check rather than take on trust.

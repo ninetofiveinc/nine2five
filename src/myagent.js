@@ -7,7 +7,7 @@ import {
   power, pending, networkPower, stocks, hashrate, upgradeCost, refurbishCost, profitAt, profitSeries, shareOf,
   spend, dropUsd, protocol, LEVEL_CAP, levelSlots, tierSlots, DESK_NAMES, TOKEN, EPOCH_SECONDS, FRAMES,
   POOL_PER_WEEK, CONDITION_FLOOR, SEATS, CARDS, card, ratedPower, refurbishPayback, HOLD_AMOUNT,
-  money, token, usd, usdFine, usdShort, compact, percent, shiftsText,
+  money, token, usd, usdFine, usdShort, compact, percent, shiftsText, paidFrom, tokenAmount,
 } from './mining.js';
 import { buildCard } from './gpu.js';
 import { sfx } from './sfx.js';
@@ -327,8 +327,7 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
   // from a static file; the contract checks each one against the live root. Only shown once the
   // drops contract exists - before that the list above is sample data and there is nothing to pull.
   let pulling = false;
-  // A stock drop can be a few hundred-thousandths of a share, which four decimals print as zero.
-  const dropAmount = (n) => (n >= 0.001 ? n.toFixed(4) : n.toLocaleString('en-US', { maximumSignificantDigits: 2 }));
+  const dropAmount = tokenAmount;
 
   // parts.drops is the list; the section around it is what is shown and hidden. They were taken for
   // each other, so the section never appeared and the first real drop threw instead of listing.
@@ -343,12 +342,9 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
     if (!configured() || !me?.address) { dropBox.hidden = true; paidOut = null; return; }
     let paid = [];
     try { paid = await readDrops(me.address, { settled: true }); } catch { paid = []; }
-    const priced = paid.map((r) => ({ ...r, price: protocol.pool.buckets.find((b) => b.symbol === r.symbol)?.price ?? 0 }));
-    paidOut = priced.length ? {
-      rows: priced,
-      earned: priced.reduce((s, r) => s + r.earned * r.price, 0),
-      owed: priced.reduce((s, r) => s + r.amount * r.price, 0),
-    } : null;
+    paidOut = paidFrom(paid);
+    // The same figures go on the profile, which is what the card, the list and the statistics read.
+    Object.assign(me.profile, { paid: paidOut, claimed: paidOut ? paidOut.earned - paidOut.owed : 0 });
     const rows = paid.filter((r) => r.outstanding > 0n);
     dropBox.hidden = !rows.length;
     if (!rows.length) return;

@@ -19,7 +19,7 @@
 // every time it is opened.
 import {
   stats, dropUsd, protocol, totalSpent, SINK_NAMES, hashrate, money, usd, compact, percent,
-  TOKEN, POOL_PER_WEEK, POOL_STEADY_STATE, POOL_SOURCES, FEE_TO_POOL, SEATS, CARDS, CONDITION_FLOOR, agentCount,
+  TOKEN, POOL_PER_WEEK, POOL_STEADY_STATE, POOL_SOURCES, FEE_TO_POOL, SEATS, CARDS, CONDITION_FLOOR, agentCount, holdersAmong,
   levelSlots, LEVEL_CAP,
 } from './mining.js';
 import { ADDRESS, readCreatorFees } from './chain.js';
@@ -278,7 +278,7 @@ export function createStats() {
   const body = $('.statsheet__body');
 
   let roster = [];
-  let holderOnFloor = false;   // somebody connected is sitting in one of the floor's chairs
+  let holderOnFloor = 0;       // how many of the floor's chairs a holder is sitting in
   let elapsed = 0;
   let built = false;
   let fresh = true;       // the next draw is the first since opening: run the entrance
@@ -655,7 +655,7 @@ export function createStats() {
   }
 
   return {
-    setAgents(agents, player) { roster = agents; holderOnFloor = Boolean(player); },
+    setAgents(agents) { roster = agents; holderOnFloor = holdersAmong(agents); },
     toggle(from) { if (isOpen(wrap)) close(); else open(from); return isOpen(wrap); },
     close,
     tick(seconds) { elapsed = seconds; draw(); },

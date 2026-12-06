@@ -275,16 +275,36 @@ export function houseNames(seeds) {
 /// everyone on it. Once the office is deployed it is the house agents on the floor plus every desk
 /// a holder has taken on chain - and a holder who is on the floor took a house agent's chair, so
 /// is not counted twice. Agents, not seats: a house agent holds none.
-export const agentCount = (onFloor, holderOnFloor = false) => (protocol.live
-  ? onFloor - (holderOnFloor ? 1 : 0) + Math.max(protocol.seatsTaken, holderOnFloor ? 1 : 0)
+export const agentCount = (onFloor, holdersOnFloor = 0) => (protocol.live
+  ? onFloor - holdersOnFloor + Math.max(protocol.seatsTaken, holdersOnFloor)
   : onFloor);
+/// How many of the agents drawn are holders' desks rather than the office's own.
+export const holdersAmong = (agents) => agents.filter((a) => a.profile?.house === false).length;
 
 /// A desk nobody has touched: level one, the standard card, as good as new, nothing earned.
 export const freshDesk = (name, i) => ({
   name, wallet: HOUSE_WALLETS[i % HOUSE_WALLETS.length],
   level: 1, gpu: 0, condition: 1, held: 0, shifts: 0, claimed: 0, sinceClaim: 0,
   house: true,              // drawn on the floor, no desk on chain: see shareOf
+  paid: null,               // and so nothing the pool has ever paid: see profitAt
 });
+
+/// What the pool has paid a desk, from the rows chain.js reads for it (`readDrops`, settled): each
+/// asset's total and what is left to pull, priced as the pool prices its buckets. This is the only
+/// source of a profit figure once the office is deployed - see profitAt and pending.
+export function paidFrom(rows) {
+  if (!rows?.length) return null;
+  const priced = rows.map((r) => ({ ...r, price: protocol.pool.buckets.find((b) => b.symbol === r.symbol)?.price ?? 0 }));
+  return {
+    rows: priced,
+    earned: priced.reduce((s, r) => s + r.earned * r.price, 0),
+    owed: priced.reduce((s, r) => s + r.amount * r.price, 0),
+  };
+}
+
+/// A token amount for a label. A stock drop can be a few hundred-thousandths of a share, which four
+/// decimals print as zero.
+export const tokenAmount = (n) => (n >= 0.001 ? n.toFixed(4) : n.toLocaleString('en-US', { maximumSignificantDigits: 2 }));
 
 // --- earnings ---------------------------------------------------------------
 /// A desk's share of what the floor is paid.
@@ -306,7 +326,10 @@ export function shareOf(p, network) {
 }
 
 // Rewards accrue continuously inside an epoch, so what is owed is just the share times elapsed time.
+// Once the office is deployed nothing accrues on the page: what a desk is owed is what the pool has
+// committed to it and it has not pulled yet, and a desk the pool has not paid is owed nothing.
 export function pending(p, network, elapsedSeconds) {
+  if (protocol.live) return p.paid?.owed ?? 0;
   return shareOf(p, network) * (dropUsd() / EPOCH_SECONDS) * (p.sinceClaim + elapsedSeconds);
 }
 
@@ -332,7 +355,10 @@ function career(p, share) {
   return rows;
 }
 
+/// On the sample floor, a modelled career. Once the office is deployed, what the pool has actually
+/// paid this desk - the same figure wherever it is shown, and zero for a desk it has paid nothing.
 export function profitAt(p, share, epochsWorked) {
+  if (protocol.live) return p.paid?.earned ?? 0;
   const rows = career(p, share);
   const at = Math.max(0, Math.min(epochsWorked * HOURS, rows.length - 2));
   const whole = Math.floor(at);
@@ -364,6 +390,11 @@ export function profitSeries(p, share, frameKey, elapsed) {
 // the old version sampled a widening slice of an eight-ticker shelf, which has nothing left to
 // sample. Put the count and the shuffle back if a third asset is ever registered.
 export function stocks(p, share) {
+  // A desk the pool has paid holds exactly what it was paid, not a modelled split of a total.
+  if (protocol.live && p.paid) {
+    return p.paid.rows.map((r) => ({ symbol: r.symbol, name: r.name, price: r.price, value: r.earned * r.price, shares: r.earned, change: 0 }))
+      .sort((a, b) => b.value - a.value);
+  }
   // Everything an agent is paid is an asset now, so the whole career is the portfolio.
   const usd = profitAt(p, share, p.shifts);
   const r = rng(p.seed * 40503 + 7);

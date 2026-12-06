@@ -4,7 +4,7 @@
 // It also owns connecting, and is the only place in the app that does. The office opens on the
 // floor rather than on a gate, so there is no step before this one to put a wallet button in.
 import {
-  power, pending, networkPower, hashrate, profitAt, protocol, epochSecondsIn, agentCount, shareOf,
+  power, pending, networkPower, hashrate, profitAt, protocol, epochSecondsIn, agentCount, holdersAmong, shareOf,
   BRAND, X_HANDLE, EPOCH_SECONDS, HOLD_TO_CREATE, SUPPLY, TOKEN, SEATS, token, money, usd, compact,
 } from './mining.js';
 import { ADDRESS } from './chain.js';
@@ -328,7 +328,7 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
       network = networkPower(agents.map((a) => a.profile));
       // Until the office is deployed the sample floor is the seat count. After that the contract is.
       if (!protocol.live) protocol.seatsTaken = agents.length;
-      minersOut.textContent = `${agentCount(roster.length, Boolean(player))} / ${SEATS}`;
+      minersOut.textContent = `${agentCount(roster.length, holdersAmong(roster))} / ${SEATS}`;
       hashrateOut.textContent = hashrate(network);
     },
     // Called a few times a second: network power moves whenever someone upgrades their desk, so it is
@@ -337,7 +337,7 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
       elapsed = seconds;
       network = networkPower(roster.map((a) => a.profile));
       hashrateOut.textContent = hashrate(network);
-      minersOut.textContent = `${agentCount(roster.length, Boolean(player))} / ${SEATS}`;
+      minersOut.textContent = `${agentCount(roster.length, holdersAmong(roster))} / ${SEATS}`;
       // There is no vault to run down, so the figure worth watching is the supply that is gone.
       vaultOut.textContent = `${compact(protocol.burned)} $${TOKEN}`;
       const left = EPOCH_SECONDS - epochSecondsIn(seconds);
