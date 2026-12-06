@@ -239,12 +239,13 @@ export function profile(seed) {
 }
 
 // --- the house agents ---------------------------------------------------------
-// Who is on the floor of the deployed office before any holder is. Fifteen wallets the office holds
-// the keys to (secrets/floor.json, made by tools/new-publisher.mjs floor 15) - real ones, so an
-// address printed on the floor is somewhere tokens can be got back from, and each can be funded
-// into a real desk later. Until then they hold no $925 and no desk on chain: they are the office's
-// own staff, and the note under every panel says so.
-export const HOUSE_ROSTER = 928;      // the seed that names them; fifteen names, none from the old sample floor
+// Who is on the floor of the deployed office before any holder is. Wallets the office holds the
+// keys to (secrets/floor.json, made by tools/new-publisher.mjs floor <n>: fifteen at launch, six
+// more on 6 Dec 2026) - real ones, so an address printed on the floor is somewhere tokens can be
+// got back from, and each can be funded into a real desk later. Until then they hold no $925 and
+// no desk on chain: they are the office's own staff, and the note under every panel says so.
+// Hiring more is a longer list here; nav.json has 29 chairs, and anyone past that stands.
+export const HOUSE_ROSTER = 928;      // the seed that names them; no name is shared with the old sample floor
 export const HOUSE_WALLETS = [
   '0xa4770dE3ed4bD8CA5352199806850498E131051d', '0x1764570Edc76Cbe5ae45Ac1072587A62cE90c252',
   '0xb8aF5A649183Aed8e91e79Bb7Cd33574e1B9d473', '0x539161671F5ad9f6061D8eB3Ec01A1CE2ffF5761',
@@ -253,8 +254,23 @@ export const HOUSE_WALLETS = [
   '0x28313e893Ba61c8F8D88F6788638e253D7E6D552', '0x775e78b621A08C965225c0fEd8c36C0db67Be67F',
   '0x73e155832fB872559445C0B47b5a99A5351a54Bd', '0x7fFECF9798A979c5154de62B7beCDfc681fB6531',
   '0xF1fa852E8859Bb090816282Cf58baACD0311962f', '0xe94AeC6d1a951AC0Ff1741BAAe233803B256FD37',
-  '0xd00cd24eaD5791E3e69b832c5b183C5E9A0C67dB',
+  '0xd00cd24eaD5791E3e69b832c5b183C5E9A0C67dB', '0xF8A0a3BCDE16941E84B53c1f8F860dF43C31955E',
+  '0xd071b6a7C44C7B6D0007240F08494e918616a705', '0x8e65D0f5c2677E1C632bB6E4D86A0f5e2afcC748',
+  '0xc21D41AcC675a1e872C17138066c9217439fDE92', '0xc2949B3E1Deffd8938342b49831457302900c543',
+  '0xa52737599Fe7627a39c6907A8eEE11258464060E',
 ];
+/// The roster's names, one per chair. Two seeds can land on the same name, and then the later chair
+/// takes the next seed's instead, so nobody on the floor answers to a colleague's. Worked out for
+/// every chair at once, a holder's included, so nobody is renamed when a holder sits down.
+export function houseNames(seeds) {
+  const taken = new Set();
+  return seeds.map((seed) => {
+    let name = profile(seed).name;
+    for (let k = 1; taken.has(name); k++) name = profile(seed + k).name;
+    taken.add(name);
+    return name;
+  });
+}
 /// How many agents the office has, which is what the header counts. On the sample floor that is
 /// everyone on it. Once the office is deployed it is the house agents on the floor plus every desk
 /// a holder has taken on chain - and a holder who is on the floor took a house agent's chair, so
@@ -264,8 +280,8 @@ export const agentCount = (onFloor, holderOnFloor = false) => (protocol.live
   : onFloor);
 
 /// A desk nobody has touched: level one, the standard card, as good as new, nothing earned.
-export const freshDesk = (seed, i) => ({
-  name: profile(seed).name, wallet: HOUSE_WALLETS[i % HOUSE_WALLETS.length],
+export const freshDesk = (name, i) => ({
+  name, wallet: HOUSE_WALLETS[i % HOUSE_WALLETS.length],
   level: 1, gpu: 0, condition: 1, held: 0, shifts: 0, claimed: 0, sinceClaim: 0,
   house: true,              // drawn on the floor, no desk on chain: see shareOf
 });

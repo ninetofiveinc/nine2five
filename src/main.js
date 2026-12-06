@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { initAgents, CHAR_SETS } from './agents.js';
 import { createCreator, loadCharacter } from './create.js';
 import { remembered } from './wallet.js';
-import { advance, protocol, freshDesk, HOUSE_ROSTER, HOUSE_WALLETS } from './mining.js';
+import { advance, protocol, freshDesk, houseNames, HOUSE_ROSTER, HOUSE_WALLETS } from './mining.js';
 import { configured, held, readAgent, readPool, readProtocol, tokens } from './chain.js';
 import { createUI } from './ui.js';
 import { createShare } from './share.js';
@@ -352,8 +352,8 @@ async function build() {
   progress(layout.length, layout.length, 'Hiring the agents');
   // Nobody is "you" yet. The office opens on the floor, and a visitor who has not connected is
   // looking at it rather than working in it; a desk becomes theirs the moment they do.
-  // The deployed office opens with its fifteen house agents, one per wallet it holds, named from
-  // their own seed. The sample floor keeps the roster the checks were written against.
+  // The deployed office opens with its house agents, one per wallet it holds, named from their
+  // own seed. The sample floor keeps the roster the checks were written against.
   agents = await initAgents(scene, {
     people: configured() ? HOUSE_WALLETS.length : +(params.get('people') ?? 15), chars: castName,
     pool: +(params.get('pool') ?? 0),
@@ -442,10 +442,11 @@ function refreshPanels() {
   // to being the office's. Nothing has been earned until the pool pays it, so no career is shown
   // for anybody.
   if (configured()) {
+    const names = houseNames(agents.list.map((a) => a.seed));
     agents.list.forEach((a, i) => {
       if (a === player) { Object.assign(a.profile, { shifts: 0, claimed: 0, sinceClaim: 0 }); return; }
       a.nickname = null;
-      Object.assign(a.profile, freshDesk(a.seed, i));
+      Object.assign(a.profile, freshDesk(names[i], i));
     });
   }
   hud.setAgents(agents.list, player);

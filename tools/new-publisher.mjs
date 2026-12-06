@@ -4,6 +4,7 @@
 //   node tools/new-publisher.mjs owner    # the owner, which is also given the guardian's seat
 //   node tools/new-publisher.mjs deployer # a throwaway that pays the gas for the deploy
 //   node tools/new-publisher.mjs floor 15 # the house agents the office opens with
+//   node tools/new-publisher.mjs floor 6  # run again: six more, added to the ones already there
 //
 // The key is written straight to secrets/<role>.json and only the address is printed, because
 // the terminal it would otherwise be printed to is logged. The publisher's key lives in GitHub
@@ -15,9 +16,10 @@
 // folder, and setRoles is how the role moves to a wallet held properly.
 //
 // Refuses to overwrite: a second run after the first has been funded and wired into CI would
-// silently strand it.
+// silently strand it. The floor is the one file that grows instead - a second run hires more house
+// agents and keeps every key already in it.
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 
 const ROLES = {
   publisher: ['StockDrop publisher', 'Goes in GitHub Actions as PUBLISHER_KEY. Never commit this file.'],
@@ -38,7 +40,8 @@ if (!ROLES[name]) {
 }
 
 const OUT = `secrets/${name}.json`;
-if (existsSync(OUT)) {
+const staff = name === 'floor' && existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : null;
+if (existsSync(OUT) && !Array.isArray(staff?.wallets)) {
   console.error(`${OUT} already exists - delete it yourself if you really mean to replace the key.`);
   process.exit(1);
 }
@@ -48,14 +51,15 @@ const made = Array.from({ length: count }, () => {
   return { address: privateKeyToAccount(key).address, privateKey: key };
 });
 
-// One key keeps the shape the publisher's file has always had; several go in a list.
+// One key keeps the shape the publisher's file has always had; several go in a list, and the floor
+// is always a list so that it can be added to.
 mkdirSync('secrets', { recursive: true });
-writeFileSync(OUT, `${JSON.stringify({
+writeFileSync(OUT, `${JSON.stringify(staff ? { ...staff, wallets: [...staff.wallets, ...made] } : {
   role: ROLES[name][0],
-  ...(count === 1 ? made[0] : { wallets: made }),
+  ...(count === 1 && name !== 'floor' ? made[0] : { wallets: made }),
   created: new Date().toISOString(),
   note: ROLES[name][1],
 }, null, 2)}\n`, { mode: 0o600 });
 
 for (const w of made) console.log(`${name} address  ${w.address}`);
-console.log(`${count === 1 ? 'key' : `${count} keys`} written to  ${OUT}  (gitignored, not printed)`);
+console.log(`${count === 1 ? 'key' : `${count} keys`} ${staff ? `added to the ${staff.wallets.length} in` : 'written to'}  ${OUT}  (gitignored, not printed)`);

@@ -169,7 +169,7 @@ As of 4 December 2026.
 | **App** | Live. Seats, levels, cards, burns and the pool are read from the chain |
 | **Reward&nbsp;pool** | Funded on 4 December 2026 with 47.74 USDC and 0.765 HYPE, and a first small purchase of each stock. Nothing has been paid out yet: no desk is claimed and the daily job is not running |
 | **Daily&nbsp;job** | Installed on GitHub Actions and green on an empty floor. It still needs the publisher's key and gas |
-| **The&nbsp;floor** | Opens with fifteen house agents under wallets the office holds. They hold no `$925` and no desk on chain. Other holders' desks are counted but not yet drawn |
+| **The&nbsp;floor** | Opens with twenty-one house agents under wallets the office holds. They hold no `$925` and no desk on chain. Other holders' desks are counted but not yet drawn |
 | **Levels&nbsp;3&nbsp;to&nbsp;5** | Pay wrapped xStocks since 4 December 2026: `wNVDAx`, `wQQQx`, `wSPYx`. Each bucket was opened with about $1.20 of stock, far less than the USDC and HYPE buckets hold |
 
 ## Repository
