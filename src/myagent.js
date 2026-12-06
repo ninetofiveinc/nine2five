@@ -327,6 +327,8 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
   // from a static file; the contract checks each one against the live root. Only shown once the
   // drops contract exists - before that the list above is sample data and there is nothing to pull.
   let pulling = false;
+  // A stock drop can be a few hundred-thousandths of a share, which four decimals print as zero.
+  const dropAmount = (n) => (n >= 0.001 ? n.toFixed(4) : n.toLocaleString('en-US', { maximumSignificantDigits: 2 }));
 
   async function refreshDrops() {
     if (!configured() || !me?.address) { parts.drops.hidden = true; return; }
@@ -340,7 +342,7 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
       <li>
         <span class="tick">${r.symbol}</span>
         <div class="hname"><b>${r.name}</b><small>earned, not yet pulled</small></div>
-        <button class="btn btn--primary drops__pull" type="button" data-i="${i}">Pull ${r.amount.toFixed(4)}</button>
+        <button class="btn btn--primary drops__pull" type="button" data-i="${i}">Pull ${dropAmount(r.amount)}</button>
       </li>`).join('');
 
     parts.drops.querySelectorAll('.drops__pull').forEach((b) => b.addEventListener('click', async () => {
@@ -352,7 +354,7 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
       b.textContent = 'Confirm...';
       try {
         await claimDrop(me.address, row);
-        parts.dropNote.textContent = `Pulled ${row.amount.toFixed(4)} ${row.symbol}.`;
+        parts.dropNote.textContent = `Pulled ${dropAmount(row.amount)} ${row.symbol}.`;
       } catch (err) {
         parts.dropNote.textContent = reason(err);
         b.textContent = label;
