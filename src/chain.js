@@ -95,6 +95,7 @@ export const dropsAbi = parseAbi([
   'function unallocated(address asset) view returns (uint256)',
   'function committed(address asset) view returns (uint256)',
   'function claimedBy(address account, address asset) view returns (uint256)',
+  'function pendingRoot() view returns (bytes32 root, uint64 publishedAt, address[] assets, uint256[] newCommitted)',
   'function claim(address asset, uint256 cumulative, bytes32[] proof)',
   'error BadProof()',
   'error NothingToClaim()',
@@ -327,7 +328,13 @@ export async function readDrops(account, options) {
       address: ADDRESS.drops, abi: dropsAbi, functionName: 'claimedBy', args: [account, row.asset],
     }).catch(() => 0n);
   }));
-  return dropRows(mine, claimed, options);
+  // A root waits out StockDrop's 30-minute challenge window before a claim can use it, and the
+  // file is rewritten the moment the root is published. Until the window closes its proofs answer
+  // to a root the contract does not honour yet, so each row carries when it opens (`opensAt`, in
+  // ms; 0 once it is open) and the panel says so instead of offering a pull that would be refused.
+  const pending = await publicClient.readContract({ address: ADDRESS.drops, abi: dropsAbi, functionName: 'pendingRoot' }).catch(() => null);
+  const opensAt = pending && pending[0] === file.root ? (Number(pending[1]) + 30 * 60) * 1000 : 0;
+  return dropRows(mine, claimed, options).map((r) => ({ ...r, opensAt }));
 }
 
 /// Pull one asset's drop. The proof comes from the file; the contract checks it against the root.

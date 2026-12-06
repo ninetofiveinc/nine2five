@@ -336,6 +336,8 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
   // What the pool has really paid this desk, asset by asset, valued at the pool's own prices. Once
   // there is any, it is what the panel reports: draw() shows it in place of the model's estimate.
   let paidOut = null;
+  let reopen = 0;
+  const WAIT_NOTE = 'These open at';
 
   async function refreshDrops() {
     if (!configured() || !me?.address) { dropBox.hidden = true; paidOut = null; return; }
@@ -351,12 +353,23 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
     dropBox.hidden = !rows.length;
     if (!rows.length) return;
 
+    // A drop published in the last half hour cannot be pulled yet. The row says when it can, the
+    // button waits, and the list is read again once the time has come.
+    const opens = Math.max(0, ...rows.map((r) => r.opensAt ?? 0));
+    const waiting = opens > Date.now();
+    const clock = new Date(opens).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    clearTimeout(reopen);
+    if (waiting) reopen = setTimeout(refreshDrops, opens - Date.now() + 5000);
+    if (waiting || parts.dropNote.textContent.startsWith(WAIT_NOTE)) {
+      parts.dropNote.textContent = waiting ? `${WAIT_NOTE} ${clock}. A new drop waits 30 minutes on chain before it can be pulled.` : '';
+    }
+
     parts.dropTotal.textContent = `${rows.length} asset${rows.length === 1 ? '' : 's'}`;
     parts.drops.innerHTML = rows.map((r, i) => `
       <li>
         <span class="tick">${r.symbol}</span>
-        <div class="hname"><b>${r.name}</b><small>earned, not yet pulled</small></div>
-        <button class="btn btn--primary drops__pull" type="button" data-i="${i}">Pull ${dropAmount(r.amount)}</button>
+        <div class="hname"><b>${r.name}</b><small>${waiting ? `opens ${clock}` : 'earned, not yet pulled'}</small></div>
+        <button class="btn btn--primary drops__pull" type="button" data-i="${i}"${waiting ? ' disabled' : ''}>Pull ${dropAmount(r.amount)}</button>
       </li>`).join('');
 
     parts.drops.querySelectorAll('.drops__pull').forEach((b) => b.addEventListener('click', async () => {

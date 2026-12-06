@@ -586,7 +586,9 @@
        above it, which is history: these are the only rows here that do anything. */
     .drops { margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--line); }
     .drops .holdings li { gap: 12px; }
-    .drops__pull { flex: none; padding: 7px 12px; font-size: 11px; white-space: nowrap; }
+    /* Two classes, to outrank `.sheet__body .btn`, which makes every button in the sheet a full-width
+       block - and made this one cover the row it sits in. */
+    .drops .drops__pull { flex: none; width: auto; margin-top: 0; padding: 7px 12px; font-size: 11px; white-space: nowrap; }
 
     /* The command a holder pastes into a terminal. It wraps rather than scrolls: a line you cannot
        see the end of is a line you do not trust enough to run. */
