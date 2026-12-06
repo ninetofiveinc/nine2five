@@ -297,18 +297,25 @@ const loadDrops = async () => {
 /// not what is new. What is still pullable is that total minus what the contract has already sent,
 /// and a row that comes out at zero is one that has been claimed - it is dropped rather than shown
 /// as a button that would revert.
-export function dropRows(proofs, claimed = {}) {
+///
+/// `settled: true` keeps those rows, for the caller that wants everything the desk has been paid
+/// (`earned`) and not only what is left to pull (`amount`).
+export function dropRows(proofs, claimed = {}, { settled = false } = {}) {
   return (proofs ?? []).map((row) => {
     const meta = assetName(row.asset);
     const cumulative = BigInt(row.cumulative);
     const done = BigInt(claimed[String(row.asset).toLowerCase()] ?? 0n);
     const outstanding = cumulative > done ? cumulative - done : 0n;
-    return { ...row, ...meta, cumulative, outstanding, amount: Number(formatUnits(outstanding, meta.decimals)) };
-  }).filter((r) => r.outstanding > 0n);
+    return {
+      ...row, ...meta, cumulative, outstanding,
+      amount: Number(formatUnits(outstanding, meta.decimals)), earned: Number(formatUnits(cumulative, meta.decimals)),
+    };
+  }).filter((r) => settled || r.outstanding > 0n);
 }
 
-/// Everything this address can still claim. Empty before the first publish.
-export async function readDrops(account) {
+/// Everything this address can still claim - or, with `settled`, everything it has ever been paid.
+/// Empty before the first publish.
+export async function readDrops(account, options) {
   if (ADDRESS.drops === zeroAddress || !account) return [];
   const file = await loadDrops();
   const mine = file?.proofs?.[account.toLowerCase()];
@@ -320,7 +327,7 @@ export async function readDrops(account) {
       address: ADDRESS.drops, abi: dropsAbi, functionName: 'claimedBy', args: [account, row.asset],
     }).catch(() => 0n);
   }));
-  return dropRows(mine, claimed);
+  return dropRows(mine, claimed, options);
 }
 
 /// Pull one asset's drop. The proof comes from the file; the contract checks it against the root.

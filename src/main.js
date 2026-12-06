@@ -417,7 +417,9 @@ async function deskOf(address) {
   try {
     const [a, balance] = await Promise.all([readAgent(address), held(address)]);
     if (!a.level) return null;
-    return { level: a.level, gpu: a.card, condition: Number(a.condition) / 1e18, held: tokens(balance), wallet: address };
+    // house: false is the point. The chair was a house agent's a moment ago, and a profile still
+    // marked that way is paid nothing - which is what every real holder was shown.
+    return { level: a.level, gpu: a.card, condition: Number(a.condition) / 1e18, held: tokens(balance), wallet: address, house: false };
   } catch { return null; }
 }
 let agents = null;

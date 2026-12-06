@@ -330,15 +330,29 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
   // A stock drop can be a few hundred-thousandths of a share, which four decimals print as zero.
   const dropAmount = (n) => (n >= 0.001 ? n.toFixed(4) : n.toLocaleString('en-US', { maximumSignificantDigits: 2 }));
 
+  // parts.drops is the list; the section around it is what is shown and hidden. They were taken for
+  // each other, so the section never appeared and the first real drop threw instead of listing.
+  const dropBox = parts.drops.closest('.drops');
+  // What the pool has really paid this desk, asset by asset, valued at the pool's own prices. Once
+  // there is any, it is what the panel reports: draw() shows it in place of the model's estimate.
+  let paidOut = null;
+
   async function refreshDrops() {
-    if (!configured() || !me?.address) { parts.drops.hidden = true; return; }
-    let rows = [];
-    try { rows = await readDrops(me.address); } catch { rows = []; }
-    parts.drops.hidden = !rows.length;
+    if (!configured() || !me?.address) { dropBox.hidden = true; paidOut = null; return; }
+    let paid = [];
+    try { paid = await readDrops(me.address, { settled: true }); } catch { paid = []; }
+    const priced = paid.map((r) => ({ ...r, price: protocol.pool.buckets.find((b) => b.symbol === r.symbol)?.price ?? 0 }));
+    paidOut = priced.length ? {
+      rows: priced,
+      earned: priced.reduce((s, r) => s + r.earned * r.price, 0),
+      owed: priced.reduce((s, r) => s + r.amount * r.price, 0),
+    } : null;
+    const rows = paid.filter((r) => r.outstanding > 0n);
+    dropBox.hidden = !rows.length;
     if (!rows.length) return;
 
     parts.dropTotal.textContent = `${rows.length} asset${rows.length === 1 ? '' : 's'}`;
-    parts.drops.querySelector('.me__drops').innerHTML = rows.map((r, i) => `
+    parts.drops.innerHTML = rows.map((r, i) => `
       <li>
         <span class="tick">${r.symbol}</span>
         <div class="hname"><b>${r.name}</b><small>earned, not yet pulled</small></div>
@@ -484,14 +498,28 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
     // from the list below it.
     parts.claim.hidden = configured();
 
-    const book = stocks(p, share);
-    parts.stockTotal.textContent = usd(book.reduce((s, h) => s + h.value, 0));
-    parts.holdings.innerHTML = book.map((h) => `
+    // A desk the pool has paid is shown what it was paid; only a desk with nothing on chain yet is
+    // shown the model's estimate.
+    if (paidOut) {
+      parts.total.textContent = usd(paidOut.earned);
+      parts.pending.textContent = usdFine(paidOut.owed);
+      parts.stockTotal.textContent = usd(paidOut.earned);
+      parts.holdings.innerHTML = paidOut.rows.map((r) => `
+      <li>
+        <span class="tick">${r.symbol}</span>
+        <div class="hname"><b>${r.name}</b><small>${dropAmount(r.earned)} ${r.symbol}</small></div>
+        <div class="hval"><b>${usdFine(r.earned * r.price)}</b><small>${r.outstanding > 0n ? 'to pull' : 'pulled'}</small></div>
+      </li>`).join('');
+    } else {
+      const book = stocks(p, share);
+      parts.stockTotal.textContent = usd(book.reduce((s, h) => s + h.value, 0));
+      parts.holdings.innerHTML = book.map((h) => `
       <li>
         <span class="tick">${h.symbol}</span>
         <div class="hname"><b>${h.name}</b><small>${h.shares.toFixed(3)} ${h.symbol}</small></div>
         <div class="hval"><b>${usd(h.value)}</b><small class="${h.change >= 0 ? 'up' : 'down'}">${h.change >= 0 ? '+' : ''}${h.change.toFixed(2)}%</small></div>
       </li>`).join('');
+    }
 
     parts.epoch.textContent = `Epoch ${money(Math.floor(protocol.epoch))}`;
     parts.emission.textContent = usd(dropUsd());
