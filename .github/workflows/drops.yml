@@ -15,7 +15,10 @@ name: Stock drops
 
 on:
   schedule:
-    - cron: '20 1 * * *'    # once a day, a little after the epoch rolls
+    # Four times a day. The epoch is drawn once, by the first run after it rolls (17:48 UTC); the
+    # others are no-ops unless the ledger carries arrears, which they pay as the cap frees room.
+    # GitHub runs a schedule hours late or not at all, and more slots is what makes that survivable.
+    - cron: '20 1,7,13,19 * * *'
   workflow_dispatch:         # and on demand, for the first run and for catching up
 
 # One at a time. Two publishers racing would both read the same ledger and the second root would be
