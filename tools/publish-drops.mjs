@@ -28,6 +28,10 @@ const OUT = join(root, 'public', 'drops.json');
 // Share of a stock's uncommitted balance handed out in one epoch. StockDrop itself refuses more
 // than 5% per day, so this has to stay under that.
 const DROP_BPS = 400n;
+// StockDrop's own numbers, kept in step with the contract: what one root may newly commit per day
+// elapsed since the last one, and how long a root waits before claims and the next root can use it.
+const RELEASE_BPS_PER_DAY = 500n;
+const CHALLENGE_DELAY = 30n * 60n;
 
 // Defined here rather than imported from src/chain.js: this runs in GitHub Actions against a
 // browser-free Node, and chain.js reaches for `location` and `window.ethereum`.
@@ -69,6 +73,8 @@ const dropsAbi = parseAbi([
   'function committed(address asset) view returns (uint256)',
   'function claimed(address asset) view returns (uint256)',
   'function publish(bytes32 newRoot, address[] assets, uint256[] newCommitted)',
+  'function lastPublishAt() view returns (uint256)',
+  'function pendingRoot() view returns (bytes32 root, uint64 publishedAt, address[] assets, uint256[] newCommitted)',
 ]);
 
 // The public RPC refuses part of a burst with 429, and a draw over five assets is a burst. A
@@ -152,6 +158,37 @@ export function splitBudget({ drawn, stocks, budget }) {
   return { added, paid };
 }
 
+/// The most of one asset a root may newly commit, exactly as StockDrop.publish works it out: a
+/// share of what is free, growing with the time since the last root. A root that asks for more is
+/// refused whole, so the draw and the arrears below are both cut to fit it rather than left to revert.
+export const releaseCap = (free, elapsedSeconds) => {
+  const cap = free * RELEASE_BPS_PER_DAY * elapsedSeconds / (86_400n * 10_000n);
+  return cap > free ? free : cap;
+};
+
+/// Pay what a desk is owed from before the publisher ran (the ledger's `arrears`: "account|asset"
+/// to an amount), as far as each asset's cap has room.
+/// Short of room, everyone owed that asset is paid the same fraction and the rest is carried to the
+/// next root.
+export function settleArrears({ arrears, headroom }) {
+  const total = {};
+  for (const [key, amount] of Object.entries(arrears)) {
+    const asset = key.split('|')[1];
+    total[asset] = (total[asset] ?? 0n) + BigInt(amount);
+  }
+  const paid = [];
+  const left = {};
+  for (const [key, amount] of Object.entries(arrears)) {
+    const [account, asset] = key.split('|');
+    const owed = BigInt(amount);
+    const room = headroom[asset] ?? 0n;
+    const pay = room >= total[asset] ? owed : owed * room / total[asset];
+    if (pay > 0n) paid.push({ account, asset, amount: pay });
+    if (owed > pay) left[key] = (owed - pay).toString();
+  }
+  return { paid, left };
+}
+
 const readLedger = () => {
   try { return JSON.parse(readFileSync(LEDGER, 'utf8')); } catch { return { epoch: -1, entries: {} }; }
 };
@@ -168,19 +205,38 @@ async function main() {
     if (rows.length < 250) break;
   }
   const working = floor.filter((a) => a.power > 0n);
-  if (!working.length) { console.log('Nobody is at a desk. Nothing to drop.'); return; }
 
+  // Two things can go in a root: this epoch's draw, once, and whatever is still owed from before
+  // the publisher ran. With neither there is nothing to say.
   const ledger = readLedger();
-  if (BigInt(ledger.epoch) >= epoch) {
-    console.log(`Epoch ${epoch} has already been drawn (ledger is at ${ledger.epoch}). Nothing to do.`);
+  const arrears = ledger.arrears ?? {};
+  const drawing = BigInt(ledger.epoch) < epoch && working.length > 0;
+  if (!drawing && !Object.keys(arrears).length) {
+    console.log(working.length
+      ? `Epoch ${epoch} has already been drawn (ledger is at ${ledger.epoch}). Nothing to do.`
+      : 'Nobody is at a desk. Nothing to drop.');
     return;
   }
+
+  // publish() promotes a root that has sat out its challenge window before it looks at anything
+  // else, so the totals it holds a new root to are that root's - not the ones committed() goes on
+  // returning until somebody claims. Read stale, the new total came out below what was already
+  // promised: the root was refused, or accepted short of what its own leaves add up to.
+  const pending = await client.readContract({ address: DROPS, abi: dropsAbi, functionName: 'pendingRoot' });
+  if (BigInt(pending[0]) !== 0n && block.timestamp < BigInt(pending[1]) + CHALLENGE_DELAY) {
+    console.log('The last root is still inside its challenge window. Nothing can be published until it is out.');
+    return;
+  }
+  const promoted = Object.fromEntries(pending[2].map((asset, i) => [asset.toLowerCase(), pending[3][i]]));
+  const elapsed = block.timestamp - await client.readContract({ address: DROPS, abi: dropsAbi, functionName: 'lastPublishAt' });
 
   // How much of each stock is free to hand out, and which desk level it is reserved for. The tier
   // is read off the contract rather than hard-coded here: tierOf is what makes the rule below
   // something anyone can check this tree against.
   const budget = {};
   const tier = {};
+  const cap = {};
+  const standing = {};      // committed so far, as publish() will see it
   const STOCKS = [];
   for (const asset of KNOWN) {
     // Only what the owner has registered is drawn. The catalogue lists stocks that are waiting.
@@ -194,9 +250,21 @@ async function main() {
       client.readContract({ address: DROPS, abi: dropsAbi, functionName: 'claimed', args: [asset] }),
       client.readContract({ address: DROPS, abi: dropsAbi, functionName: 'tierOf', args: [asset] }),
     ]);
-    const owed = committed - claimed;
-    budget[asset] = (balance > owed ? balance - owed : 0n) * DROP_BPS / 10_000n;
+    standing[asset] = promoted[asset] ?? committed;
+    const owed = standing[asset] - claimed;
+    const free = balance > owed ? balance - owed : 0n;
+    cap[asset] = releaseCap(free, elapsed);
+    budget[asset] = free * DROP_BPS / 10_000n;
     tier[asset] = Number(assetTier);
+  }
+
+  // Arrears first: a desk that has waited since before the publisher ran is paid before the day's
+  // draw. Then the draw takes what room the cap has left - a root that follows the last one by
+  // less than a day has less than a day's cap, and asking for the full 4% would be refused whole.
+  const late = settleArrears({ arrears, headroom: cap });
+  for (const asset of STOCKS) {
+    const room = cap[asset] - late.paid.filter((p) => p.asset === asset).reduce((s, p) => s + p.amount, 0n);
+    if (budget[asset] > room) budget[asset] = room;
   }
 
   // Rated power per card, straight off the office so there is one source of truth for it.
@@ -204,18 +272,22 @@ async function main() {
   const cardPower = await Promise.all(CARDS.map((c) =>
     client.readContract({ address: OFFICE, abi: officeAbi, functionName: 'cardPower', args: [c] })));
 
-  const { drawn, ineligible } = drawAssignments({
-    desks: working, stocks: STOCKS, tier, cardPower, blockHash: block.hash, epoch,
-  });
+  const { drawn, ineligible } = drawing
+    ? drawAssignments({ desks: working, stocks: STOCKS, tier, cardPower, blockHash: block.hash, epoch })
+    : { drawn: [], ineligible: [] };
   const { added, paid } = splitBudget({ drawn, stocks: STOCKS, budget });
+  for (const { asset, amount } of late.paid) added[asset] = (added[asset] ?? 0n) + amount;
 
   // Roots are cumulative, so this epoch's share is added onto whatever the ledger already owes.
   const entries = { ...ledger.entries };
-  for (const { account, asset, amount } of paid) {
+  for (const { account, asset, amount } of [...paid, ...late.paid]) {
     const key = `${account.toLowerCase()}|${asset}`;
     entries[key] = ((BigInt(entries[key] ?? 0n)) + amount).toString();
   }
-  if (!Object.keys(added).length) { console.log('Every stock bucket is empty. Fund StockDrop first.'); return; }
+  if (!Object.keys(added).length) {
+    console.log(drawing ? 'Every stock bucket is empty. Fund StockDrop first.' : 'The cap has no room for the arrears yet. Nothing to publish.');
+    return;
+  }
 
   // Leaves must match the contract: (account, asset, cumulative), OZ StandardMerkleTree encoding.
   const leaves = Object.entries(entries).map(([key, cumulative]) => {
@@ -226,10 +298,7 @@ async function main() {
 
   // publish() wants assets strictly ascending, and the new cumulative total per asset.
   const assets = Object.keys(added).sort();
-  const newCommitted = await Promise.all(assets.map(async (asset) => {
-    const committed = await client.readContract({ address: DROPS, abi: dropsAbi, functionName: 'committed', args: [asset] });
-    return (committed + added[asset]).toString();
-  }));
+  const newCommitted = assets.map((asset) => (standing[asset] + added[asset]).toString());
 
   // Proofs go out as a static file, so claiming needs no server.
   const proofs = {};
@@ -237,11 +306,17 @@ async function main() {
     (proofs[account.toLowerCase()] ??= []).push({ asset, cumulative, proof: tree.getProof(i) });
   }
   mkdirSync(dirname(LEDGER), { recursive: true });
-  writeFileSync(LEDGER, JSON.stringify({ epoch: epoch.toString(), entries, block: block.number.toString() }, null, 1));
+  // The ledger moves to this epoch only if this root drew it: a root that carries arrears alone
+  // must leave the epoch's own draw still to come.
+  writeFileSync(LEDGER, JSON.stringify({
+    epoch: String(drawing ? epoch : ledger.epoch), entries, block: block.number.toString(),
+    ...(Object.keys(late.left).length ? { arrears: late.left } : {}),
+  }, null, 1));
   writeFileSync(OUT, JSON.stringify({ root: tree.root, epoch: epoch.toString(), block: block.number.toString(), seedBlockHash: block.hash, proofs }, null, 1));
 
   console.log(`epoch ${epoch}, ${working.length} desks, ${drawn.length} drawn, seed block ${block.number}`);
   if (ineligible.length) console.log(`${ineligible.length} desk(s) had no asset open to their level and drew nothing`);
+  if (Object.keys(arrears).length) console.log(`arrears: ${late.paid.length} paid in this root, ${Object.keys(late.left).length} still owed`);
   console.log('root', tree.root);
   assets.forEach((a, i) => console.log(' ', a, `tier ${tier[a]}`, '+', added[a].toString(), '-> committed', newCommitted[i]));
   console.log('proofs ->', OUT);

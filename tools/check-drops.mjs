@@ -3,7 +3,7 @@
 // pay the wrong people and nothing would revert.
 //
 //   node tools/check-drops.mjs
-import { conversionPlan, drawAssignments, splitBudget } from './publish-drops.mjs';
+import { conversionPlan, drawAssignments, releaseCap, settleArrears, splitBudget } from './publish-drops.mjs';
 
 const problems = [];
 const ok = (cond, msg) => { if (!cond) problems.push(msg); };
@@ -44,6 +44,31 @@ const desk = (n, level = 1, card = 0, condition = 100) => ({
   // Nothing open to this level at all: it draws nothing rather than being slipped into a tier.
   const none = drawAssignments({ desks: [desk(8, 0, 0)], stocks: [NVDA], tier: TIER, cardPower: CARD_POWER, blockHash: BLOCK, epoch: 7 });
   ok(!none.drawn.length && none.ineligible.length === 1, 'a desk with no open asset was still drawn into one');
+}
+
+// --- the cap, and what is owed from before -----------------------------------
+// StockDrop refuses a root that commits more than 5% of what is free per day since the last one.
+// Arrears are paid into whatever room that leaves, and never more than is owed or than fits.
+{
+  ok(releaseCap(1000n, 86_400n) === 50n, 'a day since the last root should free 5%');
+  ok(releaseCap(1000n, 43_200n) === 25n, 'half a day should free half of that');
+  ok(releaseCap(1000n, 86_400n * 30n) === 1000n, 'the cap grew past everything that is free');
+
+  const A = `0x${'a'.repeat(40)}`;
+  const B = `0x${'b'.repeat(40)}`;
+  const arrears = { [`${A}|${ETH}`]: '10', [`${B}|${ETH}`]: '30', [`${A}|${SPY}`]: '7' };
+  const sum = (list, asset) => list.filter((p) => p.asset === asset).reduce((s, p) => s + p.amount, 0n);
+
+  const all = settleArrears({ arrears, headroom: { [ETH]: 100n, [SPY]: 7n } });
+  ok(sum(all.paid, ETH) === 40n && sum(all.paid, SPY) === 7n && !Object.keys(all.left).length, 'arrears with room for all of them were not all paid');
+
+  const some = settleArrears({ arrears, headroom: { [ETH]: 20n } });
+  ok(sum(some.paid, ETH) === 20n, `arrears were paid ${sum(some.paid, ETH)} into room for 20`);
+  ok(some.paid.find((p) => p.account === A && p.asset === ETH)?.amount === 5n, 'short of room, the two desks owed ETH were not paid the same fraction');
+  ok(some.left[`${A}|${ETH}`] === '5' && some.left[`${B}|${ETH}`] === '15' && some.left[`${A}|${SPY}`] === '7', 'what could not be paid was not carried forward whole');
+
+  const none = settleArrears({ arrears, headroom: {} });
+  ok(!none.paid.length && Object.keys(none.left).length === 3, 'arrears were paid with no room under the cap');
 }
 
 // --- replayability -----------------------------------------------------------
@@ -298,6 +323,6 @@ const BUDGET = { [ETH]: 1_000_000n, [SPY]: 1_000_000n, [NVDA]: 1_000_000n };
 }
 
 console.log(JSON.stringify({
-  checks: 'tier gate, replay, split, wear, conversion plan, claimable rows, watch key, app share, catalogue', problems,
+  checks: 'tier gate, cap and arrears, replay, split, wear, conversion plan, claimable rows, watch key, app share, catalogue', problems,
 }, null, 1));
 process.exit(problems.length ? 1 : 0);

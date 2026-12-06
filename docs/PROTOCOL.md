@@ -407,6 +407,11 @@ OFFICE=0x… DROPS=0x… PUBLISHER_KEY=0x… node tools/publish-drops.mjs --publ
 Writes `public/drops.json` (the proofs the page fetches) and `tools/.drops/ledger.json`. The page
 reads the repo's own copy of the proofs, so a day's drop reaches holders without a deploy.
 
+The contract lets one root newly commit at most 5% of an asset's free balance per day since the
+last root. The publisher cuts the draw to fit that rather than ask for more and be refused. The
+ledger can also carry `arrears`: amounts owed to a desk from epochs that passed before the publisher
+was running. They are paid first, into whatever room the cap has, and the rest waits for the next root.
+
 **The ledger must survive between runs.** Roots are cumulative; if it is lost, the next tree promises
 less than the last one did, `publish()` refuses the lower total, and anyone mid-claim is stranded.
 `.github/workflows/drops.yml` runs this daily and commits the ledger back for exactly that reason —
