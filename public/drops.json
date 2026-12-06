@@ -1,0 +1,26 @@
+{
+ "root": "0x612242aafe34c71f4a4da4c7504782b77b3d83f6cdcb411dc32c2e7d5e8b8c6a",
+ "epoch": "4",
+ "block": "18698100",
+ "seedBlockHash": "0xd49d88b39f651cb267063a1ff7721bd2f88b883231e8890ab5c908093b60a537",
+ "proofs": {
+  "0x3d2d588f8eb430e5457507f7320e87084b61b7d2": [
+   {
+    "asset": "0x9039ebd84ee2a0e198eb265e692390762995872c",
+    "cumulative": "35458122946845",
+    "proof": [
+     "0x68dcef670044ed006f977d8c115acb3cbc6eabbdde4d4a7abfcec1ebe78e1356"
+    ]
+   }
+  ],
+  "0x8def87075fc8c45468adfadd07d2e0f1b5317032": [
+   {
+    "asset": "0x9039ebd84ee2a0e198eb265e692390762995872c",
+    "cumulative": "35740517156477",
+    "proof": [
+     "0x4a6aef93cd16044e859fa11c49d192a1b3fd3895e4220f1192ab1764012ff921"
+    ]
+   }
+  ]
+ }
+}
