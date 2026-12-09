@@ -494,6 +494,53 @@
     .eotw[hidden] { display: none; }
     .metric { font: 600 12px var(--font-display); font-variant-numeric: tabular-nums; }
 
+    /* --- top workers: the week's race, as a podium ------------------------------ */
+    .week { margin-top: 8px; overflow-y: auto; }
+    .week__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; }
+    .week__head b { font: 700 11px var(--font-display); letter-spacing: .06em; text-transform: uppercase; }
+    .week__head span { flex: none; font: 400 10px var(--font-mono); color: var(--muted); }
+    /* Three steps on one floor line. The figures stand on the steps, so each column is laid out from
+       the bottom up and the middle one is a little wider, as the winner's step is. */
+    .podium {
+      display: grid; grid-template-columns: 1fr 1.14fr 1fr; align-items: end; gap: 5px;
+      margin: 10px 0 0; padding: 0 2px; border-bottom: 2px solid var(--text);
+    }
+    .podium__place {
+      min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 0;
+      border: 0; background: none; color: inherit; font: inherit; cursor: pointer;
+    }
+    .podium__place:disabled { cursor: default; }
+    .podium__place img, .podium__nobody { width: 100%; max-width: 92px; aspect-ratio: 1; }
+    .podium__place img { object-fit: contain; filter: drop-shadow(0 5px 4px rgba(20, 20, 20, .2)); transition: translate .2s cubic-bezier(.2, .9, .25, 1); }
+    .podium__place:not(:disabled):hover img { translate: 0 -3px; }
+    .podium__place--1 img { max-width: 106px; }
+    .podium__name { max-width: 100%; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px var(--font-ui); }
+    .podium__place:disabled .podium__name { color: var(--muted); font-weight: 400; }
+    .podium__score { font: 600 11px var(--font-display); font-variant-numeric: tabular-nums; color: var(--muted); }
+    .podium__step {
+      width: 100%; margin-top: 6px; display: grid; place-items: center;
+      border: 1px solid var(--edge); border-bottom: 0; border-radius: var(--r-sm) var(--r-sm) 0 0;
+      background: rgba(20, 20, 20, .05); color: var(--muted);
+      font: 700 19px var(--font-display); font-style: normal;
+    }
+    .podium__place--1 .podium__step { height: 70px; background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+    .podium__place--2 .podium__step { height: 48px; }
+    .podium__place--3 .podium__step { height: 32px; }
+    .week__list { list-style: none; margin: 10px 0 0; padding: 0; }
+    /* Each row is filled as far as its score reaches the leader's. */
+    .week__list li { border-radius: var(--r-sm); background: linear-gradient(to right, rgba(var(--hue), .1) var(--w), transparent 0); }
+    .week__list button {
+      width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 9px;
+      border: 1px solid transparent; border-radius: var(--r-sm); background: transparent;
+      color: inherit; font: inherit; text-align: left; cursor: pointer;
+    }
+    .week__list button:hover { border-color: var(--edge); }
+    .week__list .is-me { border-color: rgba(255, 154, 61, .55); }
+    .week__list code { font: 400 10px var(--font-mono); color: var(--muted); }
+    .week__note, .week__last { margin: 10px 2px 0; font-size: 10px; line-height: 1.5; color: var(--muted); }
+    .week__last { color: var(--text); font: 600 11px var(--font-display); letter-spacing: .03em; }
+    .week__last[hidden] { display: none; }
+
     /* --- agent card -------------------------------------------------------- */
     .card {
       --hue: 246, 116, 136;                                  /* an agent wears rose */

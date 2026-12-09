@@ -6,7 +6,7 @@ import { initAgents, CHAR_SETS } from './agents.js';
 import { createCreator, loadCharacter } from './create.js';
 import { remembered, short } from './wallet.js';
 import { advance, protocol, freshDesk, houseNames, paidFrom, HOUSE_ROSTER, HOUSE_WALLETS } from './mining.js';
-import { configured, forgetDrops, held, readAgent, readDrops, readEmployee, readFloor, readPool, readProtocol, tokens } from './chain.js';
+import { configured, forgetDrops, held, readAgent, readDrops, readEmployee, readFloor, readPool, readProtocol, readWeek, tokens } from './chain.js';
 import { SKIN_TONES } from './skin.js';
 import { createUI } from './ui.js';
 import { createShare } from './share.js';
@@ -441,6 +441,7 @@ async function syncHolders() {
     const floor = (await readFloor()).filter((d) => d.level > 0);
     forgetDrops();
     employee = await readEmployee().catch(() => null);
+    hud.setWeek(await readWeek().catch(() => null), employee);
     holders = await Promise.all(floor.map(async (d) => {
       const [rows, balance] = await Promise.all([
         readDrops(d.account, { settled: true }).catch(() => []),

@@ -200,15 +200,15 @@ export function settleArrears({ arrears, headroom }) {
 /// The week's best desk: the most mining power summed over the week's draws (`scores`: account to
 /// a total). A desk that never mined cannot win, and a tie goes to the lower address, so anyone
 /// replaying the week from the chain lands on the same desk.
-export function weekWinner(scores) {
-  let best = null;
-  for (const [key, value] of Object.entries(scores ?? {})) {
-    const account = key.toLowerCase();
-    const score = BigInt(value);
-    if (score === 0n) continue;
-    if (!best || score > best.score || (score === best.score && account < best.account)) best = { account, score };
-  }
-  return best;
+export const weekWinner = (scores) => weekRanking(scores)[0] ?? null;
+
+/// Every desk that mined in the week, best first, by the same rule - which is what the podium on
+/// the page is drawn from.
+export function weekRanking(scores) {
+  return Object.entries(scores ?? {})
+    .map(([key, value]) => ({ account: key.toLowerCase(), score: BigInt(value) }))
+    .filter((d) => d.score > 0n)
+    .sort((a, b) => (a.score === b.score ? (a.account < b.account ? -1 : 1) : (a.score > b.score ? -1 : 1)));
 }
 
 const readLedger = () => {
@@ -285,24 +285,34 @@ async function main() {
   // Employee of the week. The first draw of a new week closes the one before it: its best desk is
   // owed the bonus, as arrears, so it goes out in this root as far as the cap allows. Then this
   // draw's power is added to the scores of the week now running.
-  let scores = { week: String(ledger.scores?.week ?? epoch / WEEK_EPOCHS), by: { ...(ledger.scores?.by ?? {}) } };
+  // `days` counts the draws each desk was at, so the page can say what a score is made of.
+  let scores = {
+    week: String(ledger.scores?.week ?? epoch / WEEK_EPOCHS),
+    by: { ...(ledger.scores?.by ?? {}) }, days: { ...(ledger.scores?.days ?? {}) },
+  };
   const employees = [...(ledger.employees ?? [])];
   if (drawing) {
     const week = epoch / WEEK_EPOCHS;
     if (BigInt(scores.week) < week) {
-      const best = weekWinner(scores.by);
+      const ranking = weekRanking(scores.by);
+      const best = ranking[0];
       if (best) {
         const bonus = (unpromised[USDC] ?? 0n) * BONUS_BPS / 10_000n;
         const key = `${best.account}|${USDC}`;
         if (bonus > 0n) arrears[key] = (BigInt(arrears[key] ?? 0n) + bonus).toString();
-        employees.push({ week: scores.week, account: best.account, score: best.score.toString(), bonus: bonus.toString(), asset: USDC });
+        employees.push({
+          week: scores.week, account: best.account, score: best.score.toString(), bonus: bonus.toString(), asset: USDC,
+          // The podium as the week closed, for the page to go on showing.
+          top: ranking.slice(0, 3).map((d) => ({ account: d.account, score: d.score.toString(), days: scores.days[d.account] ?? 0 })),
+        });
         console.log(`employee of week ${scores.week}: ${best.account}, score ${best.score}, bonus ${bonus} (USDC, raw)`);
       }
-      scores = { week: week.toString(), by: {} };
+      scores = { week: week.toString(), by: {}, days: {} };
     }
     for (const d of working) {
       const key = d.account.toLowerCase();
       scores.by[key] = (BigInt(scores.by[key] ?? 0n) + d.power).toString();
+      scores.days[key] = (scores.days[key] ?? 0) + 1;
     }
   }
 
@@ -361,10 +371,10 @@ async function main() {
     ...(Object.keys(late.left).length ? { arrears: late.left } : {}),
     scores, ...(employees.length ? { employees: employees.slice(-12) } : {}),
   }, null, 1));
-  // The page reads who the employee of the week is from the same file as the proofs.
+  // The page reads the week's race and who won the last one from the same file as the proofs.
   writeFileSync(OUT, JSON.stringify({
     root: tree.root, epoch: epoch.toString(), block: block.number.toString(), seedBlockHash: block.hash,
-    ...(employees.length ? { employees: employees.slice(-12) } : {}), proofs,
+    scores, ...(employees.length ? { employees: employees.slice(-12) } : {}), proofs,
   }, null, 1));
 
   console.log(`epoch ${epoch}, ${working.length} desks, ${drawn.length} drawn, seed block ${block.number}`);

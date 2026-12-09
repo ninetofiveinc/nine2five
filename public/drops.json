@@ -3,6 +3,19 @@
  "epoch": "6",
  "block": "20294702",
  "seedBlockHash": "0xc2ad0548c0094061b1b0781532d51ac9e4ae009dfb59c6693209c16551070491",
+ "scores": {
+  "week": "0",
+  "by": {
+   "0x3d2d588f8eb430e5457507f7320e87084b61b7d2": "9859",
+   "0x8def87075fc8c45468adfadd07d2e0f1b5317032": "8096",
+   "0xe4923dc5dab780310e84d2857dd69601aa0b1619": "3927"
+  },
+  "days": {
+   "0x3d2d588f8eb430e5457507f7320e87084b61b7d2": 5,
+   "0x8def87075fc8c45468adfadd07d2e0f1b5317032": 4,
+   "0xe4923dc5dab780310e84d2857dd69601aa0b1619": 2
+  }
+ },
  "proofs": {
   "0x3d2d588f8eb430e5457507f7320e87084b61b7d2": [
    {

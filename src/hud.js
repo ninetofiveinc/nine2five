@@ -5,9 +5,10 @@
 // floor rather than on a gate, so there is no step before this one to put a wallet button in.
 import {
   power, pending, networkPower, hashrate, profitAt, protocol, epochSecondsIn, agentCount, holdersAmong, shareOf,
-  BRAND, X_HANDLE, EPOCH_SECONDS, HOLD_TO_CREATE, SUPPLY, TOKEN, SEATS, token, money, usd, compact,
+  BRAND, X_HANDLE, EPOCH_SECONDS, HOLD_TO_CREATE, SUPPLY, TOKEN, SEATS, token, money, usd, compact, tokenAmount,
 } from './mining.js';
 import { ADDRESS } from './chain.js';
+import { portrait } from './portrait.js';
 import { connect, forget, onWallets, rescan, short, wallets } from './wallet.js';
 import { present, dismiss, isOpen } from './motion.js';
 
@@ -91,8 +92,18 @@ const MARKUP = `
     <b>Leaderboard</b>
     <button class="board__close" type="button" aria-label="Close">&times;</button>
   </header>
-  <nav class="chips">${Object.entries(SORTS).map(([k, s], i) => `<button class="chip${i ? '' : ' is-on'}" type="button" data-sort="${k}">${s.label}</button>`).join('')}</nav>
+  <nav class="chips">${Object.entries(SORTS).map(([k, s], i) => `<button class="chip${i ? '' : ' is-on'}" type="button" data-sort="${k}">${s.label}</button>`).join('')}<button class="chip" type="button" data-sort="week">Top workers</button></nav>
   <ol class="board__list"></ol>
+  <!-- The week's race for employee of the week: a podium for the three best desks, then every
+       desk's score and what it is made of. Not a sort of the list above - only desks the office has
+       seated are scored, and the score is the publisher's, not something worked out on the page. -->
+  <section class="week" hidden>
+    <p class="week__head"><b class="week__title"></b><span class="week__closes"></span></p>
+    <div class="podium"></div>
+    <ol class="week__list"></ol>
+    <p class="week__note"></p>
+    <p class="week__last" hidden></p>
+  </section>
 </aside>
 </div>`;
 
@@ -278,8 +289,72 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
   // tear the DOM out from under whoever is reaching for one. Only the figures refresh in place.
   let ranked = [];
 
+  // --- top workers ---------------------------------------------------------
+  const weekBox = $('.week'), podium = $('.podium'), weekList = $('.week__list');
+  let week = null;          // the running week, from chain.js readWeek
+  let lastWinner = null;    // and who won the one before, from readEmployee
+  const whole = (n) => Math.round(n).toLocaleString('en-US');
+  const deskOf = (account) => roster.find((a) => a.profile?.wallet?.toLowerCase() === account);
+
+  function buildWeek() {
+    const rows = week?.rows ?? [];
+    $('.week__title').textContent = week ? `Employee of the week · week ${week.week}` : 'Employee of the week';
+    const left = week ? week.closesAtEpoch - Math.floor(protocol.epoch) : 0;
+    $('.week__closes').textContent = !week ? '' : left <= 0 ? 'closes at the next draw' : `closes in ${left} epoch${left === 1 ? '' : 's'}`;
+
+    // Second, first, third: the order a podium stands in. A step nobody has earned stays empty.
+    podium.innerHTML = [1, 0, 2].map((i) => {
+      const row = rows[i];
+      const agent = row && deskOf(row.account);
+      const face = agent ? portrait(agent.root, { full: true, stand: agent.clips?.Idle }) : '';
+      return `
+      <button class="podium__place podium__place--${i + 1}" type="button" data-i="${i}"${row ? '' : ' disabled'}>
+        ${face ? `<img src="${face}" alt="" />` : '<span class="podium__nobody"></span>'}
+        <b class="podium__name">${row ? esc(agent?.profile.name ?? short(row.account)) : 'Open'}</b>
+        <span class="podium__score">${row ? whole(row.score) : '—'}</span>
+        <i class="podium__step">${i === 0 ? '★' : i + 1}</i>
+      </button>`;
+    }).join('');
+    podium.querySelectorAll('.podium__place').forEach((b) => b.addEventListener('click', () => {
+      const agent = deskOf(rows[+b.dataset.i]?.account);
+      if (agent) pick(agent, true, b);
+    }));
+
+    // Every scored desk, with what its score is made of: the draws it was at and what it averaged.
+    const lead = rows[0]?.score ?? 0;
+    weekList.innerHTML = rows.map((r, i) => {
+      const agent = deskOf(r.account);
+      const behind = i ? ` · ${whole(lead - r.score)} behind` : '';
+      return `
+      <li style="--w: ${lead ? (r.score / lead) * 100 : 0}%"><button type="button" data-i="${i}"${agent === player && player ? ' class="is-me"' : ''}>
+        <span class="rank rank--${i < 3 ? i + 1 : 'n'}">${i + 1}</span>
+        <span class="who"><b>${esc(agent?.profile.name ?? short(r.account))}</b>
+          <code>${r.days} draw${r.days === 1 ? '' : 's'} · avg ${hashrate(r.days ? r.score / r.days : 0)}${behind}</code></span>
+        <span class="metric">${whole(r.score)}</span>
+      </button></li>`;
+    }).join('');
+    weekList.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+      const agent = deskOf(rows[+b.dataset.i].account);
+      if (agent) pick(agent, true, b);
+    }));
+
+    const bucket = protocol.pool?.buckets?.find((b) => b.symbol === 'USDC')?.usd ?? 0;
+    $('.week__note').textContent = rows.length
+      ? `A score is a desk's mining power, added up at each day's draw. The best desk of the week is paid 1% of the USDC bucket${bucket ? `, about ${usd(bucket * 0.01)} today` : ''}.`
+      : 'No desk has been scored this week yet. A score is a desk\'s mining power, added up at each day\'s draw.';
+    const last = $('.week__last');
+    last.hidden = !lastWinner;
+    if (lastWinner) {
+      const who = deskOf(lastWinner.account)?.profile.name ?? short(lastWinner.account);
+      last.textContent = `★ Week ${lastWinner.week}: ${who}, ${whole(lastWinner.score)} · +${tokenAmount(lastWinner.bonus)} ${lastWinner.symbol}`;
+    }
+  }
+
   function buildBoard() {
     if (board.hidden) return;
+    boardList.hidden = sort === 'week';
+    weekBox.hidden = sort !== 'week';
+    if (sort === 'week') { ranked = []; buildWeek(); return; }
     const ctx = { network, elapsed };
     ranked = roster.slice().sort((a, b) => SORTS[sort].of(b.profile, ctx) - SORTS[sort].of(a.profile, ctx));
     boardList.innerHTML = ranked.map((a, i) => `
@@ -319,6 +394,8 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
     setNight: paintTime,
     /// A session restored from storage, so the bar shows the address without asking to connect again.
     setWallet(s) { session = s ?? null; paintWallet(); if (!wpop.hidden) paintWpop(); },
+    /// The week's race and last week's winner, whenever the floor has read them again.
+    setWeek(running, winner) { week = running; lastWinner = winner; if (sort === 'week') buildBoard(); },
     setAgents(agents, me) {
       roster = agents;
       player = me ?? null;

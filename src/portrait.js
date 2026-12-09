@@ -20,10 +20,18 @@ const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 60);
 const _head = new THREE.Vector3();
 const _box = new THREE.Box3();
 
-export function portrait(agentRoot) {
+/// `full` frames the whole figure instead of the head, for the podium. `stand` is the agent's idle
+/// clip: the copy is put in its first frame, because whoever is being drawn may be sitting at a desk
+/// or mid-stride, and a seated figure hanging in the air is not a portrait of anyone.
+export function portrait(agentRoot, { full = false, stand = null } = {}) {
   const copy = skeletonClone(agentRoot);
   copy.position.set(0, 0, 0);
   copy.rotation.set(0, 0.32, 0);       // face the camera, turned slightly for a three-quarter view
+  if (stand) {
+    const mixer = new THREE.AnimationMixer(copy);
+    mixer.clipAction(stand).play();
+    mixer.setTime(0);
+  }
   // The earnings tag floats over the agent's head as a child sprite; left in, it counted as the top
   // of the head and the crop pulled back to a tiny full-length figure.
   const sprites = [];
@@ -39,8 +47,9 @@ export function portrait(agentRoot) {
   copy.traverse((o) => { if (o.name === 'Head') { o.getWorldPosition(_head); neckY = _head.y; } });
   const headSpan = Math.max(_box.max.y - neckY, 0.05);
 
-  const frameHeight = headSpan * 2.6;                       // head plus a little shoulder
-  const centerY = neckY + headSpan * 0.45;
+  const tall = _box.max.y - _box.min.y;
+  const frameHeight = full ? tall * 1.06 : headSpan * 2.6;  // the whole figure, or head plus a little shoulder
+  const centerY = full ? _box.min.y + tall / 2 : neckY + headSpan * 0.45;
   const distance = (frameHeight / 2) / Math.tan(THREE.MathUtils.degToRad(FOV) / 2);
   camera.position.set(0, centerY, distance);
   camera.lookAt(0, centerY, 0);

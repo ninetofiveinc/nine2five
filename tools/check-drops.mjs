@@ -3,7 +3,7 @@
 // pay the wrong people and nothing would revert.
 //
 //   node tools/check-drops.mjs
-import { conversionPlan, drawAssignments, releaseCap, settleArrears, splitBudget, weekWinner } from './publish-drops.mjs';
+import { conversionPlan, drawAssignments, releaseCap, settleArrears, splitBudget, weekRanking, weekWinner } from './publish-drops.mjs';
 
 const problems = [];
 const ok = (cond, msg) => { if (!cond) problems.push(msg); };
@@ -82,6 +82,7 @@ const desk = (n, level = 1, card = 0, condition = 100) => ({
   ok(weekWinner({ [C]: '3927', [B]: '9900', [A]: '9859' })?.account === B.toLowerCase(), 'the winner depends on the order the desks are listed in');
   ok(weekWinner({ [C]: '5000', [A]: '5000', [B]: '5000' })?.account === A, 'a tie was not settled by the lower address');
   ok(weekWinner({ [A]: '0' }) === null && weekWinner({}) === null && weekWinner(undefined) === null, 'a week nobody mined in still named a winner');
+  ok(sig2(weekRanking({ [C]: '3927', [A]: '9859', [B]: '8096' }).map((d) => d.account)) === sig2([A, B.toLowerCase(), C]), 'the podium is not in order of score');
 }
 
 // --- replayability -----------------------------------------------------------

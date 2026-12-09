@@ -308,6 +308,20 @@ export async function readEmployee() {
   };
 }
 
+/// The week's race as the publisher last wrote it: every desk that has mined this week, best first,
+/// with its score (mining power added up over the week's draws) and how many draws it was at. null
+/// until the publisher has kept score. Ordered as the publisher orders it: score, then address.
+export async function readWeek() {
+  if (ADDRESS.drops === zeroAddress) return null;
+  const scores = (await loadDrops())?.scores;
+  if (!scores) return null;
+  const rows = Object.entries(scores.by ?? {})
+    .map(([account, score]) => ({ account: account.toLowerCase(), score: Number(score), days: scores.days?.[account] ?? 0 }))
+    .filter((r) => r.score > 0)
+    .sort((a, b) => b.score - a.score || (a.account < b.account ? -1 : 1));
+  return { week: Number(scores.week) + 1, closesAtEpoch: (Number(scores.week) + 1) * 7, rows };
+}
+
 /// Turn the published proofs into the rows the panel shows, given what each asset has already paid.
 ///
 /// Roots are cumulative, so a leaf says the total this address has ever been owed in that asset,
