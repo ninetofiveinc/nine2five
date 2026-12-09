@@ -484,6 +484,14 @@
     .rank--3 { background: rgba(224, 83, 31, .22); color: var(--text); }
     .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .who b { font: 600 13px var(--font-ui); }
+    .who .star { font-style: normal; color: var(--accent); }
+    /* The employee of the week: one filled line under a name, in the card and in My agent. */
+    .eotw {
+      display: inline-block; margin: 7px 0 0; padding: 4px 8px; border-radius: var(--r-sm, 4px);
+      background: var(--accent); color: var(--accent-ink);
+      font: 600 10px var(--font-display); letter-spacing: .05em; text-transform: uppercase;
+    }
+    .eotw[hidden] { display: none; }
     .metric { font: 600 12px var(--font-display); font-variant-numeric: tabular-nums; }
 
     /* --- agent card -------------------------------------------------------- */

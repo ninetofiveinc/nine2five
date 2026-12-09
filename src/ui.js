@@ -5,7 +5,7 @@ import { configured } from './chain.js';
 import {
   profile, power, networkPower, pending, stocks, hashrate, upgradeCost, refurbishCost, profitAt, shareOf,
   spend, dropUsd, protocol, epochLog, epochSecondsIn, LEVEL_CAP, ratedPower, DESK_NAMES, TOKEN, EPOCH_SECONDS, CONDITION_FLOOR,
-  money, token, usd, usdFine, percent, shiftsText, tokenAmount,
+  money, token, usd, usdFine, percent, shiftsText, tokenAmount, starText,
 } from './mining.js';
 
 // Once the office is deployed the note has to say what on screen comes from it. Seats, levels,
@@ -30,6 +30,7 @@ const CARD = `
     <div class="card__id">
       <h2 class="card__name"></h2>
       <p class="card__wallet"></p>
+      <p class="card__star eotw" hidden></p>
       <p class="card__status"><span class="dot"></span><span class="card__statusText"></span></p>
     </div>
   </header>
@@ -93,7 +94,7 @@ export function createUI({ onShare } = {}) {
   const card = el(CARD);
   document.body.appendChild(card);
   const q = (c) => card.querySelector(`.card__${c}`);
-  const parts = Object.fromEntries(['photo', 'name', 'wallet', 'statusText', 'desk-name', 'pips', 'level', 'boost',
+  const parts = Object.fromEntries(['photo', 'name', 'wallet', 'star', 'statusText', 'desk-name', 'pips', 'level', 'boost',
     'power', 'share', 'epochreward', 'profit', 'pending', 'rate', 'epochbar', 'epoch', 'upgrade', 'claim', 'close',
     'portfolio', 'mined', 'holdings', 'condition', 'wear', 'refurb', 'note', 'pnl', 'log', 'logTotal']
     .map((k) => [k, q(k)]));
@@ -196,6 +197,8 @@ export function createUI({ onShare } = {}) {
     const state = current.state === 'sit' ? ['Working', 'ok'] : ['Away from desk', 'idle'];
     parts.statusText.textContent = state[0];
     card.dataset.status = state[1];
+    parts.star.textContent = starText(p);
+    parts.star.hidden = !p.star;
 
     const share = shareOf(p, network);
     // Paid in assets, not in $925: there is no emission, only this epoch's share of the pool.

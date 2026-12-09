@@ -6,7 +6,7 @@ import { initAgents, CHAR_SETS } from './agents.js';
 import { createCreator, loadCharacter } from './create.js';
 import { remembered, short } from './wallet.js';
 import { advance, protocol, freshDesk, houseNames, paidFrom, HOUSE_ROSTER, HOUSE_WALLETS } from './mining.js';
-import { configured, forgetDrops, held, readAgent, readDrops, readFloor, readPool, readProtocol, tokens } from './chain.js';
+import { configured, forgetDrops, held, readAgent, readDrops, readEmployee, readFloor, readPool, readProtocol, tokens } from './chain.js';
 import { SKIN_TONES } from './skin.js';
 import { createUI } from './ui.js';
 import { createShare } from './share.js';
@@ -431,6 +431,7 @@ const tags = createTags();
 // --- the desks holders have taken -----------------------------------------------
 // Read off the office contract, with what the pool has paid each one. refreshPanels() seats them.
 let holders = [];
+let employee = null;      // the employee of the week, as the publisher last named one
 // ponytail: one floor() call, then a handful of reads per desk, every two minutes. Fine for the
 // tens of desks there are; at a full floor of 200 this wants one multicall built by hand, or an
 // indexer, rather than a loop of readDrops.
@@ -439,6 +440,7 @@ async function syncHolders() {
   try {
     const floor = (await readFloor()).filter((d) => d.level > 0);
     forgetDrops();
+    employee = await readEmployee().catch(() => null);
     holders = await Promise.all(floor.map(async (d) => {
       const [rows, balance] = await Promise.all([
         readDrops(d.account, { settled: true }).catch(() => []),
@@ -484,7 +486,10 @@ function refreshPanels() {
     const names = houseNames(agents.list.map((a) => a.seed));
     const mine = player?.address?.toLowerCase();
     const others = holders.filter((h) => h.account.toLowerCase() !== mine);
-    const paidOf = (h) => ({ paid: h?.paid ?? null, claimed: h?.paid ? h.paid.earned - h.paid.owed : 0 });
+    const paidOf = (h) => ({
+      paid: h?.paid ?? null, claimed: h?.paid ? h.paid.earned - h.paid.owed : 0,
+      star: h && employee?.account === h.account.toLowerCase() ? employee : null,
+    });
     agents.list.forEach((a, i) => {
       if (a === player) {
         Object.assign(a.profile, { shifts: 0, sinceClaim: 0 }, paidOf(holders.find((h) => h.account.toLowerCase() === mine)));

@@ -399,6 +399,10 @@ payout_i = pot × share_i</code></pre>
 <p><strong>Note the denominator: rated power, with no condition in it.</strong> This is not a typo and it is not the obvious formula.</p>
 <p>The obvious formula — dividing by condition-weighted power so shares always sum to 100% — turns wear into a <strong>transfer</strong> from worn desks to fresh ones. Here, wear is a cost the desk pays and nobody else collects: when desks are worn, the shares sum to *less* than the pot and the remainder is simply not committed. It stays in the pool and lengthens the runway.</p>
 <p><code>tools/check-drops.mjs</code> pins this: a fresh desk is paid exactly the same whether its neighbour is worn or not.</p>
+<h3 id="employee-of-the-week">Employee of the week</h3>
+<p>A week is seven epochs, counted from epoch 0. Every draw adds each desk's mining power, as the office reports it at that draw, to the desk's score for the week. The first draw of the next week closes it: the desk with the highest score is the employee of the week, and a tie goes to the lower address.</p>
+<p>The winner is paid a bonus of <strong>1% of what is free in the USDC bucket</strong>, through the same root as the draw, and wears the badge on the floor until the next week is closed. USDC is tier 1, so a desk at any level can win it. The score rewards exactly what the rest of the page asks of a desk: be seated every day, hold a fast card, and keep it refurbished.</p>
+<p>Scores and winners live in the publisher's ledger and are published with the proofs, so the week can be replayed from the chain: each draw records its block, and <code>floor()</code> at that block gives every desk's power.</p>
 <hr />
 <h2 id="5-the-reward-pool">5. The reward pool</h2>
 <p>The protocol pays in assets it does not create. The pool lives in <code>StockDrop</code>, is funded in USDC by hand, and is drawn down by the publisher once per epoch.</p>

@@ -287,7 +287,14 @@ export const freshDesk = (name, i) => ({
   level: 1, gpu: 0, condition: 1, held: 0, shifts: 0, claimed: 0, sinceClaim: 0,
   house: true,              // drawn on the floor, no desk on chain: see shareOf
   paid: null,               // and so nothing the pool has ever paid: see profitAt
+  star: null,               // nor can it be the employee of the week
 });
+
+/// The line a desk wears when it is the employee of the week (`star`, from chain.js readEmployee),
+/// or nothing. The publisher names one each week: the most mining power over the week's draws.
+export const starText = (p) => (p?.star
+  ? `★ Employee of the week ${p.star.week} · +${tokenAmount(p.star.bonus)} ${p.star.symbol} bonus`
+  : '');
 
 /// What the pool has paid a desk, from the rows chain.js reads for it (`readDrops`, settled): each
 /// asset's total and what is left to pull, priced as the pool prices its buckets. This is the only

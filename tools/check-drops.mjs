@@ -3,7 +3,7 @@
 // pay the wrong people and nothing would revert.
 //
 //   node tools/check-drops.mjs
-import { conversionPlan, drawAssignments, releaseCap, settleArrears, splitBudget } from './publish-drops.mjs';
+import { conversionPlan, drawAssignments, releaseCap, settleArrears, splitBudget, weekWinner } from './publish-drops.mjs';
 
 const problems = [];
 const ok = (cond, msg) => { if (!cond) problems.push(msg); };
@@ -69,6 +69,19 @@ const desk = (n, level = 1, card = 0, condition = 100) => ({
 
   const none = settleArrears({ arrears, headroom: {} });
   ok(!none.paid.length && Object.keys(none.left).length === 3, 'arrears were paid with no room under the cap');
+}
+
+// --- employee of the week ------------------------------------------------------
+// The most power over the week's draws wins; the answer must not depend on the order desks are
+// listed in, or on anything a replay from the chain would not also have.
+{
+  const A = `0x${'a'.repeat(40)}`;
+  const B = `0x${'B'.repeat(40)}`;
+  const C = `0x${'c'.repeat(40)}`;
+  ok(weekWinner({ [A]: '9859', [B]: '8096', [C]: '3927' })?.account === A, 'the desk with the most power over the week did not win');
+  ok(weekWinner({ [C]: '3927', [B]: '9900', [A]: '9859' })?.account === B.toLowerCase(), 'the winner depends on the order the desks are listed in');
+  ok(weekWinner({ [C]: '5000', [A]: '5000', [B]: '5000' })?.account === A, 'a tie was not settled by the lower address');
+  ok(weekWinner({ [A]: '0' }) === null && weekWinner({}) === null && weekWinner(undefined) === null, 'a week nobody mined in still named a winner');
 }
 
 // --- replayability -----------------------------------------------------------
@@ -323,6 +336,6 @@ const BUDGET = { [ETH]: 1_000_000n, [SPY]: 1_000_000n, [NVDA]: 1_000_000n };
 }
 
 console.log(JSON.stringify({
-  checks: 'tier gate, cap and arrears, replay, split, wear, conversion plan, claimable rows, watch key, app share, catalogue', problems,
+  checks: 'tier gate, cap and arrears, employee of the week, replay, split, wear, conversion plan, claimable rows, watch key, app share, catalogue', problems,
 }, null, 1));
 process.exit(problems.length ? 1 : 0);

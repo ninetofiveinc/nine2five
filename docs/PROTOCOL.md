@@ -169,6 +169,21 @@ simply not committed. It stays in the pool and lengthens the runway.
 `tools/check-drops.mjs` pins this: a fresh desk is paid exactly the same whether its neighbour is
 worn or not.
 
+### Employee of the week
+
+A week is seven epochs, counted from epoch 0. Every draw adds each desk's mining power, as the office
+reports it at that draw, to the desk's score for the week. The first draw of the next week closes
+it: the desk with the highest score is the employee of the week, and a tie goes to the lower address.
+
+The winner is paid a bonus of **1% of what is free in the USDC bucket**, through the same root as
+the draw, and wears the badge on the floor until the next week is closed. USDC is tier 1, so a desk
+at any level can win it. The score rewards exactly what the rest of the page asks of a desk: be
+seated every day, hold a fast card, and keep it refurbished.
+
+Scores and winners live in the publisher's ledger and are published with the proofs, so the week can
+be replayed from the chain: each draw records its block, and `floor()` at that block gives every
+desk's power.
+
 ---
 
 ## 5. The reward pool

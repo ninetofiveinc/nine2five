@@ -22,7 +22,10 @@ function wearInk(condition) {
   return '#e0531f';
 }
 
-function paint(ctx, money, condition) {
+/// `star` is the employee of the week: their chip is filled in the page's accent and leads with a
+/// star, so the desk can be picked out from across the floor.
+function paint(ctx, figure, condition, star = false) {
+  const money = star ? `★ ${figure}` : figure;
   ctx.clearRect(0, 0, W, H);
   ctx.font = FONT;
   const moneyW = ctx.measureText(money).width;
@@ -38,20 +41,20 @@ function paint(ctx, money, condition) {
   // sometimes bright carpet and sometimes dark desk, and a bare figure disappears into one of them.
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 5);
-  ctx.fillStyle = 'rgba(236, 228, 214, .94)';
+  ctx.fillStyle = star ? '#ff9a3d' : 'rgba(236, 228, 214, .94)';
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = 'rgba(224, 83, 31, .55)';
+  ctx.strokeStyle = star ? '#2a1202' : 'rgba(224, 83, 31, .55)';
   ctx.stroke();
 
   const start = (W - inner) / 2;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.font = FONT;
-  ctx.fillStyle = '#e0531f';
+  ctx.fillStyle = star ? '#2a1202' : '#e0531f';
   ctx.fillText(money, start, y + h / 2 + 1);
   ctx.font = SMALL;
-  ctx.fillStyle = 'rgba(20, 20, 20, .45)';
+  ctx.fillStyle = star ? 'rgba(42, 18, 2, .6)' : 'rgba(20, 20, 20, .45)';
   ctx.fillText('24H', start + moneyW + 9, y + h / 2 + 2);
 
   // The condition of the desk, under the money it is making. In a shared office this is the point:
@@ -102,9 +105,10 @@ export function createTags() {
         // continuously, and repainting every agent's canvas on every tick would be the most
         // expensive thing on the floor.
         const worn = Math.round(agent.profile.condition * 100);
-        const key = `${money}|${worn}`;
+        const star = Boolean(agent.profile.star);
+        const key = `${money}|${worn}|${star}`;
         if (key === entry.shown) continue;
-        paint(entry.ctx, money, worn / 100);
+        paint(entry.ctx, money, worn / 100, star);
         entry.texture.needsUpdate = true;
         entry.shown = key;
       }

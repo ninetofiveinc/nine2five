@@ -295,6 +295,19 @@ const loadDrops = async () => {
   return dropFile;
 };
 
+/// The employee of the week, as the publisher last named one, or null before the first. It is
+/// written into the same file as the proofs. Weeks are counted from one here, as people count them.
+export async function readEmployee() {
+  if (ADDRESS.drops === zeroAddress) return null;
+  const last = (await loadDrops())?.employees?.at(-1);
+  if (!last) return null;
+  const meta = assetName(last.asset);
+  return {
+    week: Number(last.week) + 1, account: last.account.toLowerCase(), score: Number(last.score),
+    bonus: Number(formatUnits(BigInt(last.bonus), meta.decimals)), symbol: meta.symbol,
+  };
+}
+
 /// Turn the published proofs into the rows the panel shows, given what each asset has already paid.
 ///
 /// Roots are cumulative, so a leaf says the total this address has ever been owed in that asset,

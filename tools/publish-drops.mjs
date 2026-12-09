@@ -33,6 +33,13 @@ const DROP_BPS = 400n;
 const RELEASE_BPS_PER_DAY = 500n;
 const CHALLENGE_DELAY = 30n * 60n;
 
+// Employee of the week. A week is seven epochs, counted from epoch 0. Every draw adds each desk's
+// power to its score for the week; the first draw of the next week closes it, and the desk with the
+// most is paid this share of what is free in the USDC bucket. 1% is what a day's cap has left over
+// once the draw has taken its 4%, so the bonus costs nobody their epoch.
+const WEEK_EPOCHS = 7n;
+const BONUS_BPS = 100n;
+
 // Defined here rather than imported from src/chain.js: this runs in GitHub Actions against a
 // browser-free Node, and chain.js reaches for `location` and `window.ethereum`.
 const elysium = defineChain({
@@ -58,6 +65,7 @@ export const stocksFrom = (value) => {
   return named.length ? named : ASSETS.map((a) => a.address.toLowerCase());
 };
 const KNOWN = stocksFrom(process.env.STOCKS);
+const USDC = ASSETS.find((a) => a.symbol === 'USDC').address.toLowerCase();
 
 const officeAbi = parseAbi([
   'function epoch() view returns (uint256)',
@@ -189,6 +197,20 @@ export function settleArrears({ arrears, headroom }) {
   return { paid, left };
 }
 
+/// The week's best desk: the most mining power summed over the week's draws (`scores`: account to
+/// a total). A desk that never mined cannot win, and a tie goes to the lower address, so anyone
+/// replaying the week from the chain lands on the same desk.
+export function weekWinner(scores) {
+  let best = null;
+  for (const [key, value] of Object.entries(scores ?? {})) {
+    const account = key.toLowerCase();
+    const score = BigInt(value);
+    if (score === 0n) continue;
+    if (!best || score > best.score || (score === best.score && account < best.account)) best = { account, score };
+  }
+  return best;
+}
+
 const readLedger = () => {
   try { return JSON.parse(readFileSync(LEDGER, 'utf8')); } catch { return { epoch: -1, entries: {} }; }
 };
@@ -209,7 +231,7 @@ async function main() {
   // Two things can go in a root: this epoch's draw, once, and whatever is still owed from before
   // the publisher ran. With neither there is nothing to say.
   const ledger = readLedger();
-  const arrears = ledger.arrears ?? {};
+  const arrears = { ...(ledger.arrears ?? {}) };
   const drawing = BigInt(ledger.epoch) < epoch && working.length > 0;
   if (!drawing && !Object.keys(arrears).length) {
     console.log(working.length
@@ -236,6 +258,7 @@ async function main() {
   const budget = {};
   const tier = {};
   const cap = {};
+  const unpromised = {};    // what each bucket holds that nobody has been promised
   const standing = {};      // committed so far, as publish() will see it
   const STOCKS = [];
   for (const asset of KNOWN) {
@@ -253,9 +276,34 @@ async function main() {
     standing[asset] = promoted[asset] ?? committed;
     const owed = standing[asset] - claimed;
     const free = balance > owed ? balance - owed : 0n;
+    unpromised[asset] = free;
     cap[asset] = releaseCap(free, elapsed);
     budget[asset] = free * DROP_BPS / 10_000n;
     tier[asset] = Number(assetTier);
+  }
+
+  // Employee of the week. The first draw of a new week closes the one before it: its best desk is
+  // owed the bonus, as arrears, so it goes out in this root as far as the cap allows. Then this
+  // draw's power is added to the scores of the week now running.
+  let scores = { week: String(ledger.scores?.week ?? epoch / WEEK_EPOCHS), by: { ...(ledger.scores?.by ?? {}) } };
+  const employees = [...(ledger.employees ?? [])];
+  if (drawing) {
+    const week = epoch / WEEK_EPOCHS;
+    if (BigInt(scores.week) < week) {
+      const best = weekWinner(scores.by);
+      if (best) {
+        const bonus = (unpromised[USDC] ?? 0n) * BONUS_BPS / 10_000n;
+        const key = `${best.account}|${USDC}`;
+        if (bonus > 0n) arrears[key] = (BigInt(arrears[key] ?? 0n) + bonus).toString();
+        employees.push({ week: scores.week, account: best.account, score: best.score.toString(), bonus: bonus.toString(), asset: USDC });
+        console.log(`employee of week ${scores.week}: ${best.account}, score ${best.score}, bonus ${bonus} (USDC, raw)`);
+      }
+      scores = { week: week.toString(), by: {} };
+    }
+    for (const d of working) {
+      const key = d.account.toLowerCase();
+      scores.by[key] = (BigInt(scores.by[key] ?? 0n) + d.power).toString();
+    }
   }
 
   // Arrears first: a desk that has waited since before the publisher ran is paid before the day's
@@ -311,8 +359,13 @@ async function main() {
   writeFileSync(LEDGER, JSON.stringify({
     epoch: String(drawing ? epoch : ledger.epoch), entries, block: block.number.toString(),
     ...(Object.keys(late.left).length ? { arrears: late.left } : {}),
+    scores, ...(employees.length ? { employees: employees.slice(-12) } : {}),
   }, null, 1));
-  writeFileSync(OUT, JSON.stringify({ root: tree.root, epoch: epoch.toString(), block: block.number.toString(), seedBlockHash: block.hash, proofs }, null, 1));
+  // The page reads who the employee of the week is from the same file as the proofs.
+  writeFileSync(OUT, JSON.stringify({
+    root: tree.root, epoch: epoch.toString(), block: block.number.toString(), seedBlockHash: block.hash,
+    ...(employees.length ? { employees: employees.slice(-12) } : {}), proofs,
+  }, null, 1));
 
   console.log(`epoch ${epoch}, ${working.length} desks, ${drawn.length} drawn, seed block ${block.number}`);
   if (ineligible.length) console.log(`${ineligible.length} desk(s) had no asset open to their level and drew nothing`);

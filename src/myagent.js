@@ -7,7 +7,7 @@ import {
   power, pending, networkPower, stocks, hashrate, upgradeCost, refurbishCost, profitAt, profitSeries, shareOf,
   spend, dropUsd, protocol, LEVEL_CAP, levelSlots, tierSlots, DESK_NAMES, TOKEN, EPOCH_SECONDS, FRAMES,
   POOL_PER_WEEK, CONDITION_FLOOR, SEATS, CARDS, card, ratedPower, refurbishPayback, HOLD_AMOUNT,
-  money, token, usd, usdFine, usdShort, compact, percent, shiftsText, paidFrom, tokenAmount,
+  money, token, usd, usdFine, usdShort, compact, percent, shiftsText, paidFrom, tokenAmount, starText,
 } from './mining.js';
 import { buildCard } from './gpu.js';
 import { sfx } from './sfx.js';
@@ -36,6 +36,7 @@ const MARKUP = `
           <h2 class="me__name"></h2>
           <p class="me__wallet"></p>
           <p class="me__rank"></p>
+          <p class="me__star eotw" hidden></p>
           <div class="me__acts">
             <button class="btn me__find" type="button">Find on map</button>
             <button class="btn me__edit" type="button">Edit character</button>
@@ -135,7 +136,7 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
   const wrap = el(MARKUP);
   document.body.appendChild(wrap);
   const $ = (s) => wrap.querySelector(s);
-  const parts = Object.fromEntries(['name', 'wallet', 'rank', 'desk', 'pips', 'next', 'upgrade', 'power',
+  const parts = Object.fromEntries(['name', 'wallet', 'rank', 'star', 'desk', 'pips', 'next', 'upgrade', 'power',
     'share', 'epochreward', 'held', 'pending', 'claim', 'holdings', 'stockTotal', 'total', 'window',
     'frames', 'chart', 'canvas', 'skinName', 'swatches', 'edit', 'find', 'condition', 'wear', 'wearNote',
     'refurb', 'epoch', 'emission', 'vault', 'pool', 'burned', 'sink', 'note',
@@ -427,6 +428,8 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
     // Always shortened: a full 42-character address wraps and shoves the whole column out of shape.
     parts.wallet.textContent = short(me.address ?? p.wallet);
     parts.rank.textContent = `Rank ${rank} of ${roster.length} by mining power`;
+    parts.star.textContent = starText(p);
+    parts.star.hidden = !p.star;
 
     // Lifetime profit leads; the chart below shows only what the chosen window added.
     const worked = p.shifts + elapsed / EPOCH_SECONDS;

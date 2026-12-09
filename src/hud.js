@@ -285,7 +285,7 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
     boardList.innerHTML = ranked.map((a, i) => `
       <li><button type="button"${a === player ? ' class="is-me"' : ''}>
         <span class="rank rank--${i < 3 ? i + 1 : 'n'}">${i + 1}</span>
-        <span class="who"><b>${a.profile.name}</b><code>${short(a.profile.wallet)}</code></span>
+        <span class="who"><b>${a.profile.name}${a.profile.star ? ' <i class="star" title="Employee of the week">★</i>' : ''}</b><code>${short(a.profile.wallet)}</code></span>
         <span class="metric"></span>
       </button></li>`).join('');
     boardList.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => pick(ranked[i], true, b)));
