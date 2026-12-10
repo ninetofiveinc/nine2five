@@ -5,13 +5,15 @@ import { configured } from './chain.js';
 import {
   profile, power, networkPower, pending, stocks, hashrate, upgradeCost, refurbishCost, profitAt, shareOf,
   spend, dropUsd, protocol, epochLog, epochSecondsIn, LEVEL_CAP, ratedPower, DESK_NAMES, TOKEN, EPOCH_SECONDS, CONDITION_FLOOR,
-  money, token, usd, usdFine, percent, shiftsText, tokenAmount, starText,
+  money, token, usd, usdFine, percent, shiftsText, tokenAmount, starText, stopped, STOP_NOTE,
 } from './mining.js';
 
 // Once the office is deployed the note has to say what on screen comes from it. Seats, levels,
 // cards, burns and the pool do. The fifteen agents the office opens with do not: they are its own
 // house agents, each under a wallet the office holds, and none of them holds a desk on chain.
-export const SOURCE_NOTE = () => (protocol.live
+export const SOURCE_NOTE = () => (stopped()
+  ? `${STOP_NOTE} Seats, levels, cards and burns are still read from Elysium.`
+  : protocol.live
   ? `Seats, levels, cards, burns and the pool are live on Elysium. The agents the office opens with are its own house agents: they hold no $925 and no desk on chain, so the pool pays them nothing. ${protocol.stockPool > 0 ? 'It pays only desks a holder has claimed.' : 'Nothing is paid until the reward pool is funded.'}`
   : 'Sample figures until the contracts are live.');
 

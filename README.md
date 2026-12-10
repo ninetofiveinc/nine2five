@@ -9,6 +9,9 @@
 A 3D office on Elysium. Hold `$925`, take one of 200 desks, and an agent works the shift<br>
 whether or not you are watching. Nothing is deposited and nothing is locked.
 
+**Mining stopped on 10 December 2026.** No further epochs are drawn and the reward pool is being closed<br>
+(`tools/withdraw-pool.mjs`). What a desk was already paid can still be pulled. What follows describes the office as it ran.
+
 *Nine to five is the shift. The agent keeps it.*
 
 <a href="https://github.com/ninetofiveinc/nine2five/actions/workflows/drops.yml"><img src="https://github.com/ninetofiveinc/nine2five/actions/workflows/drops.yml/badge.svg" alt="Stock drops job" height="20"></a>

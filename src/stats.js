@@ -19,7 +19,7 @@
 // every time it is opened.
 import {
   stats, dropUsd, protocol, totalSpent, SINK_NAMES, hashrate, money, usd, compact, percent,
-  TOKEN, POOL_PER_WEEK, POOL_STEADY_STATE, POOL_SOURCES, FEE_TO_POOL, SEATS, CARDS, CONDITION_FLOOR, agentCount, holdersAmong,
+  TOKEN, POOL_PER_WEEK, POOL_STEADY_STATE, POOL_SOURCES, FEE_TO_POOL, SEATS, CARDS, CONDITION_FLOOR, agentCount, holdersAmong, stopped, STOP_NOTE,
   levelSlots, LEVEL_CAP,
 } from './mining.js';
 import { ADDRESS, readCreatorFees } from './chain.js';
@@ -388,8 +388,8 @@ export function createStats() {
       mini('fees', 'Fees pool', protocol.live ? 'reading Montra&hellip;' : `${share(POOL_SOURCES.fees)} of the pool, ${share(FEE_TO_POOL)} of every trading fee`, HERO_TINT.burn),
       // The weekly top-up is the plan, and on the deployed office it has not started: the two
       // figures that follow from it are marked as the plan there rather than stated as fact.
-      mini('settles', 'Settles at', protocol.live ? `at the planned ${usd(POOL_PER_WEEK).replace('.00', '')} a week` : 'where in and out balance', GOLD),
-      mini('topped', 'Topped up', protocol.live ? `so far; ${usd(POOL_PER_WEEK).replace('.00', '')} a week is the plan` : 'a week, by hand', HERO_TINT.paid),
+      mini('settles', 'Settles at', stopped() ? 'the plan, before mining stopped' : protocol.live ? `at the planned ${usd(POOL_PER_WEEK).replace('.00', '')} a week` : 'where in and out balance', GOLD),
+      mini('topped', 'Topped up', stopped() ? 'in all, before mining stopped' : protocol.live ? `so far; ${usd(POOL_PER_WEEK).replace('.00', '')} a week is the plan` : 'a week, by hand', HERO_TINT.paid),
       mini('owed', 'Owed right now', 'earned, not yet pulled', HERO_TINT.agents),
       mini('daily', 'Pays every day', 'at the settled level', HERO_TINT.network),
     ].join('');
@@ -613,7 +613,9 @@ export function createStats() {
     }
 
     $('.st-epoch__t').textContent = `Epoch ${money(Math.floor(protocol.epoch))} · one a day since launch`;
-    $('.st-note').textContent = `The office emits nothing. It holds no reward and cannot mint: `
+    $('.st-note').textContent = stopped()
+      ? `${STOP_NOTE} The pool goes on holding what desks were promised and have not pulled yet.`
+      : `The office emits nothing. It holds no reward and cannot mint: `
       + `agents are paid out of this pool, and every $${TOKEN} spent on a desk is burned. `
       + (protocol.live
         ? `It holds ${usd(protocol.stockPool)} today. `

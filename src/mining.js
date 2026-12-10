@@ -173,7 +173,16 @@ export const SINK_NAMES = { upgrade: 'Desk upgrades', card: 'Graphics cards', re
 export const totalSpent = () => Object.values(protocol.spent).reduce((a, b) => a + b, 0);
 
 /// USD the whole floor shares this epoch, capped by what the pool actually holds.
-export const dropUsd = () => Math.min(protocol.stockPool * RELEASE_PER_DAY, protocol.stockPool);
+export const dropUsd = () => (stopped() ? 0 : Math.min(protocol.stockPool * RELEASE_PER_DAY, protocol.stockPool));
+
+/// The day mining on the deployed office stopped, or null while it runs. Since then the publisher
+/// draws no epoch and the reward pool is being closed: what a desk was already paid stays in the
+/// pool for it to pull, and nothing further is paid. So everything on the page that looks forward -
+/// the pool this epoch, a desk's pay per epoch, the week's race - reads zero or says so, and the
+/// levers that burn $925 on a desk are held shut.
+export const MINING_STOPPED = '10 December 2026';
+export const stopped = () => protocol.live && Boolean(MINING_STOPPED);
+export const STOP_NOTE = `Mining stopped on ${MINING_STOPPED}. No further epochs are drawn and the reward pool is closed. What a desk was already paid can still be pulled.`;
 
 /// Every fee is burned whole. Nothing is kept, nothing is routed: the only effect a sink has on
 /// supply is downward, which is the contract's `_burn` exactly.

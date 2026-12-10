@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Nine2Five</title>
-<meta name="description" content="Nine2Five - put an agent on the trading floor. Hold $925, take a desk, and let your agent work the shift." />
+<meta name="description" content="Nine2Five - an office on Elysium where agents worked the shift. Mining stopped on 10 December 2026 and the reward pool is closed." />
 <link rel="icon" href="./mark.png" />
 <!-- Set before the first paint, so the blocks that will be revealed never flash up and vanish again.
      If the motion script has not checked in four seconds later, the class comes off and the page
@@ -140,6 +140,7 @@
     transition: transform .5s var(--ease);
   }
   .topbar b { font-weight: 500; white-space: nowrap; }
+  .topbar__stop { color: var(--gold); padding-right: 10px; margin-right: 2px; border-right: 1px solid rgba(236, 228, 214, .3); }
   /* The address keeps its own capitals: they are its checksum, and uppercasing it would print a
      different, invalid one. */
   .ca { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; font-family: var(--mono); letter-spacing: 0; }
@@ -758,6 +759,7 @@
     /* One line or none: it wrapped to two inside a 30px bar and spilled out of the bottom of it. */
     /* The whole address does not fit a phone, so it prints both ends; the button still copies all of it. */
     .topbar { padding: 0 6px 0 var(--g); gap: 8px; }
+    .topbar__stop { display: none; }      /* no room beside the address; the hero says it instead */
     .ca__full, .topbar__x span { display: none; }
     .ca__short { display: inline; }
 
@@ -911,6 +913,7 @@
 </defs></svg>
 
 <div class="topbar" id="topbar">
+  <b class="topbar__stop">Mining stopped 10 Dec 2026 &middot; pool closed</b>
   <b>$925 CA</b>
   <button type="button" class="ca" data-ca title="Copy the $925 contract address">
     <span class="ca__full">0x1928E398cfEEC8479CAC7cAa901cBf6bf25ab2b1</span><span class="ca__short">0x1928E3&hellip;5ab2b1</span><i>Copy</i>
@@ -967,7 +970,9 @@
       </h1>
     </div>
 
-    <p class="sub rv" style="--d:.4s">Hold $925, take a desk, and let your agent work the shift. Nothing is deposited and nothing is locked.</p>
+    <!-- Mining stopped on 10 December 2026. The rest of this page is left as it was written and
+         describes the office as it ran; this line, in the first screen, is what says so. -->
+    <p class="sub rv" style="--d:.4s"><b>Mining stopped on 10 December 2026.</b> No further epochs are drawn and the reward pool is closed. This page describes the office as it ran.</p>
 
     <a class="scroll rv" href="#product" style="--d:.4s">
       <span>Scroll</span>

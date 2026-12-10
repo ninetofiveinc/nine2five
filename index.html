@@ -102,6 +102,13 @@
        the page, not a card floating above it - the floating pill was the thing that made the app
        read as a different product from the page that sells it. */
     .hud { position: fixed; z-index: 24; top: 0; left: 0; right: 0; pointer-events: none; }
+    /* The one line that outranks everything under it: the office has stopped paying. */
+    .hud__notice {
+      margin: 0; padding: 6px 14px; text-align: center; pointer-events: auto;
+      background: var(--accent); color: var(--accent-ink);
+      font: 600 11px/1.4 var(--font-display); letter-spacing: .03em;
+    }
+    .hud__notice[hidden] { display: none; }
     .hud__bar {
       pointer-events: auto; display: grid; grid-template-columns: auto 1fr auto;
       align-items: center; height: 56px; padding: 0 14px; color: #1d1710;

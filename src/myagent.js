@@ -7,7 +7,7 @@ import {
   power, pending, networkPower, stocks, hashrate, upgradeCost, refurbishCost, profitAt, profitSeries, shareOf,
   spend, dropUsd, protocol, LEVEL_CAP, levelSlots, tierSlots, DESK_NAMES, TOKEN, EPOCH_SECONDS, FRAMES,
   POOL_PER_WEEK, CONDITION_FLOOR, SEATS, CARDS, card, ratedPower, refurbishPayback, HOLD_AMOUNT,
-  money, token, usd, usdFine, usdShort, compact, percent, shiftsText, paidFrom, tokenAmount, starText,
+  money, token, usd, usdFine, usdShort, compact, percent, shiftsText, paidFrom, tokenAmount, starText, stopped, STOP_NOTE,
 } from './mining.js';
 import { buildCard } from './gpu.js';
 import { sfx } from './sfx.js';
@@ -251,6 +251,8 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
   const blocked = (cost) => {
     const have = me?.profile.held ?? 0;
     if (!configured() || !cost) return '';
+    // Nothing is paid any more, so nobody is invited to burn $925 on a desk.
+    if (stopped()) return 'Mining has stopped';
     if (have < cost) return `Needs ${money(cost)} $${TOKEN}, wallet holds ${money(have)}`;
     if (have - cost < HOLD_AMOUNT) return `Hold ${money(Math.ceil(HOLD_AMOUNT + cost - have))} more $${TOKEN} first`;
     return '';
@@ -538,7 +540,7 @@ export function createMyAgent({ onEdit, onFind, onShare } = {}) {
     parts.vault.textContent = usd(protocol.stockPool);
     parts.pool.textContent = usd(protocol.stockPool);
     parts.burned.textContent = `${compact(protocol.burned)} $${TOKEN}`;
-    parts.sink.textContent = `${SEATS} seats on the floor, ${protocol.seatsTaken} taken. Every $${TOKEN} spent on a desk is burned outright: the office holds nothing and pays nothing. Agents are paid in real assets, out of a pool topped up with ${usd(POOL_PER_WEEK)} a week.`;
+    parts.sink.textContent = `${SEATS} seats on the floor, ${protocol.seatsTaken} taken. Every $${TOKEN} spent on a desk is burned outright: the office holds nothing and pays nothing. ${stopped() ? STOP_NOTE : `Agents are paid in real assets, out of a pool topped up with ${usd(POOL_PER_WEEK)} a week.`}`;
 
     // The watcher runs against a wallet. On the headless ?guest=1 route there is no connected
     // address, so the generated one stands in and the command still reads as it will in the wild.

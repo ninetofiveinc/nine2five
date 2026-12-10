@@ -6,6 +6,7 @@
 import {
   power, pending, networkPower, hashrate, profitAt, protocol, epochSecondsIn, agentCount, holdersAmong, shareOf,
   BRAND, X_HANDLE, EPOCH_SECONDS, HOLD_TO_CREATE, SUPPLY, TOKEN, SEATS, token, money, usd, compact, tokenAmount,
+  stopped, STOP_NOTE, MINING_STOPPED,
 } from './mining.js';
 import { ADDRESS } from './chain.js';
 import { portrait } from './portrait.js';
@@ -65,6 +66,8 @@ const MARKUP = `
       <button class="menu-btn menu-btn--wallet hud__walletBtn" type="button">${ICON_WALLET}<span>Connect wallet</span></button>
     </div>
   </div>
+  <!-- Said once, where nobody can miss it: the office no longer pays. See MINING_STOPPED. -->
+  <p class="hud__notice" hidden></p>
 </header>
 
 <div class="wpop" hidden>
@@ -116,6 +119,8 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
   const pop = $('.pop'), input = $('.pop__input'), list = $('.pop__list'), empty = $('.pop__empty');
   const board = $('.board'), boardList = $('.board__list');
   const meBtn = $('.hud__meBtn');
+  const stopNotice = $('.hud__notice');
+  stopNotice.textContent = STOP_NOTE;
 
   let roster = [];
   let player = null;
@@ -300,7 +305,7 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
     const rows = week?.rows ?? [];
     $('.week__title').textContent = week ? `Employee of the week · week ${week.week}` : 'Employee of the week';
     const left = week ? week.closesAtEpoch - Math.floor(protocol.epoch) : 0;
-    $('.week__closes').textContent = !week ? '' : left <= 0 ? 'closes at the next draw' : `closes in ${left} epoch${left === 1 ? '' : 's'}`;
+    $('.week__closes').textContent = !week ? '' : stopped() ? 'not finished' : left <= 0 ? 'closes at the next draw' : `closes in ${left} epoch${left === 1 ? '' : 's'}`;
 
     // Second, first, third: the order a podium stands in. A step nobody has earned stays empty.
     podium.innerHTML = [1, 0, 2].map((i) => {
@@ -339,7 +344,9 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
     }));
 
     const bucket = protocol.pool?.buckets?.find((b) => b.symbol === 'USDC')?.usd ?? 0;
-    $('.week__note').textContent = rows.length
+    $('.week__note').textContent = stopped()
+      ? `Mining stopped on ${MINING_STOPPED}, before this week closed. It names no winner and pays no bonus.`
+      : rows.length
       ? `A score is a desk's mining power, added up at each day's draw. The best desk of the week is paid 1% of the USDC bucket${bucket ? `, about ${usd(bucket * 0.01)} today` : ''}.`
       : 'No desk has been scored this week yet. A score is a desk\'s mining power, added up at each day\'s draw.';
     const last = $('.week__last');
@@ -417,6 +424,7 @@ export function createHUD({ onPick, onMe, onSound, onStats, onConnect, onDisconn
       minersOut.textContent = `${agentCount(roster.length, holdersAmong(roster))} / ${SEATS}`;
       // There is no vault to run down, so the figure worth watching is the supply that is gone.
       vaultOut.textContent = `${compact(protocol.burned)} $${TOKEN}`;
+      stopNotice.hidden = !stopped();
       const left = EPOCH_SECONDS - epochSecondsIn(seconds);
       epochOut.textContent = `${String(Math.floor(left / 3600)).padStart(2, '0')}:${String(Math.floor(left / 60) % 60).padStart(2, '0')}:${String(Math.floor(left) % 60).padStart(2, '0')}`;
       refreshBoard();
