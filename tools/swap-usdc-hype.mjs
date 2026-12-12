@@ -102,7 +102,9 @@ const request = {
   ]],
 };
 await client.simulateContract(request).catch((e) => die(`The swap would revert: ${e.shortMessage ?? e.message}`));
-const hash = await wallet.writeContract(request);
+// The node's own estimate ran out a few hundred gas short on the first real swap. Unused gas is not charged.
+const gas = await client.estimateContractGas(request) * 3n / 2n;
+const hash = await wallet.writeContract({ ...request, gas });
 const receipt = await client.waitForTransactionReceipt({ hash });
 if (receipt.status !== 'success') die(`The swap reverted: ${explore(hash)}`);
 const hypeAfter = await client.getBalance({ address: account.address });

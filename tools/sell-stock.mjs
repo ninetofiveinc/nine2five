@@ -93,7 +93,9 @@ if (flag !== '--send') { console.log('\nDRY RUN - add --send to sell it.'); proc
 // --- the two allowances the router collects through --------------------------------------------------
 const wallet = createWalletClient({ account, chain: elysium, transport });
 const signed = async (label, request) => {
-  const hash = await wallet.writeContract(request);
+  // The node's own estimate ran a few hundred gas short on a swap here. Unused gas is not charged.
+  const gas = await client.estimateContractGas({ account, ...request }) * 3n / 2n;
+  const hash = await wallet.writeContract({ ...request, gas });
   if ((await client.waitForTransactionReceipt({ hash })).status !== 'success') die(`${label} reverted: ${explore(hash)}`);
   console.log(`${label.padEnd(9)} ${explore(hash)}`);
   return hash;
